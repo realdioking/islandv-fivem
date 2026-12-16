@@ -74,6 +74,16 @@ export function takeOnlineTarget(args: readonly string[], start = 1): OnlineTarg
   return { target: undefined, used: b ? 2 : 1, label: b ? `${a} ${b}` : a };
 }
 
+/**
+ * SELFTARGET 16.12.2026 (Betreiber: „wenn ich <Vorname Nachname|Accountname> auslasse, wird man selbst ausgewählt“, z. B.
+ * /sf 2 13): Folgen ab `start` genau `restCount` Wörter (nur die übrigen Argumente), ist das Ziel der Ausführende
+ * (`used` 0). Sonst wie takeOnlineTarget. Nur für Befehle mit fester Argumentzahl nach dem Ziel.
+ */
+export function takeTargetOrSelf(args: readonly string[], self: Character, start: number, restCount: number): { target: Character | undefined; used: 0 | 1 | 2; label: string } {
+  if (args.length - start === restCount) return { target: self, used: 0, label: `${self.firstname} ${self.lastname}` };
+  return takeOnlineTarget(args, start);
+}
+
 /** Online-Spieler (auch ohne geladenen Charakter, z. B. in der Charakterauswahl) – für Account-Befehle */
 export function takeOnlinePlayer(args: readonly string[], start = 1): { player: IvPlayer | undefined; used: 1 | 2; label: string } {
   const t = takeOnlineTarget(args, start);
@@ -95,7 +105,8 @@ export interface TargetRef {
   accountName: string;
   /** „Vorname Nachname“, sonst Accountname */
   displayName: string;
-  used: 1 | 2;
+  /** belegte Wörter; 0 = man selbst (SELFTARGET) */
+  used: 0 | 1 | 2;
 }
 export type TargetResult = { ok: true; target: TargetRef } | { ok: false; error: string; used: 1 | 2 };
 
@@ -115,6 +126,11 @@ function refOf(r: TargetRow, used: 1 | 2): TargetRef {
   const lastname = r.lastname ?? '';
   const accountName = r.username ?? '';
   return { accountId: Number(r.account_id), characterId: r.character_id === null ? null : Number(r.character_id), firstname, lastname, accountName, displayName: firstname || lastname ? `${firstname} ${lastname}`.trim() : accountName, used };
+}
+
+/** SELFTARGET: der Ausführende als Ziel (Ergebnis wie resolveTargetArgs, `used` 0) */
+export function selfTarget(c: Character): TargetRef {
+  return { online: c, accountId: c.accountId, characterId: c.characterId, firstname: c.firstname, lastname: c.lastname, accountName: c.player.accountName ?? '', displayName: `${c.firstname} ${c.lastname}`, used: 0 };
 }
 
 /**

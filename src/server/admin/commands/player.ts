@@ -1,6 +1,6 @@
 import { type Character } from '../../character/character';
 import { characters } from '../../character/character';
-import { takeOnlineTarget, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
+import { takeOnlineTarget, takeTargetOrSelf, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
 import { applySkin, setClothes, setAccessory, setPedModel } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
@@ -25,9 +25,8 @@ const R = defineRights('Spieler', {
 export function registerPlayerCommands(): void {
   // /kill (Level 7+)
   command('/kill', ({ p, c, check }) => {
-    if (check.length < 2) return;
     if (!can(p, R.kill)) return;
-    const t = takeOnlineTarget(check).target;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t) return;
     t.player.setHealth(0);
     t.health = 0;
@@ -38,10 +37,9 @@ export function registerPlayerCommands(): void {
 
   // /heal (Level 4+)
   command('/heal', ({ p, c, check }) => {
-    if (check.length < 2) return notify(p, 'red', 'ADMIN', 'Verwendung: /heal [Vorname Nachname|Accountname]');
     if (!can(p, R.heal)) return;
-    const t = takeOnlineTarget(check).target;
-    if (!t) return;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
+    if (!t) return notify(p, 'red', 'ADMIN', `${TARGET_NOT_FOUND} Verwendung: /heal [Vorname Nachname|Accountname]`);
     t.player.setHealth(100);
     t.health = 100;
     t.foodLevel = 100;
@@ -67,10 +65,9 @@ export function registerPlayerCommands(): void {
 
   // /armor (Level 4+)
   command('/armor', ({ p, c, check }) => {
-    if (check.length < 2) return notify(p, 'red', 'ADMIN', 'Verwendung: /armor [Vorname Nachname|Accountname]');
     if (!can(p, R.armor)) return;
-    const t = takeOnlineTarget(check).target;
-    if (!t) return;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
+    if (!t) return notify(p, 'red', 'ADMIN', `${TARGET_NOT_FOUND} Verwendung: /armor [Vorname Nachname|Accountname]`);
     t.player.armor = 100;
     t.armor = 100;
     notify(t.player, 'green', 'ADMIN', 'Du hast volle Rüstung erhalten!');

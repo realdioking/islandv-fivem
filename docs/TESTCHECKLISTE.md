@@ -999,6 +999,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /kick mit unbekanntem Namen: „Spieler nicht gefunden“, keine Ansage
 - [ ] /dienstnummer, /chief, /codename, /scheidung per Accountname
 - [ ] Chat (T) öffnet oben mittig; Ansagen oben bleiben lesbar
+- [ ] Ohne Spielerangabe gilt man selbst: /sf 2 13, /heal, /revive, /giveitem 50 2, /setdim 5, /dienstnummer 123
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

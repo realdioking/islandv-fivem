@@ -1,5 +1,5 @@
 import { characters } from '../../character/character';
-import { TARGET_NOT_FOUND, takeOnlineTarget } from '../../character/lookup';
+import { TARGET_NOT_FOUND, takeTargetOrSelf } from '../../character/lookup';
 import { notify } from '../../core/notify';
 import { command } from '../../chat/registry';
 import { changeServiceNumber, MSG_NOT_MEMBER, onlineTarget, parseServiceNumber } from '../../fraction/service-number';
@@ -66,7 +66,8 @@ export function registerFractionRankCommands(): void {
       return;
     }
     // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname
-    const { target: t, used } = takeOnlineTarget(check);
+    // SELFTARGET 16.12.2026: /dienstnummer <Nummer|none> = man selbst
+    const { target: t, used } = takeTargetOrSelf(check, c, 1, 1);
     if (!t) {
       notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;
@@ -107,17 +108,14 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;
     }
-    if (check.length < 2) {
-      notify(p, 'red', 'Fehler', 'Verwendung: /chief [Vorname Nachname | Accountname | none]');
-      return;
-    }
     const actor = { characterId: c.characterId, name: `${c.firstname} ${c.lastname}` };
-    if (check[1]!.toLowerCase() === 'none') {
+    if ((check[1] ?? '').toLowerCase() === 'none') {
       await clearUnitChiefs(actor, c.fractionId, 'command');
       notify(p, 'green', def.title, `Der aktuelle ${def.name} wurde entfernt.`);
       return;
     }
-    const { target: t } = takeOnlineTarget(check);
+    // SELFTARGET 16.12.2026: /chief ohne Ziel ernennt einen selbst
+    const { target: t } = takeTargetOrSelf(check, c, 1, 0);
     if (!t) {
       notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;
@@ -152,11 +150,12 @@ export function registerFractionRankCommands(): void {
       notify(p, 'red', 'Fehler', NO_PERMISSION);
       return;
     }
-    if (check.length < 3) {
+    if (check.length < 2) {
       notify(p, 'red', 'Fehler', 'Verwendung: /codename [Vorname Nachname|Accountname] [Codename|none]');
       return;
     }
-    const { target: t, used } = takeOnlineTarget(check);
+    // SELFTARGET 16.12.2026: /codename <Codename|none> = man selbst
+    const { target: t, used } = takeTargetOrSelf(check, c, 1, 1);
     if (!t) {
       notify(p, 'red', 'Fehler', TARGET_NOT_FOUND);
       return;

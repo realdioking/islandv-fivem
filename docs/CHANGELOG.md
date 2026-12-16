@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Befehle: ohne Spielerangabe gilt man selbst
+
+- Neu: Lässt man den Spieler weg, gilt der Befehl für einen selbst, z. B. `/sf 2 13` (Fraktion 2, Rang 13). Gilt für /sf, /heal, /armor, /kill, /revive, /uncuff, /nuke, /setdim, /giveitem, /setfs, /remfs, /unsuspend, /dienstnummer, /codename, /chief, /infect und /ev points (/dienst, /specialdienst, /setped, /remped konnten das schon). Nicht bei Befehlen gegen andere wie /kick, /ban, /warn, /tban, /w, /goto, /gethere und nicht bei Rechtevergabe (/sa, /settv, /setfv).
+
 ## 16.12.2026 – Befehle: Spieler per Vor- und Nachname ODER Accountname, Chat oben mittig
 
 - Behoben: /sf fand Spieler nicht per Vor- und Nachname (nur Accountname/Spieler-ID).

@@ -4927,6 +4927,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "dxztjl",
        "text": "Chat (T) öffnet oben mittig; Ansagen oben bleiben lesbar",
        "done": false
+      },
+      {
+       "id": "1vsedxd",
+       "text": "Ohne Spielerangabe gilt man selbst: /sf 2 13, /heal, /revive, /giveitem 50 2, /setdim 5, /dienstnummer 123",
+       "done": false
       }
      ]
     }

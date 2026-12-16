@@ -38,6 +38,27 @@ describe('takeOnlineTarget', () => {
   });
 });
 
+describe('SELFTARGET – ohne Ziel = man selbst', () => {
+  it('genau die übrigen Argumente → Ausführender, sonst normale Suche', () => {
+    const self = chars.get(2) as never;
+    expect(L.takeTargetOrSelf(['/sf', '2', '13'], self, 1, 2)).toMatchObject({ target: self, used: 0 });
+    expect(L.takeTargetOrSelf(['/heal'], self, 1, 0)).toMatchObject({ target: self, used: 0 });
+    const other = L.takeTargetOrSelf(['/heal', 'maxi'], self, 1, 0);
+    expect(other.used).toBe(1);
+    expect((other.target as { accountId: number }).accountId).toBe(1);
+    expect(L.selfTarget(self)).toMatchObject({ accountId: 2, characterId: 20, used: 0 });
+  });
+
+  it('Befehle nutzen das Selbst-Ziel', () => {
+    const rights = readFileSync('src/server/admin/commands/rights.ts', 'utf8');
+    expect(rights).toContain("check.length === 3 ? { player: p, used: 0 as const }"); // /sf 2 13
+    expect(rights.match(/selfTarget\(c\)/g)).toHaveLength(3); // /setfs, /remfs, /unsuspend
+    for (const f of ['admin/commands/player.ts', 'admin/commands/recovery.ts', 'admin/commands/items.ts', 'admin/commands/teleport.ts', 'admin/commands/fraction-ranks.ts', 'admin/commands/world.ts', 'events/halloween.ts', 'events/event-framework.ts']) {
+      expect(readFileSync(`src/server/${f}`, 'utf8'), f).toContain('takeTargetOrSelf(check, c,');
+    }
+  });
+});
+
 describe('resolveTargetArgs (online oder Datenbank)', () => {
   it('online zuerst, ohne Datenbank', async () => {
     sql.length = 0;

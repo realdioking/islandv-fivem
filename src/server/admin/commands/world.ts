@@ -1,4 +1,4 @@
-import { takeOnlineTarget, rpLabel } from '../../character/lookup';
+import { takeTargetOrSelf, rpLabel } from '../../character/lookup';
 import { emitAll } from '../../core/events';
 import { notify } from '../../core/notify';
 import { adminLevel } from '../../core/permissions';
@@ -29,9 +29,8 @@ export function registerWorldCommands(): void {
 
   // /nuke (nur Level 7 – Bestand: ==)
   command('/nuke', ({ p, c, check }) => {
-    if (check.length < 2) return;
     if (adminLevel(p) !== 7) return;
-    const t = takeOnlineTarget(check).target;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t) return;
     const tp = t.player.position;
     t.player.position = { x: tp.x, y: tp.y, z: tp.z + 200 };

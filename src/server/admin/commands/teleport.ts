@@ -1,5 +1,5 @@
 import { appendFile } from 'node:fs/promises';
-import { takeOnlineTarget, rpLabel } from '../../character/lookup';
+import { takeOnlineTarget, takeTargetOrSelf, rpLabel } from '../../character/lookup';
 import { notify } from '../../core/notify';
 import { logAdmin } from '../log';
 import { command, tryInt, tryNum } from '../../chat/registry';
@@ -95,9 +95,9 @@ export function registerTeleportCommands(): void {
   // /setdim Vorname Nachname Dimension
   // PLAYERARG 16.12.2026: Ziel als Vor- und Nachname oder Accountname
   command('/setdim', ({ p, c, check }) => {
-    if (check.length < 3) return;
+    if (check.length < 2) return;
     if (!can(p, R.setdim) || !c.aduty) return;
-    const { target: t, used } = takeOnlineTarget(check);
+    const { target: t, used } = takeTargetOrSelf(check, c, 1, 1); // SELFTARGET: /setdim <Dimension> = man selbst
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht online!');
     const dim = tryInt(check[1 + used]);
     if (dim === null || dim < 0 || dim > 0xffffffff) return notify(p, 'red', 'Fehler', 'Ungültige Dimension!');

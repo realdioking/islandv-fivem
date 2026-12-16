@@ -1,5 +1,5 @@
 import { characters } from '../../character/character';
-import { takeOnlineTarget, rpLabel } from '../../character/lookup';
+import { takeTargetOrSelf, rpLabel } from '../../character/lookup';
 import { hooks } from '../../core/hooks';
 import { announceAll, notify } from '../../core/notify';
 import { players } from '../../core/player';
@@ -51,17 +51,17 @@ export function registerItemCommands(): void {
   });
 
   // /giveitem Vorname Nachname ItemID Anzahl (Level 5+)
-  command('/giveitem', ({ p, check }) => {
+  command('/giveitem', ({ p, c, check }) => {
     if (!can(p, R.giveitem)) {
       notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
       return;
     }
-    if (check.length < 4) {
+    if (check.length < 3) {
       notify(p, 'red', 'Syntax', 'Benutzung: /giveitem [Vorname Nachname|Accountname] [ItemID] [Anzahl]');
       return;
     }
     // PLAYERARG 16.12.2026: Vor- und Nachname oder Accountname
-    const { target: t, used } = takeOnlineTarget(check);
+    const { target: t, used } = takeTargetOrSelf(check, c, 1, 2); // SELFTARGET: /giveitem <ItemID> <Anzahl> = man selbst
     if (!t) {
       notify(p, 'red', 'Fehler', 'Der angegebene Spieler wurde nicht gefunden oder ist offline.');
       return;

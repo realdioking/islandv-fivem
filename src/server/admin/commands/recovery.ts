@@ -1,6 +1,6 @@
 import { stopAnimation } from '../../character/animation';
 import { characters, type Character } from '../../character/character';
-import { takeOnlineTarget, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
+import { takeOnlineTarget, takeTargetOrSelf, rpLabel, TARGET_NOT_FOUND } from '../../character/lookup';
 import { applySkin, loadAppearance, setClothes } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
@@ -76,9 +76,8 @@ async function resetPed(t: Character): Promise<void> {
 export function registerRecoveryCommands(): void {
   // /revive Vorname Nachname (Level 4+)
   command('/revive', ({ p, c, check }) => {
-    if (check.length < 2) return;
     if (!can(p, R.revive)) return;
-    const t = takeOnlineTarget(check).target;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t) return;
     const wasDead = t.dead;
     resetDeathState(t);
@@ -114,9 +113,8 @@ export function registerRecoveryCommands(): void {
 
   // /uncuff Vorname Nachname (Level 3+, nur im Admindienst)
   command('/uncuff', ({ p, c, check }) => {
-    if (check.length < 2) return;
     if (!can(p, R.uncuff)) return;
-    const t = takeOnlineTarget(check).target;
+    const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t || !c.aduty) return;
     t.cuffed = false;
     t.policeCuffed = false;

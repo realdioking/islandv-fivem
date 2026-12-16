@@ -1,6 +1,6 @@
 import { type Character } from '../../character/character';
 import { hooks } from '../../core/hooks';
-import { findPlayer, resolveTargetArgs, takeOnlinePlayer, type TargetRef } from '../../character/lookup';
+import { findPlayer, resolveTargetArgs, selfTarget, takeOnlinePlayer, type TargetRef } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
 import { adminLevel, adminLevelName, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
@@ -122,11 +122,11 @@ export function registerRightsCommands(): void {
   });
 
   // /setfs – FrakSperre setzen
-  command('/setfs', async ({ p, check }) => {
-    if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /setfs [Vorname Nachname|Accountname] [Tage]');
+  command('/setfs', async ({ p, c, check }) => {
+    if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /setfs [Vorname Nachname|Accountname] [Tage]');
     if (!can(p, FRACTION_ADMIN_RIGHTS.setfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    // PLAYERARG 16.12.2026: Name oder Accountname (Account mit mehreren Charakteren → Name verlangt)
-    const found = await resolveTargetArgs(check, 1, { requireCharacter: true });
+    // PLAYERARG 16.12.2026: Name oder Accountname (Account mit mehreren Charakteren → Name verlangt); SELFTARGET: nur Tage = man selbst
+    const found = check.length === 2 ? ({ ok: true, target: selfTarget(c) } as const) : await resolveTargetArgs(check, 1, { requireCharacter: true });
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
     const ref = found.target;
     if (ref.characterId === null) return notify(p, 'red', 'Fehler', 'Dieser Account hat keinen Charakter.');
@@ -147,10 +147,10 @@ export function registerRightsCommands(): void {
   });
 
   // /remfs – FrakSperre entfernen
-  command('/remfs', async ({ p, check }) => {
-    if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /remfs [Vorname Nachname|Accountname]');
+  command('/remfs', async ({ p, c, check }) => {
     if (!can(p, FRACTION_ADMIN_RIGHTS.remfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    const found = await resolveTargetArgs(check, 1, { requireCharacter: true }); // PLAYERARG 16.12.2026
+    // PLAYERARG 16.12.2026; SELFTARGET: ohne Ziel = man selbst
+    const found = check.length === 1 ? ({ ok: true, target: selfTarget(c) } as const) : await resolveTargetArgs(check, 1, { requireCharacter: true });
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
     const ref = found.target;
     if (ref.characterId === null) return notify(p, 'red', 'Fehler', 'Dieser Account hat keinen Charakter.');
@@ -218,13 +218,14 @@ export function registerRightsCommands(): void {
   command('/sf', async ({ p, c, check }) => {
     if (!can(p, FRACTION_ADMIN_RIGHTS.setFraction)) return;
     const sfUsage = 'Benutzung: /sf [Vorname Nachname|Accountname|Spieler-ID] [Fraktion] [Rang]';
-    if (check.length < 4) return notify(p, 'red', 'Syntax', sfUsage);
+    if (check.length < 3) return notify(p, 'red', 'Syntax', sfUsage);
     // PLAYERARG 16.12.2026 (Betreiber: „/sf mit Vor- und Nachnamen funktioniert nicht“): Vor- und Nachname, Accountname
     // oder Spieler-ID. Die ID gilt nur, wenn danach genau Fraktion und Rang folgen (sonst Name/Account).
     // Audit 12.12.2026: find statt get – get legte für jede Zahl einen Phantom-Spieler im Register an
     const id = check.length === 4 ? tryInt(check[1]) : null;
     const byId = id !== null ? players.find(id) : undefined;
-    const sel = byId ? { player: byId, used: 1 as const } : takeOnlinePlayer(check);
+    // SELFTARGET 16.12.2026 (Betreiber): /sf <Fraktion> <Rang> setzt einen selbst
+    const sel = check.length === 3 ? { player: p, used: 0 as const } : byId ? { player: byId, used: 1 as const } : takeOnlinePlayer(check);
     const t = sel.player && characterOf(sel.player);
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden (Vor- und Nachname, Accountname oder Spieler-ID).');
     const fid = tryInt(check[1 + sel.used]);
@@ -270,9 +271,8 @@ export function registerRightsCommands(): void {
   // log_suspension, Hinweis an die Leitung der Fraktion, Admin-Log
   command('/unsuspend', async ({ p, c, check }) => {
     if (!can(p, FRACTION_ADMIN_RIGHTS.unsuspend)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');
-    if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /unsuspend [Vorname Nachname|Accountname]');
-    // PLAYERARG 16.12.2026: Name oder Accountname, online oder DB
-    const found = await resolveTargetArgs(check, 1, { requireCharacter: true });
+    // PLAYERARG 16.12.2026: Name oder Accountname, online oder DB; SELFTARGET: ohne Ziel = man selbst
+    const found = check.length === 1 ? ({ ok: true, target: selfTarget(c) } as const) : await resolveTargetArgs(check, 1, { requireCharacter: true });
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
     const { firstname, lastname, characterId } = found.target;
     if (characterId === null) return notify(p, 'red', 'Fehler', 'Charakter nicht gefunden.');
