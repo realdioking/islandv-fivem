@@ -2,24 +2,23 @@
 
 Entscheidung des Betreibers (16.12.2026): Eigene Spielinhalte liegen **nicht** im Code-Repository, sondern in einem
 eigenen Ordner auf dem VPS. Grund: Das Update-Skript (`deploy/server/update.sh`) baut und testet bei jedem Push den
-ganzen Stand; Hunderte MB Binärdateien würden Git und jeden Build aufblähen. Das Repository enthält nur die **Vorlagen**
-(`deploy/assets-template/[assets]`) und diese Anleitung.
+ganzen Stand; Hunderte MB Binärdateien würden Git und jeden Build aufblähen. Das Repository enthält nur die **Kleidungs-Vorlage**
+(`deploy/assets-template/[assets]/[clothes]/islandv_clothes_01`) und diese Anleitung. Die leeren Vorlagen
+`islandv_cars`/`islandv_maps` hat der Betreiber am 16.12.2026 entfernt – Fahrzeuge und Maps kommen als fertige Packs.
 
 ## Ordner auf dem VPS
 
 ```
 ~/fivem/data/resources/[assets]/
-  [cars]/islandv_cars/          eigene Einzelfahrzeuge: fxmanifest.lua, stream/ (.yft/.ytd), data/ (*.meta)
   [cars]/[onx_vehicles]/…       fertige Packs mit eigenem fxmanifest.lua – einfach als Ordner hineinlegen
   [clothes]/islandv_clothes_01/ fxmanifest.lua, stream/ (.ydd/.ytd/.ymt) – ein Kleidungs-Pack
   [clothes]/<weiteres_pack>/    jedes weitere Kleidungs-Pack als eigener Ordner
-  [maps]/islandv_maps/          eigene Einzel-Maps: fxmanifest.lua, stream/ (.ymap/.ytyp/.ybn/.ydr/.ytd)
   [maps]/molo_mrpd/ …           fertige Map-Packs mit eigenem fxmanifest.lua
 ```
 
 **Regel für fertige Packs** (Ordner mit eigener `fxmanifest.lua`): direkt in die Kategorie legen – `[cars]`, `[maps]`
 oder einen eigenen Unterordner in eckigen Klammern wie `[cars]/[onx_vehicles]`. **Nie** in einen anderen Pack-Ordner
-(z. B. nicht in `islandv_cars` oder `islandv_maps`): FiveM sucht in einer Ressource nicht nach weiteren Ressourcen,
+(z. B. nicht in ein anderes Fahrzeug- oder Map-Pack): FiveM sucht in einer Ressource nicht nach weiteren Ressourcen,
 das Pack würde still nicht geladen. Ordnernamen müssen auf dem ganzen Server eindeutig sein.
 
 ## Hochladen (ASSETSYNC 16.12.2026)

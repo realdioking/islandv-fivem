@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Leere Asset-Vorlagen entfernt
+
+- Entfernt: Leer-Vorlagen `islandv_cars` und `islandv_maps` unter `deploy/assets-template/[assets]` (Betreiber: absichtlich; Fahrzeuge und Maps kommen als fertige Packs). Die Kleidungs-Vorlage bleibt.
+
 ## 16.12.2026 – Abstürze gleichmäßiger über den Abend verteilt
 - Geändert: Je Primetime gibt es standardmäßig nur noch einen MAZ- und einen Heli-Absturz (vorher 1–2 bzw. 2–3; in /settings → Absturz änderbar).
 - Geändert: Der Heli-Absturz zeigt standardmäßig ein großes Militärflugzeug-Wrack statt des kleinen Heli-Teils; Schweißen und Plündern rund um den Rumpf (12 m). Neue Auswahl „Heli-Absturz: Wrack-Modell“ (großes Wrack, Buzzard-Wrack, kleines Wrack).

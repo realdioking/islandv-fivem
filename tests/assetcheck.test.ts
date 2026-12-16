@@ -53,12 +53,13 @@ describe('/assetcheck – Auswertung', () => {
 
 describe('Vorlagen [assets]', () => {
   const T = 'deploy/assets-template/[assets]';
-  it('drei Ressourcen mit fxmanifest; Fahrzeuge laden Meta-Dateien, Maps sind als Map markiert', () => {
-    const cars = readFileSync(`${T}/[cars]/islandv_cars/fxmanifest.lua`, 'utf8');
-    for (const f of ['HANDLING_FILE', 'VEHICLE_METADATA_FILE', 'CARCOLS_FILE', 'VEHICLE_VARIATION_FILE']) expect(cars).toContain(`data_file '${f}'`);
-    expect(readFileSync(`${T}/[maps]/islandv_maps/fxmanifest.lua`, 'utf8')).toContain("this_is_a_map 'yes'");
+  // 16.12.2026 (Betreiber): Leer-Vorlagen islandv_cars/islandv_maps absichtlich entfernt (fertige Packs liegen direkt in
+  // [cars]/[maps]); es bleibt die Kleidungs-Vorlage, deren Reihenfolge IslandV selbst startet.
+  it('Kleidungs-Vorlage mit fxmanifest; keine leeren Fahrzeug-/Map-Vorlagen mehr', () => {
     expect(existsSync(`${T}/[clothes]/islandv_clothes_01/fxmanifest.lua`)).toBe(true);
-    for (const d of ['[cars]/islandv_cars/stream', '[clothes]/islandv_clothes_01/stream', '[maps]/islandv_maps/stream']) expect(existsSync(`${T}/${d}/.gitkeep`), d).toBe(true);
+    expect(existsSync(`${T}/[clothes]/islandv_clothes_01/stream/.gitkeep`)).toBe(true);
+    expect(existsSync(`${T}/[cars]/islandv_cars/fxmanifest.lua`)).toBe(false);
+    expect(existsSync(`${T}/[maps]/islandv_maps/fxmanifest.lua`)).toBe(false);
   });
   it('Anleitung: feste Reihenfolge der Kleidung, kein ensure [assets]', () => {
     const doc = readFileSync('docs/ASSETS.md', 'utf8');
