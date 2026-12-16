@@ -5,10 +5,11 @@
 		     Spieler den Reiter „Streifen“ sah; jede Wahl prüft der Server erneut. -->
 		<!-- SPECIAL-Verwaltung 15.12.2026: Ansicht „Special Units“ (Kennung 99 vom Server, vorher Reiter der App „Special Units“):
 		     Special-Streifen aller Fraktionen; Anlegen nur im Special Duty (laptop_special_streifen_create), Rechte unverändert. -->
-		<div class="dapp_comp_bg" :class="bgClass">
+		<!-- IVBLUE 16.12.2026: IslandV-Blau (laptop_dienstapps.css .dapp_islandv), Kopfleiste in Fraktionsfarbe nur in einer Fraktions-Ansicht -->
+		<div class="dapp_comp_bg dapp_islandv" :class="bgClass">
 			<div class="dapp_comp_content_home">
 				<div class="dapp_comp_top_bar">
-					<div class="dapp_comp_title"><i class="fas fa-car-side dapp_comp_logo"></i> Streifen{{ currentLabel ? ' – ' + currentLabel : '' }}</div>
+					<div class="dapp_comp_title"><i class="fas fa-car-side dapp_comp_logo"></i> Streifen{{ showOverview ? ' – Übersicht' : currentLabel ? ' – ' + currentLabel : '' }}</div>
 				</div>
 				<div class="dapp_comp_sub_bar">
 					<!-- STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ (Freigabe, DEFCON, Leitstellen, Mitglieder online) -->
@@ -45,18 +46,16 @@
 							<div class="so_row so_row_head">
 								<span class="so_col_name">Behörde</span>
 								<span class="so_col_ls">Leitstelle</span>
-								<span class="so_col_num">Online</span>
 								<span class="so_col_num">Im Dienst</span>
 							</div>
 							<div v-for="r in overview.rows" :key="r.id" class="so_row">
 								<span class="so_col_name">{{ r.label }}</span>
 								<span class="so_col_ls" :class="r.leitstelle ? 'so_on' : 'so_off'"><i class="fas fa-circle so_dot"></i> {{ r.leitstelle ? "Aktiv" : "Inaktiv" }}<span v-if="r.number" class="so_ls_num">({{ r.number }})</span></span>
-								<span class="so_col_num">{{ r.online }}</span>
-								<span class="so_col_num">{{ r.duty }}</span>
+								<span class="so_col_num" :class="{ so_hidden: r.duty === null }" :title="r.duty === null ? 'Nur für FIB und Special Units sichtbar' : ''">{{ r.duty === null ? "–" : r.duty }}</span>
 							</div>
 						</div>
 						<div class="so_foot">
-							<span>{{ seesAll ? "" : "FIB und Special Units sehen nur Special Duty und Leitung." }}</span>
+							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units sehen nur FIB und Special Units." : "" }}</span>
 							<button type="button" class="so_refresh" @click="refreshOverview()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
 						</div>
 					</template>
@@ -113,20 +112,22 @@
 				showCreateModal: false,
 				showMemberModal: false,
 				showEditModal: false,
-				/** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ und Daten vom Server (laptop_streifenapp_setOverview) */
-				showOverview: false,
+				/** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ und Daten vom Server (laptop_streifenapp_setOverview); Startseite (Betreiber) */
+				showOverview: true,
 				overview: null
 			}
 		},
 		computed: {
-			/** Betrachter sieht FIB und Special Units (der Server schickt sie dann mit) */
-			seesAll() {
-				return !!this.overview && this.overview.rows.some((r) => r.id === 3) && this.overview.rows.some((r) => r.id === 99)
+			/** Mindestens eine Dienstzahl ist für den Betrachter ausgeblendet (FIB/Special Units) */
+			hasHidden() {
+				return !!this.overview && this.overview.rows.some((r) => r.duty === null)
 			},
 			isSpecial() {
 				return this.current === SPECIAL_CONTEXT
 			},
 			bgClass() {
+				// STREIFENOVERVIEW: Übersicht ist fraktionsübergreifend – Kopfleiste dann im IslandV-Blau
+				if (this.showOverview) return ""
 				if (this.isSpecial) return "dapp_fspecial"
 				return this.current ? "dapp_f" + this.current : ""
 			},
@@ -257,15 +258,14 @@
 				this.setContexts({ ownFraction: 2, current: 2, contexts: [{ id: 2, label: "SAPD" }] })
 				// STREIFENOVERVIEW: Beispieldaten für die Vorschau (Leitung: FIB und Special Units sichtbar)
 				this.setOverview({ defcon: 3, clearance: { active: true, by: "DEFCON 3", since: "16.12.2026 18:42" }, rows: [
-					{ id: 1, label: "SAMD", online: 6, duty: 4, leitstelle: true, number: "914" },
-					{ id: 2, label: "SAPD", online: 14, duty: 11, leitstelle: true, number: "911" },
-					{ id: 3, label: "FIB", online: 5, duty: 3, leitstelle: false, number: "912" },
-					{ id: 4, label: "DMV", online: 2, duty: 1, leitstelle: false, number: "915" },
-					{ id: 6, label: "GOV", online: 4, duty: 2, leitstelle: true, number: "910" },
-					{ id: 7, label: "U.S.ARMY", online: 9, duty: 7, leitstelle: false, number: "913" },
-					{ id: 99, label: "Special Units", online: 7, duty: 2, leitstelle: false, number: "999" }
+					{ id: 1, label: "SAMD", duty: 4, leitstelle: true, number: "914" },
+					{ id: 2, label: "SAPD", duty: 11, leitstelle: true, number: "911" },
+					{ id: 3, label: "FIB", duty: null, leitstelle: false, number: "912" },
+					{ id: 4, label: "DMV", duty: 1, leitstelle: false, number: "915" },
+					{ id: 6, label: "GOV", duty: 2, leitstelle: true, number: "910" },
+					{ id: 7, label: "U.S.ARMY", duty: 7, leitstelle: false, number: "913" },
+					{ id: 99, label: "Special Units", duty: null, leitstelle: true, number: "999" }
 				] })
-				if (/[?&]overview=1/.test(window.location.search)) this.showOverview = true
 				return
 			}
 			mp.trigger("laptop_streifenapp_open")
@@ -306,6 +306,7 @@
 	.so_col_ls { flex: 1.4; }
 	.so_col_num { flex: 0.7; text-align: right; }
 	.so_dot { font-size: 0.9vh; margin-right: 0.5vh; vertical-align: middle; }
+	.so_col_num.so_hidden { color: rgba(255, 255, 255, 0.35); cursor: help; }
 	.so_col_ls.so_on { color: #8cc5b0; }
 	.so_col_ls.so_off { color: rgba(255, 255, 255, 0.45); }
 	.so_ls_num { margin-left: 0.6vh; color: rgba(255, 255, 255, 0.4); font-size: 1.15vh; }

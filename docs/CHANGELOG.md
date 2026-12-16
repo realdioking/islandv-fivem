@@ -11,6 +11,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Streifen-Übersicht angepasst, IslandV-Blau, Special-Units-Liste
+
+- Geändert: Streifen-App, Reiter „Übersicht“: Die Spalte „Online“ entfällt, je Behörde steht nur noch die Anzahl im Dienst. Alle sehen jetzt alle Behörden inklusive Leitstellen-Status von FIB und Special Units. Nur die Dienstzahl von FIB und Special Units sehen ausschließlich FIB-Mitglieder und Special-Unit-Mitglieder (Unit-Mitglied oder Special Duty); alle anderen sehen dort „–“. Vorher waren FIB und Special Units für alle außer Special Duty und Leitung ganz ausgeblendet.
+- Geändert: Die Übersicht ist die Startseite der Streifen-App.
+- Geändert: Streifen-App und Einsatz-App nutzen das IslandV-Blau wie Support, Marktplatz und Justiz statt des SAPD-Blaus. Die Kopfleiste bleibt in der Fraktionsfarbe des gewählten Reiters, in der Übersicht ist sie IslandV-Blau.
+- Behoben: Special-Units-App, Mitgliederliste: Rang und Telefonnummer standen versetzt, wenn eine Zeile die Knöpfe Verwalten/Dienstzeiten/Protokoll hatte. Die Knopfspalte ist jetzt in allen Zeilen gleich breit.
+
 ## 16.12.2026 – Übersicht in der Streifen-App
 
 - Neu: Die Streifen-App hat einen Reiter **Übersicht**: Streifendienstfreigabe (erteilt/nicht erteilt, durch wen bzw. welche DEFCON-Stufe, seit wann), aktuelle DEFCON-Stufe und je Behörde die Leitstelle (aktiv/inaktiv mit Nummer) sowie Mitglieder online und im Dienst. FIB und Special Units sehen nur Special Duty und Leitung (Rang 10+); die eigene Fraktion sieht jeder. Aktualisierung beim Öffnen des Reiters und per Knopf. Beide Designs.

@@ -104,6 +104,40 @@ body.theme-new #laptop .dapp_comp_nav_item.dapp_nav_active {
     opacity: 0.5;
 }
 
+/*
+ * IVBLUE 16.12.2026 (Betreiber: Einsatz- und Streifen-App im IslandV-Blau wie Support, Marktplatz, Justiz statt SAPD-Blau):
+ * Klasse dapp_islandv am Rahmen (STREIFENAPP.vue, EINSATZAPP.vue). Hintergrund und Reiterleiste wie laptop_support.css
+ * (#4f6c82 auf rgba(26, 27, 31)); die Kopfleiste ist IslandV-Blau, solange keine Fraktions-Ansicht gewählt ist – mit
+ * Fraktion (dapp_f<ID>, folgt unten und überschreibt) bleibt sie in der Fraktionsfarbe. Akten-App unverändert.
+ */
+.dapp_islandv .dapp_comp_content_home {
+    background-color: rgba(26, 27, 31, 1);
+}
+.dapp_islandv .dapp_comp_top_bar {
+    background-color: rgba(79, 108, 130, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+.dapp_islandv .dapp_comp_title {
+    color: rgba(255, 255, 255, 0.7);
+}
+.dapp_islandv .dapp_comp_sub_bar {
+    background: rgba(79, 108, 130, 0.7);
+    background-image: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%);
+}
+.dapp_islandv .dapp_comp_nav_item {
+    background: rgba(0, 0, 0, 0.2);
+}
+.dapp_islandv .dapp_comp_nav_item:hover {
+    background: rgba(0, 0, 0, 0.3);
+}
+.dapp_islandv .dapp_comp_nav_item.dapp_nav_active {
+    background: rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 -0.25vh 0 #a2c1d8;
+}
+.dapp_islandv .dapp_comp_nav_item_i {
+    color: #afc2d0;
+}
+
 /* Fraktionsfarben (Kopfleiste, Titel, Farbvariablen der Inhalte) wie in den Fraktions-Apps */
 .dapp_f1 .dapp_comp_top_bar { background-color: #6f2222; }
 .dapp_f1 .dapp_comp_title { color: #b36c6c; }

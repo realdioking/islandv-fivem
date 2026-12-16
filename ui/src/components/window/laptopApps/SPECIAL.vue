@@ -132,7 +132,8 @@
 							Aktionen lagen teils außerhalb der Zeile (abgeschnitten, Anruf-Klick unzuverlässig). Jetzt feste Flex-Anteile
 							mit Kürzen (…), Telefon und Knöpfe immer sichtbar.
 						-->
-						<div class="special_comp_content_max_manage">
+						<!-- SUALIGN 16.12.2026: feste Breite der Knopfspalte, sobald eine Zeile Knöpfe hat – Rang und Nummer stehen bündig -->
+						<div class="special_comp_content_max_manage" :class="{ special_members_with_actions: anyMemberActions }">
 							<div v-for="member in specialMemberSettings.members" :key="member.id" class="special_emergency_sub special_member_row">
 								<div class="special_mcol special_mcol_duty" :title="member.dutyrank">{{ member.dutyrank }}</div>
 								<div class="special_mcol special_mcol_name" :title="member.name">{{ member.name }}</div>
@@ -307,6 +308,13 @@
 				codenameInput: "",
 				/** SPECIAL-Verwaltung 15.12.2026: Mitglied im Fenster „Verwalten“ (null = zu) */
 				manageMember: null,
+			}
+		},
+		computed: {
+			/** SUALIGN 16.12.2026: mindestens eine Zeile hat Knöpfe (Verwalten, Dienstzeiten, Protokoll) */
+			anyMemberActions: function () {
+				const list = (this.specialMemberSettings && this.specialMemberSettings.members) || []
+				return list.some((m) => this.canManage(m) || m.ownUnit)
 			}
 		},
 		methods: {

@@ -4804,18 +4804,18 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "1uy9tgw",
-       "text": "Streifen-App → Übersicht: Freigabe, DEFCON und Behördenliste werden angezeigt",
+       "id": "1guj9z9",
+       "text": "Streifen-App öffnen: Übersicht ist die Startseite; Freigabe, DEFCON und alle sieben Behörden werden angezeigt",
        "done": false
       },
       {
-       "id": "74rl54",
-       "text": "Normales Mitglied (Rang unter 10, kein Special Duty): FIB und Special Units fehlen (eigene Fraktion ist da)",
+       "id": "17op3z5",
+       "text": "SAPD/SAMD/GOV/Army/DMV (auch Leitung): FIB und Special Units mit Leitstellen-Status, aber Dienstzahl „–“",
        "done": false
       },
       {
-       "id": "1vmsbda",
-       "text": "Leitung (Rang 10+) bzw. Special Duty: FIB und Special Units sichtbar",
+       "id": "nhtwqw",
+       "text": "FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar",
        "done": false
       },
       {
@@ -4829,8 +4829,18 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "12hm0qq",
-       "text": "Online/Im Dienst stimmen mit den Mitgliedern überein; beide Designs",
+       "id": "t1jok2",
+       "text": "„Im Dienst“ stimmt mit den Mitgliedern im Dienst überein; beide Designs",
+       "done": false
+      },
+      {
+       "id": "5dd485",
+       "text": "Streifen- und Einsatz-App: IslandV-Blau (wie Support), Kopfleiste im Fraktions-Reiter in Fraktionsfarbe",
+       "done": false
+      },
+      {
+       "id": "n8ttwy",
+       "text": "Special-Units-App → Verwaltung: Rang und Nummer stehen in allen Zeilen bündig, auch mit Knöpfen Verwalten/Dienstzeiten/Protokoll",
        "done": false
       }
      ]

@@ -972,12 +972,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 68. Streifen-App: Übersicht (16.12.2026)
 
-- [ ] Streifen-App → Übersicht: Freigabe, DEFCON und Behördenliste werden angezeigt
-- [ ] Normales Mitglied (Rang unter 10, kein Special Duty): FIB und Special Units fehlen (eigene Fraktion ist da)
-- [ ] Leitung (Rang 10+) bzw. Special Duty: FIB und Special Units sichtbar
+- [ ] Streifen-App öffnen: Übersicht ist die Startseite; Freigabe, DEFCON und alle sieben Behörden werden angezeigt
+- [ ] SAPD/SAMD/GOV/Army/DMV (auch Leitung): FIB und Special Units mit Leitstellen-Status, aber Dienstzahl „–“
+- [ ] FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar
 - [ ] /leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“
 - [ ] DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand
-- [ ] Online/Im Dienst stimmen mit den Mitgliedern überein; beide Designs
+- [ ] „Im Dienst“ stimmt mit den Mitgliedern im Dienst überein; beide Designs
+- [ ] Streifen- und Einsatz-App: IslandV-Blau (wie Support), Kopfleiste im Fraktions-Reiter in Fraktionsfarbe
+- [ ] Special-Units-App → Verwaltung: Rang und Nummer stehen in allen Zeilen bündig, auch mit Knöpfen Verwalten/Dienstzeiten/Protokoll
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

@@ -105,3 +105,8 @@ den Ansichten, beide Designs).
 - Zählung: online = Charaktere der Fraktion online, „im Dienst“ = davon im Dienst; Special Units: Unit-Mitglieder (gtf)
   online, davon im Special Duty. Leitstelle aktiv = jemand hält sie (Fraktion außerhalb, Special Units im Special Duty).
 - Aktualisierung beim Öffnen des Reiters und per Knopf „Aktualisieren“ (kein Timer, keine Dauer-Pushes).
+
+- Änderung 16.12.2026 (Betreiber): Spalte „Online“ entfernt; alle Zeilen für alle sichtbar, `duty` ist für FIB und Special
+  Units `null` außer für FIB-Mitglieder und Special-Unit-Mitglieder (gtf/Special Duty). Übersicht ist Startseite der App.
+- IVBLUE 16.12.2026: Streifen- und Einsatz-App im IslandV-Blau (laptop_dienstapps.css `.dapp_islandv`, Werte wie
+  laptop_support.css); Kopfleiste im Fraktions-Reiter weiter in Fraktionsfarbe (`dapp_f<ID>`).

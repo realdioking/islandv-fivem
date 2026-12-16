@@ -13,13 +13,11 @@ const OVERVIEW_SPECIAL = 99;
 beforeAll(async () => {
   M = await import('../src/server/laptop/streifen-overview');
 });
-const overviewRowsFor: typeof M.overviewRowsFor = (...a) => M.overviewRowsFor(...a);
-const overviewRow: typeof M.overviewRow = (...a) => M.overviewRow(...a);
 const overviewData: typeof M.overviewData = (...a) => M.overviewData(...a);
 const seesRestricted: typeof M.seesRestricted = (...a) => M.seesRestricted(...a);
 
 /** STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ der Streifen-App (Sichtbarkeit, Zählung). Ingame nicht getestet. */
-const viewer = (fractionId: number, fracRank: number, specialduty = false) => ({ fractionId, fracRank, specialduty });
+const viewer = (fractionId: number, fracRank: number, specialduty = false, gtf = false) => ({ fractionId, fracRank, specialduty, gtf });
 const ch = (fractionId: number, o: Partial<{ duty: boolean; specialduty: boolean; gtf: boolean; isLeitstelle: boolean }> = {}) => ({
   fractionId,
   duty: false,
@@ -30,38 +28,32 @@ const ch = (fractionId: number, o: Partial<{ duty: boolean; specialduty: boolean
 });
 
 describe('Streifen-App – Übersicht', () => {
-  it('alle sehen alle Behörden außer FIB und Special Units; Leitung (Rang 10+) und Special Duty sehen alles', () => {
-    expect(overviewRowsFor(viewer(2, 5))).toEqual([1, 2, 4, 6, 7]);
-    expect(overviewRowsFor(viewer(1, 9))).toEqual([1, 2, 4, 6, 7]);
-    expect(overviewRowsFor(viewer(2, 10))).toEqual([1, 2, 3, 4, 6, 7, OVERVIEW_SPECIAL]);
-    expect(overviewRowsFor(viewer(7, 3, true))).toEqual([1, 2, 3, 4, 6, 7, OVERVIEW_SPECIAL]);
-    // eigene Fraktion immer sichtbar (FIB-Mitglied unter Rang 10 sieht FIB, aber keine Special Units)
-    expect(overviewRowsFor(viewer(3, 4))).toEqual([1, 2, 3, 4, 6, 7]);
-    expect(seesRestricted(viewer(6, 10))).toBe(true);
-    expect(seesRestricted(viewer(6, 9))).toBe(false);
+  it('alle sehen alle Behörden mit Leitstelle; Dienstzahl von FIB und Special Units nur für FIB und Special Units', () => {
+    const rows = (v: ReturnType<typeof viewer>) => overviewData(v, [ch(3, { duty: true }), ch(2, { duty: true, specialduty: true })]).rows;
+    const sapd = rows(viewer(2, 12));
+    expect(sapd.map((r) => r.id)).toEqual([1, 2, 3, 4, 6, 7, OVERVIEW_SPECIAL]);
+    expect(sapd.filter((r) => r.duty === null).map((r) => r.id)).toEqual([3, OVERVIEW_SPECIAL]); // auch Leitung nicht
+    expect(rows(viewer(3, 1)).every((r) => r.duty !== null)).toBe(true); // FIB
+    expect(rows(viewer(2, 1, false, true)).every((r) => r.duty !== null)).toBe(true); // Unit-Mitglied (gtf)
+    expect(rows(viewer(7, 1, true)).every((r) => r.duty !== null)).toBe(true); // Special Duty
+    expect(seesRestricted(viewer(6, 12))).toBe(false);
+    expect(rows(viewer(3, 1)).find((r) => r.id === 3)!.duty).toBe(1);
+    expect(rows(viewer(3, 1)).find((r) => r.id === OVERVIEW_SPECIAL)!.duty).toBe(1);
   });
 
-  it('zählt online/im Dienst und Leitstelle je Behörde; Special Units über gtf/Special Duty', () => {
-    const list = [
-      ch(2, { duty: true, isLeitstelle: true }),
-      ch(2, { duty: true }),
-      ch(2),
-      ch(2, { duty: true, specialduty: true, gtf: true, isLeitstelle: true }),
-      ch(1),
-      ch(3, { duty: true, gtf: true }),
-    ];
-    expect(overviewRow(2, list)).toEqual({ id: 2, label: 'SAPD', online: 4, duty: 3, leitstelle: true, number: '911' });
-    expect(overviewRow(1, list)).toEqual({ id: 1, label: 'SAMD', online: 1, duty: 0, leitstelle: false, number: '914' });
-    expect(overviewRow(OVERVIEW_SPECIAL, list)).toEqual({ id: 99, label: 'Special Units', online: 2, duty: 1, leitstelle: true, number: '999' });
-    // Leitstelle im Special Duty zählt nicht als Fraktions-Leitstelle
-    expect(overviewRow(2, [ch(2, { duty: true, specialduty: true, isLeitstelle: true })]).leitstelle).toBe(false);
+  it('zählt nur im Dienst und Leitstelle je Behörde; Special Duty zählt bei Special Units, nicht bei der Fraktion', () => {
+    const list = [ch(2, { duty: true, isLeitstelle: true }), ch(2, { duty: true }), ch(2), ch(2, { duty: true, specialduty: true, isLeitstelle: true }), ch(1)];
+    expect(M.overviewRow(2, list)).toEqual({ id: 2, label: 'SAPD', duty: 2, leitstelle: true, number: '911' });
+    expect(M.overviewRow(1, list)).toEqual({ id: 1, label: 'SAMD', duty: 0, leitstelle: false, number: '914' });
+    expect(M.overviewRow(OVERVIEW_SPECIAL, list)).toEqual({ id: 99, label: 'Special Units', duty: 1, leitstelle: true, number: '999' });
+    expect(M.overviewRow(3, list, false).duty).toBeNull();
+    expect(M.overviewRow(2, [ch(2, { duty: true, specialduty: true, isLeitstelle: true })]).leitstelle).toBe(false);
   });
 
   it('liefert DEFCON und Streifendienstfreigabe mit', () => {
     const d = overviewData(viewer(2, 1), []);
     expect(typeof d.defcon).toBe('number');
     expect(d.clearance).toEqual(expect.objectContaining({ active: expect.any(Boolean), by: expect.any(String) }));
-    expect(d.rows.map((r) => r.id)).toEqual([1, 2, 4, 6, 7]);
   });
 
   it('Einbindung: Server-Event, Client-Weiterleitung, Fenster (beide Designs)', () => {
@@ -73,5 +65,9 @@ describe('Streifen-App – Übersicht', () => {
     expect(vue).toContain('mp.trigger("laptop_streifenapp_overview")');
     expect(vue).toContain('setOverview(json)');
     expect(vue).toContain('body.theme-new .so_card');
+    expect(vue).toContain('showOverview: true,'); // Startseite
+    expect(vue).toContain('dapp_comp_bg dapp_islandv');
+    expect(readFileSync('ui/src/components/window/laptopApps/EINSATZAPP.vue', 'utf8')).toContain('dapp_comp_bg dapp_islandv');
+    expect(readFileSync('ui/src/style/laptop_dienstapps.css', 'utf8')).toContain('.dapp_islandv .dapp_comp_sub_bar');
   });
 });

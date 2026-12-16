@@ -4,7 +4,8 @@
 		     Server (server/laptop/service-apps.ts); alle Aktionen prüfen Dienst und Fraktion serverseitig (laptop/einsatz.ts). -->
 		<!-- SPECIAL-Verwaltung/Einsatz 15.12.2026: Ansicht „Special Units“ (vorher Reiter der App „Special Units“) und Auswahl
 		     der Staatsfraktionen mit Zugriff im Plus-Fenster – Ansichten und Fraktionen kommen vom Server. -->
-		<div class="dapp_comp_bg" :class="bgClass">
+		<!-- IVBLUE 16.12.2026: IslandV-Blau (laptop_dienstapps.css .dapp_islandv), Kopfleiste in Fraktionsfarbe -->
+		<div class="dapp_comp_bg dapp_islandv" :class="bgClass">
 			<div class="dapp_comp_content_home">
 				<div class="dapp_comp_top_bar">
 					<div class="dapp_comp_title"><i class="fas fa-clipboard-list dapp_comp_logo"></i> Einsatz{{ titleLabel ? ' – ' + titleLabel : '' }}</div>

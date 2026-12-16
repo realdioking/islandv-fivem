@@ -4,7 +4,6 @@ import type { IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { clearanceView } from '../fraction/army-patrol';
 import { leitstelleNumberText } from '../fraction/core';
-import { isLeader } from '../fraction/member-rights';
 import { Fraction } from '../../shared/fractions';
 import { STREIFEN_APP_FRACTIONS, STREIFEN_APP_LABEL, inStreifenService } from './streifen';
 
@@ -12,43 +11,37 @@ import { STREIFEN_APP_FRACTIONS, STREIFEN_APP_LABEL, inStreifenService } from '.
  * STREIFENOVERVIEW (Betreiberwunsch 16.12.2026): Reiter „Übersicht“ in der Streifen-App mit
  * - Streifendienstfreigabe (Army-Streife, fraction/army-patrol.ts: aktiv, durch wen/welche DEFCON-Stufe, seit wann),
  * - DEFCON-Stufe (world.defconLevel),
- * - je Behörde: Leitstelle aktiv/inaktiv (mit Nummer) und Mitglieder online (davon im Dienst).
+ * - je Behörde: Leitstelle aktiv/inaktiv (mit Nummer) und Anzahl im Dienst.
  *
- * Sichtbarkeit (Betreiber): „alle sehen alle bis auf FIB und Special Units – nur Special Duty und Leader sehen auch FIB
- * und Special Units“. Leader = Fraktionsleitung (member-rights.ts isLeader, Rang ≥ 10). Zusätzlich sieht jeder die eigene
- * Fraktion (ein FIB-Mitglied seine eigene Zeile) – sonst würde der Betrachter seine eigene Behörde nicht finden.
+ * Sichtbarkeit (Betreiber, Änderung 16.12.2026): Alle sehen alle Behörden mit Leitstellen-Status. Nur die Anzahl im
+ * Dienst von FIB und Special Units ist ausgenommen – die sehen nur FIB-Mitglieder und Special-Unit-Mitglieder (gtf oder
+ * Special Duty); alle anderen bekommen dort keine Zahl (null, Anzeige „–“). Vorher: FIB/Special Units ganz ausgeblendet
+ * außer für Special Duty und Leitung; Spalte „Online“ (entfernt, Betreiber: „nur die Anzahl, die im Dienst sind“).
  * Zugriff nur im Streifendienst (inStreifenService, wie die App selbst). Die Liste berechnet ausschließlich der Server.
  *
- * Zählweise: Fraktionen = online Charaktere mit dieser Fraktion (davon im Dienst); Special Units = online Unit-Mitglieder
- * (gtf) (davon im Special Duty). Leitstelle einer Fraktion = jemand dieser Fraktion hält die Leitstelle außerhalb des
- * Special Duty; Leitstelle Special Units = jemand im Special Duty hält sie (wie fraction/leitstelle.ts toggleLeitstelle).
+ * Zählweise: Fraktionen = Charaktere der Fraktion im Dienst; Special Units = Charaktere im Special Duty. Leitstelle einer
+ * Fraktion = jemand dieser Fraktion hält die Leitstelle außerhalb des Special Duty; Leitstelle Special Units = jemand im
+ * Special Duty hält sie (wie fraction/leitstelle.ts toggleLeitstelle).
  */
 
 /** Kennung der Zeile „Special Units“ (wie die Leitstelle 999 und die Streifen-Ansicht 99) */
 export const OVERVIEW_SPECIAL = 99;
 /** Reihenfolge der Zeilen: Behörden der Streifen-App, dann Special Units */
 export const OVERVIEW_ROWS: readonly number[] = [...STREIFEN_APP_FRACTIONS, OVERVIEW_SPECIAL];
-/** Nur für Special Duty und Leitung sichtbar */
+/** Anzahl im Dienst nur für FIB- und Special-Unit-Mitglieder sichtbar */
 export const OVERVIEW_RESTRICTED: readonly number[] = [Fraction.FIB, OVERVIEW_SPECIAL];
 
-type Viewer = Pick<Character, 'fractionId' | 'fracRank' | 'specialduty'>;
-type Counted = Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'gtf' | 'isLeitstelle'>;
+type Viewer = Pick<Character, 'fractionId' | 'specialduty' | 'gtf'>;
+type Counted = Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'isLeitstelle'>;
 
-/** Darf der Betrachter FIB und Special Units sehen? */
-export const seesRestricted = (c: Viewer): boolean => c.specialduty || isLeader(c);
-
-/** Sichtbare Zeilen für den Betrachter */
-export function overviewRowsFor(c: Viewer): number[] {
-  return OVERVIEW_ROWS.filter((id) => !OVERVIEW_RESTRICTED.includes(id) || seesRestricted(c) || id === c.fractionId);
-}
+/** Darf der Betrachter die Dienstzahl von FIB und Special Units sehen? (FIB-Mitglied oder Special-Unit-Mitglied) */
+export const seesRestricted = (c: Viewer): boolean => c.fractionId === Fraction.FIB || c.gtf || c.specialduty;
 
 export interface OverviewRow {
   id: number;
   label: string;
-  /** Mitglieder online (Special Units: Unit-Mitglieder) */
-  online: number;
-  /** davon im Dienst (Special Units: im Special Duty) */
-  duty: number;
+  /** im Dienst (Special Units: im Special Duty); null = für den Betrachter ausgeblendet */
+  duty: number | null;
   leitstelle: boolean;
   number: string;
 }
@@ -59,22 +52,19 @@ export interface OverviewData {
 }
 
 /** Zeile zählen (reine Funktion über die übergebenen Charaktere) */
-export function overviewRow(id: number, list: readonly Counted[]): OverviewRow {
-  let online = 0;
+export function overviewRow(id: number, list: readonly Counted[], showCount = true): OverviewRow {
   let duty = 0;
   let leitstelle = false;
   for (const o of list) {
     if (id === OVERVIEW_SPECIAL) {
-      if (o.gtf) online++;
       if (o.specialduty && o.duty) duty++;
       if (o.isLeitstelle && o.specialduty) leitstelle = true;
     } else if (o.fractionId === id) {
-      online++;
-      if (o.duty) duty++;
+      if (o.duty && !o.specialduty) duty++;
       if (o.isLeitstelle && !o.specialduty) leitstelle = true;
     }
   }
-  return { id, label: id === OVERVIEW_SPECIAL ? 'Special Units' : (STREIFEN_APP_LABEL[id] ?? `Fraktion ${id}`), online, duty, leitstelle, number: leitstelleNumberText(id) };
+  return { id, label: id === OVERVIEW_SPECIAL ? 'Special Units' : (STREIFEN_APP_LABEL[id] ?? `Fraktion ${id}`), duty: showCount ? duty : null, leitstelle, number: leitstelleNumberText(id) };
 }
 
 /** Daten der Übersicht für den Betrachter */
@@ -83,7 +73,7 @@ export function overviewData(c: Viewer, list: readonly Counted[] = [...character
   return {
     defcon: world.defconLevel,
     clearance: { active: v.active, by: v.by, since: v.since },
-    rows: overviewRowsFor(c).map((id) => overviewRow(id, list)),
+    rows: OVERVIEW_ROWS.map((id) => overviewRow(id, list, !OVERVIEW_RESTRICTED.includes(id) || seesRestricted(c))),
   };
 }
 

@@ -1037,3 +1037,13 @@ body.theme-new #laptop .special_manage_view {
     height: auto;
     min-height: 14vh;
 }
+
+/* SUALIGN 16.12.2026 (Betreiber: Rang und Nummer der anderen standen wegen Verwalten/Dienstzeiten/Protokoll versetzt):
+   Hat eine Zeile Knöpfe, ist die Knopfspalte in allen Zeilen gleich breit (rechtsbündig) – die Spalten davor stehen
+   dadurch in jeder Zeile an derselben Stelle. Ohne Knöpfe in der ganzen Liste bleibt sie schmal wie bisher. */
+.special_members_with_actions .special_member_actions {
+    flex: 0 0 34vh;
+    justify-content: flex-end;
+}
+.special_members_with_actions .special_mcol_rank { flex: 3 1 0; }
+.special_members_with_actions .special_mcol_name { flex: 2.5 1 0; }
