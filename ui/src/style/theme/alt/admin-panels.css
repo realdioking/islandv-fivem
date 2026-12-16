@@ -327,3 +327,59 @@ body:not(.theme-new) .sp-btn:disabled {
      opacity: 0.4;
      cursor: default;
 }
+
+/* ---------- SETTINGS2 16.12.2026: /settings Bereiche, Suche, Filter, Kopfzeile, Gruppen (Design „Alt“) ---------- */
+body:not(.theme-new) .sp-search-box,
+body:not(.theme-new) .sp-chip {
+     background: rgba(0, 0, 0, 0.35);
+     border: 0.1vh solid rgba(175, 194, 208, 0.2);
+     border-radius: 0.3vh;
+     color: #afc2d0;
+}
+body:not(.theme-new) .sp-chip.active {
+     background: rgba(185, 156, 44, 0.35);
+     border-color: #fec627;
+     color: #fec627;
+}
+body:not(.theme-new) .sp-area {
+     color: rgba(175, 194, 208, 0.7);
+     border-radius: 0.3vh;
+     font-size: 1.1vh;
+}
+body:not(.theme-new) .sp-area:hover {
+     background: rgba(0, 0, 0, 0.45);
+     color: #fff;
+}
+body:not(.theme-new) .sp-area.current {
+     color: #a2c1d8;
+}
+body:not(.theme-new) .sp-area-list {
+     border-left-color: rgba(175, 194, 208, 0.15);
+}
+body:not(.theme-new) .sp-side .sp-area-list button {
+     text-transform: none;
+     font-size: 1.3vh;
+}
+body:not(.theme-new) .sp-num {
+     color: rgba(175, 194, 208, 0.45);
+}
+body:not(.theme-new) .sp-crumb {
+     border-bottom-color: rgba(0, 0, 0, 0.3);
+}
+body:not(.theme-new) .sp-crumb b {
+     color: #fff;
+     text-transform: uppercase;
+     letter-spacing: 0.05vw;
+}
+body:not(.theme-new) .sp-crumb span,
+body:not(.theme-new) .sp-hint {
+     color: rgba(175, 194, 208, 0.8);
+}
+body:not(.theme-new) .sp-group-title {
+     color: #a2c1d8;
+}
+body:not(.theme-new) .sp-tag {
+     background: rgba(0, 0, 0, 0.35);
+     color: #fec627;
+     border-radius: 1vh;
+}

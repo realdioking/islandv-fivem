@@ -85,6 +85,6 @@ body:not(.theme-new) .tc-foot {
      border-radius: 0 0 0.5vh 0.5vh;
      color: #afc2d0;
 }
-body:not(.theme-new) .tc-foot .tc-autonote {
+body:not(.theme-new) .tc-foot .tc-toast {
      color: #fff;
 }

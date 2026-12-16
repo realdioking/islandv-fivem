@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error – reine JS-Datei der Oberfläche ohne Typdeklaration
-import { countItems, effectiveStatus, exportText, formatTime, initialRunValues, inlineParts, joinRunValues, matchesFilter, matchesSearch, previewRun } from '../../src/shared/checklist-view.js';
+import { DEFAULT_FILTER, FILTERS, countItems, effectiveStatus, exportText, formatTime, initialRunValues, inlineParts, joinRunValues, matchesFilter, matchesSearch, previewRun } from '../../src/shared/checklist-view.js';
 
 /**
  * 13.12.2026 – Ingame-Testcheckliste: Anzeige-/Exportlogik des Fensters (ui TestChecklist.vue) und Einbindung
@@ -30,9 +30,12 @@ describe('Ingame-Testcheckliste – Fensterlogik', () => {
     expect(effectiveStatus(doc.sections[1]!.groups[0]!.items[0], undefined)).toBe('offen');
   });
 
-  it('Filter und Zählung (Doku zählt als ok)', () => {
+  it('Filter und Zählung (Doku zählt als ok; CHECKLIST2: „Zu testen“ = offen + Fehler)', () => {
     expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'ok'))).toEqual(['ok', 'doku']);
-    expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'offen'))).toEqual(['offen']);
+    expect(['offen', 'ok', 'fehler', 'doku', 'auto'].filter((s) => matchesFilter(s, 'offen'))).toEqual(['offen', 'fehler']);
+    expect(['offen', 'ok', 'fehler', 'doku', 'auto'].filter((s) => matchesFilter(s, 'erledigt'))).toEqual(['ok', 'doku', 'auto']);
+    expect(FILTERS.map((x: string[]) => x[0])).toEqual(['offen', 'fehler', 'erledigt', 'alle']);
+    expect(DEFAULT_FILTER).toBe('offen');
     expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'fehler'))).toEqual(['fehler']);
     expect(['offen', 'ok', 'fehler', 'doku'].filter((s) => matchesFilter(s, 'alle'))).toHaveLength(4);
     const items = doc.sections.flatMap((s) => s.groups.flatMap((g) => g.items));
@@ -95,22 +98,23 @@ describe('Ingame-Testcheckliste – CHECKAUTO', () => {
   const items = doc.sections.flatMap((s) => s.groups.flatMap((g) => g.items));
   const autos = { p1: { id: 'p1', trigger: 'cmd:/x', by: 'Bot Tester', at }, p2: { id: 'p2', trigger: 'cmd:/x', by: 'B', at }, p4: { id: 'p4', trigger: 'event:e', by: 'Bot Tester', at } };
 
-  it('automatisch erkannt ist kein ok: manueller Status und Doku haben Vorrang, Filter „Offen“ zeigt es weiter', () => {
+  it('CHECKLIST2: vom Server erkannt zählt als erledigt (raus aus „Zu testen“); manueller Status und Doku haben Vorrang', () => {
     expect(effectiveStatus(items[3], undefined, autos.p4)).toBe('auto');
     expect(effectiveStatus(items[0], { status: 'ok' }, autos.p1)).toBe('ok');
     expect(effectiveStatus(items[1], undefined, autos.p2)).toBe('doku');
     expect(effectiveStatus(items[2], { status: 'fehler' }, undefined)).toBe('fehler');
-    expect(matchesFilter('auto', 'offen')).toBe(true);
+    expect(matchesFilter('auto', 'offen')).toBe(false);
+    expect(matchesFilter('auto', 'erledigt')).toBe(true);
     expect(matchesFilter('auto', 'auto')).toBe(true);
     expect(matchesFilter('auto', 'ok')).toBe(false);
     expect(matchesFilter('offen', 'auto')).toBe(false);
-    // p4 hat eine Notiz mit Status offen → zählt als automatisch erkannt (nicht als ok)
-    expect(countItems(items, states, autos)).toEqual({ total: 4, ok: 2, fehler: 1, offen: 1, auto: 1 });
+    // p4 hat eine Notiz mit Status offen → automatisch erkannt, zählt als erledigt
+    expect(countItems(items, states, autos)).toEqual({ total: 4, ok: 3, fehler: 1, offen: 0, auto: 1 });
   });
 
-  it('Export kennzeichnet automatisch erkannte Punkte als [AUTO] (Sichtprüfung offen)', () => {
+  it('Export kennzeichnet automatisch erkannte Punkte als [AUTO]', () => {
     const text = exportText(doc, {}, { p3: { id: 'p3', trigger: 'cmd:/x', by: 'Bot Tester', at } });
-    expect(text).toBe(['Testcheckliste ingame – 0 ok, 0 Fehler, 1 automatisch erkannt (Sichtprüfung offen)', '## B', '- [AUTO] drei (automatisch erkannt: Bot Tester, 13.12.2026 14:05)', ''].join('\n'));
+    expect(text).toBe(['Testcheckliste ingame – 0 ok, 0 Fehler, 1 automatisch erkannt', '## B', '- [AUTO] drei (automatisch erkannt: Bot Tester, 13.12.2026 14:05)', ''].join('\n'));
     // manuell gesetzt schlägt automatisch
     expect(exportText(doc, states, autos)).toContain('- [x] eins `code` (Max Muster');
     expect(exportText(doc, states, autos)).toContain('- [AUTO] vier – Notiz: später (automatisch erkannt: Bot Tester');

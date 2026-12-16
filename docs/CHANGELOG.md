@@ -1,6 +1,7 @@
 # IslandV – Changelog
 
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
+Jeder Eintrag beginnt mit **Neu**, **Geändert**, **Behoben** oder **Entfernt** – jede Änderung am Server bekommt hier einen Eintrag.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
@@ -9,6 +10,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+
+## 16.12.2026 – Islapic-Handles, übersichtliche /checkliste und /settings
+
+- Geändert (Betreiber: „ich will die @handle auch umstellen“): Migration V109 stellt die @Handles der Islapic-Fraktionskonten um: @lspd → @sapd, @lsmd → @samd, @doj → @gov. Eigene Zusätze bleiben (z. B. @lspd_academy → @sapd_academy). Ist das neue Handle schon vergeben, wird „_2“ usw. angehängt. Vorher wird die Datenbank gesichert. Alte @-Namen im Text alter Beiträge bleiben als Text stehen.
+- Geändert: /checkliste öffnet mit der Ansicht **Zu testen** (offene Punkte und Fehler). Punkte, die der Server erkannt hat, zählen jetzt als erledigt und verschwinden aus „Zu testen“ – ebenso Punkte mit OK oder „erledigt (Doku)“. Unter **Erledigt** bleiben sie sichtbar und lassen sich weiter auf Fehler setzen.
+- Geändert: /checkliste übersichtlicher: Kennzahlen oben (zu testen, Fehler, erledigt, vom Server erkannt), Filter mit Anzahl, Bereiche mit „x offen“ / „x Fehler“, OK/Fehler-Knöpfe mit Symbol, Zurücksetzen nur wenn etwas gesetzt ist, Notizfeld nur bei Notiz, Fehler oder über den Notiz-Knopf, Hinweis auf ausgeblendete erledigte Punkte.
+- Geändert: /settings übersichtlicher: Die Kategorien stehen unter sieben Hauptbereichen (Server & Betrieb, Spieler & Charakter, Fraktionen & Staat, Kriminalität, Wirtschaft & Jobs, Fahrzeuge, Welt & Events; Unbekanntes unter „Sonstiges“), die sich auf- und zuklappen lassen. Einstellungen sind in Gruppen (z. B. „Weed“, „Camper“) mit kurzer Bezeichnung, Kopfzeile mit Bereich, Kategorie und Anzahl, Hinweis und Standardwert klarer. Neu: Filter **Geändert** zeigt alle vom Standard abweichenden Werte über alle Kategorien; die Suche findet auch Kategorie und Gruppe. Rangbezeichnungen stehen unter „Fraktionen & Staat“.
 
 ## 16.12.2026 – Ausweis-Name kopieren, Rangbezeichnung, SAMD/SAPD/GOV
 

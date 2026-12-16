@@ -3,21 +3,48 @@
         <div class="sp-panel">
             <div class="sp-head">
                 <div class="sp-title"><i class="fas fa-cogs"></i> Server-Einstellungen</div>
-                <input v-model="search" class="sp-search" type="text" placeholder="Einstellung suchen …">
+                <!-- SETTINGS2 16.12.2026: Suche über Name, Schlüssel, Kategorie und Gruppe; Filter „Geändert“ -->
+                <div class="sp-search-box">
+                    <i class="fas fa-search"></i>
+                    <input v-model="search" class="sp-search" type="text" placeholder="Suchen (Name, Schlüssel, Kategorie) …">
+                    <button v-if="search" class="sp-clear" title="Suche leeren" @click="search = ''"><i class="fas fa-times"></i></button>
+                </div>
+                <button class="sp-chip" :class="{ active: onlyChanged }" title="Nur Einstellungen anzeigen, die vom Standard abweichen" @click="onlyChanged = !onlyChanged"><i class="fas fa-pen"></i> Geändert <span class="sp-count">{{ totalChanged }}</span></button>
                 <button class="sp-close" @click="close()"><i class="fas fa-times"></i></button>
             </div>
             <div class="sp-main">
+                <!-- SETTINGS2: Kategorien unter Hauptbereichen (Server: admin/settings-layout.ts), Bereiche auf-/zuklappbar -->
                 <div class="sp-side">
-                    <button v-for="c in panel.categories" :key="c.name" :class="{ active: category === c.name && !search }" @click="category = c.name; search = ''">
-                        {{ c.name }}
-                        <span v-if="changedIn(c)" class="sp-count">{{ changedIn(c) }}</span>
-                    </button>
-                    <!-- RANKNAMES 15.12.2026: eigene Rangbezeichnungen je Fraktion -->
-                    <button v-if="panel.rankEditor" :class="{ active: category === RANKS && !search }" @click="openRanks()"><span><i class="fas fa-id-badge"></i> Rangbezeichnungen</span></button>
+                    <div v-for="a in areaList" :key="a.name" class="sp-area-block">
+                        <div class="sp-area" :class="{ current: a.name === currentArea && !filterMode }" @click="toggleArea(a.name)">
+                            <i class="fas sp-area-icon" :class="a.icon"></i>
+                            <span class="sp-area-name">{{ a.name }}</span>
+                            <span v-if="a.changed" class="sp-count">{{ a.changed }}</span>
+                            <i class="fas sp-area-chev" :class="areaOpen(a.name) ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                        </div>
+                        <div v-if="areaOpen(a.name)" class="sp-area-list">
+                            <button v-for="c in a.categories" :key="c.name" :class="{ active: category === c.name && !filterMode }" @click="openCategory(c.name)">
+                                <span>{{ c.name }}</span>
+                                <span v-if="changedIn(c)" class="sp-count">{{ changedIn(c) }}</span>
+                                <span v-else class="sp-num">{{ c.settings.length + (c.tools ? c.tools.length : 0) }}</span>
+                            </button>
+                            <!-- RANKNAMES 15.12.2026: eigene Rangbezeichnungen je Fraktion -->
+                            <button v-if="panel.rankEditor && a.name === rankArea" :class="{ active: category === RANKS && !filterMode }" @click="openRanks()"><span><i class="fas fa-id-badge"></i> Rangbezeichnungen</span></button>
+                        </div>
+                    </div>
                     <div class="sp-side-hint">Weitere Panels: <b>/rechte</b>, <b>/balance</b>, Support-Laptop → Anti-Cheat</div>
                 </div>
                 <div class="sp-body">
-                    <div v-if="category === RANKS && !search" class="sp-tool sp-ranks">
+                    <div v-if="filterMode" class="sp-crumb">
+                        <b>{{ search ? 'Suchergebnis' : 'Vom Standard abweichend' }}</b>
+                        <span>{{ visible.length }} Einstellung{{ visible.length === 1 ? '' : 'en' }}<template v-if="tools.length"> · {{ tools.length }} Werkzeug{{ tools.length === 1 ? '' : 'e' }}</template></span>
+                    </div>
+                    <div v-else-if="category !== RANKS && currentCategory" class="sp-crumb">
+                        <span class="sp-crumb-area">{{ currentArea }} ›</span>
+                        <b>{{ currentCategory.name }}</b>
+                        <span>{{ currentCategory.settings.length }} Einstellung{{ currentCategory.settings.length === 1 ? '' : 'en' }}<template v-if="changedIn(currentCategory)"> · {{ changedIn(currentCategory) }} geändert</template></span>
+                    </div>
+                    <div v-if="category === RANKS && !filterMode" class="sp-tool sp-ranks">
                         <div class="sp-tool-head">
                             <div class="sp-label"><i class="fas fa-id-badge"></i> Rangbezeichnungen</div>
                             <div class="sp-meta">Fraktion wählen – alle Ränge mit aktueller Bezeichnung werden geladen. Leeres Feld = eingebaute Bezeichnung. Erscheint in Rang-Meldungen und in den Fraktions-Apps (Übersicht/Verwaltung).</div>
@@ -40,7 +67,7 @@
                             <button class="sp-reset" :disabled="!r.custom && rankDrafts[r.rank] === undefined" title="Eingebaute Bezeichnung" @click="$set(rankDrafts, r.rank, '')"><i class="fas fa-undo"></i></button>
                         </div>
                     </div>
-                    <div v-else-if="!visible.length && !tools.length" class="sp-empty">Keine Einstellung gefunden.</div>
+                    <div v-else-if="!visible.length && !tools.length" class="sp-empty">{{ onlyChanged && !search ? 'Alle Einstellungen stehen auf Standard.' : 'Keine Einstellung gefunden.' }}</div>
                     <!-- SETTOOLS 15.12.2026: Verwaltungs-Werkzeuge der Kategorie (Server baut daraus den Admin-Befehl); SETTOOLS2: oben, auch in der Suche -->
                     <div v-for="t in tools" :key="t.key" class="sp-tool">
                         <div class="sp-tool-head">
@@ -75,14 +102,16 @@
                         </div>
                         <div v-if="t.listed && !t.rows.length" class="sp-empty">Noch keine Einträge.</div>
                     </div>
-                    <div v-for="s in visible" :key="s.key" class="sp-row" :class="{ changed: s.overridden }">
+                    <div v-for="g in groups" :key="g.key" class="sp-group">
+                        <div v-if="g.title" class="sp-group-title">{{ g.title }}</div>
+                    <div v-for="s in g.settings" :key="s.key" class="sp-row" :class="{ changed: s.overridden }">
                         <div class="sp-info">
-                            <div class="sp-label">{{ s.label }}</div>
+                            <div class="sp-label">{{ s.short || s.label }}<span v-if="s.overridden" class="sp-tag">geändert</span></div>
+                            <div v-if="s.hint" class="sp-hint">{{ s.hint }}</div>
                             <div class="sp-meta">
-                                <code>{{ s.key }}</code>
-                                <span>Standard: {{ show(s, s.default) }}</span>
+                                <span>Standard: <b>{{ show(s, s.default) }}</b></span>
                                 <span v-if="s.min !== undefined">Bereich: {{ s.min }}–{{ s.max }}</span>
-                                <span v-if="s.hint">{{ s.hint }}</span>
+                                <code>{{ s.key }}</code>
                             </div>
                         </div>
                         <div class="sp-input">
@@ -97,9 +126,10 @@
                             <button class="sp-reset" :disabled="!s.overridden" title="Auf Standard zurück" @click="reset(s)"><i class="fas fa-undo"></i></button>
                         </div>
                     </div>
+                    </div>
                 </div>
             </div>
-            <div class="sp-foot">Änderungen gelten sofort, ohne Neustart, und stehen im Admin-Log. Gelb markiert = vom Standard abweichend.</div>
+            <div class="sp-foot">Änderungen gelten sofort, ohne Neustart, und stehen im Admin-Log. Zahlen: Enter oder Feld verlassen speichert. Gelb markiert = vom Standard abweichend, <i class="fas fa-undo"></i> setzt zurück.</div>
         </div>
     </div>
 </template>
@@ -117,6 +147,8 @@
                 panel: panel,
                 category: panel.categories.length ? panel.categories[0].name : "",
                 search: "",
+                onlyChanged: false,
+                openAreas: {},
                 drafts: {},
                 sent: {},
                 forms: this.makeForms(panel, {}),
@@ -128,19 +160,83 @@
             }
         },
         computed: {
+            /** SETTINGS2: Suche oder „Geändert“ zeigt Treffer aus allen Kategorien */
+            filterMode: function () {
+                return !!this.search.trim() || this.onlyChanged
+            },
             visible: function () {
                 const q = this.search.trim().toLowerCase()
-                if (q) return this.panel.categories.flatMap((c) => c.settings).filter((s) => (s.label + " " + s.key).toLowerCase().includes(q))
-                const c = this.panel.categories.find((x) => x.name === this.category)
-                return c ? c.settings : []
+                if (this.filterMode) {
+                    const out = []
+                    for (const c of this.panel.categories) {
+                        for (const s of c.settings) {
+                            if (this.onlyChanged && !s.overridden) continue
+                            if (q && !(s.label + " " + s.key + " " + c.name + " " + (s.group || "")).toLowerCase().includes(q)) continue
+                            out.push(Object.assign({ cat: c.name }, s))
+                        }
+                    }
+                    return out
+                }
+                return this.currentCategory ? this.currentCategory.settings : []
+            },
+            /** SETTINGS2: Einstellungen in Gruppen (Server: settings-layout.ts groupLabels); bei Suche „Kategorie › Gruppe“ */
+            groups: function () {
+                const list = []
+                const byKey = {}
+                for (const s of this.visible) {
+                    const group = s.group || "Allgemein"
+                    const key = this.filterMode ? s.cat + " › " + group : group
+                    if (!byKey[key]) {
+                        byKey[key] = { key: key, title: this.filterMode && group === "Allgemein" ? s.cat : key, settings: [] }
+                        list.push(byKey[key])
+                    }
+                    byKey[key].settings.push(s)
+                }
+                // eine einzige Gruppe „Allgemein“ braucht keine Überschrift
+                if (!this.filterMode && list.length === 1 && list[0].key === "Allgemein") list[0].title = ""
+                return list
+            },
+            currentCategory: function () {
+                return this.panel.categories.find((x) => x.name === this.category) || null
+            },
+            /** Bereiche mit ihren Kategorien (ältere Server ohne „areas“: ein Bereich je c.area bzw. „Sonstiges“) */
+            areaList: function () {
+                const areas = (this.panel.areas || []).map((a) => ({ name: a.name, icon: a.icon, categories: [], changed: 0 }))
+                const byName = {}
+                for (const a of areas) byName[a.name] = a
+                for (const c of this.panel.categories) {
+                    const name = c.area || "Sonstiges"
+                    if (!byName[name]) {
+                        byName[name] = { name: name, icon: "fa-ellipsis-h", categories: [], changed: 0 }
+                        areas.push(byName[name])
+                    }
+                    byName[name].categories.push(c)
+                    byName[name].changed += this.changedIn(c)
+                }
+                return areas.filter((a) => a.categories.length)
+            },
+            currentArea: function () {
+                if (this.category === this.RANKS) return this.rankArea
+                const c = this.currentCategory
+                return c ? c.area || "Sonstiges" : ""
+            },
+            /** Rangbezeichnungen stehen bei den Fraktionen */
+            rankArea: function () {
+                const list = this.areaList
+                const fr = list.find((a) => a.name === "Fraktionen & Staat")
+                return fr ? fr.name : list.length ? list[list.length - 1].name : ""
+            },
+            totalChanged: function () {
+                return this.panel.categories.reduce((n, c) => n + this.changedIn(c), 0)
             },
             rankChanges: function () {
                 return Object.keys(this.rankDrafts).length
             },
             tools: function () {
                 const q = this.search.trim().toLowerCase()
+                if (this.onlyChanged && !q) return []
                 if (q) return this.panel.categories.flatMap((c) => (c.tools || []).filter((t) => (c.name + " " + t.label + " " + (t.hint || "") + " " + t.actions.map((a) => a.label).join(" ")).toLowerCase().includes(q)))
-                const c = this.panel.categories.find((x) => x.name === this.category)
+                const c = this.currentCategory
                 return c && c.tools ? c.tools : []
             }
         },
@@ -181,6 +277,19 @@
             openRanks: function () {
                 this.category = this.RANKS
                 this.search = ""
+                this.onlyChanged = false
+            },
+            openCategory: function (name) {
+                this.category = name
+                this.search = ""
+                this.onlyChanged = false
+            },
+            areaOpen: function (name) {
+                if (this.filterMode) return this.openAreas[name] === true
+                return this.openAreas[name] !== undefined ? this.openAreas[name] : name === this.currentArea
+            },
+            toggleArea: function (name) {
+                this.$set(this.openAreas, name, !this.areaOpen(name))
             },
             loadRanks: function (id) {
                 this.rankFraction = id
@@ -246,12 +355,12 @@
     .sp-title { font-size: 18px; font-weight: 600; flex: 1; }
     .sp-title i { color: #6ea8ff; margin-right: 6px; }
     .sp-search, .sp-input input, .sp-input select { background: rgba(255, 255, 255, 0.06); color: inherit; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 6px 10px; }
-    .sp-search { width: 260px; }
+    .sp-search { flex: 1; background: none !important; border: 0 !important; padding: 6px 0; outline: none; }
     .sp-input select option { background: #1a1d24; }
     .sp-close { background: none; border: 0; color: #aaa; font-size: 18px; cursor: pointer; }
     .sp-main { flex: 1; display: flex; min-height: 0; }
     /* 13.12.2026: viele Kategorien ragten aus dem Fenster – Seitenleiste scrollt jetzt selbst */
-    .sp-side { width: 210px; flex-shrink: 0; min-height: 0; overflow-y: auto; padding: 12px; border-right: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 4px; }
+    .sp-side { width: 240px; flex-shrink: 0; min-height: 0; overflow-y: auto; padding: 12px; border-right: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 4px; }
     .sp-side button { flex-shrink: 0; }
     .sp-side::-webkit-scrollbar { width: 6px; }
     .sp-side::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }
@@ -298,6 +407,31 @@
     .sp-rank-row input { flex: 1; background: rgba(255, 255, 255, 0.06); color: inherit; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 6px 10px; }
     .sp-rank-def { width: 70px; font-size: 11px; color: #9a9aa6; text-align: right; }
     .sp-ranks .sp-tool-form select { min-width: 260px; }
+    /* SETTINGS2 16.12.2026: Suche, Filter „Geändert“, Bereiche in der Seitenleiste, Kopfzeile, Gruppen */
+    .sp-search-box { width: 300px; display: flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 0 8px; color: #9a9aa6; }
+    .sp-clear { background: none; border: 0; color: #9a9aa6; cursor: pointer; }
+    .sp-chip { display: flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.06); color: #c9c9d2; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px; padding: 5px 10px; cursor: pointer; font-size: 12px; }
+    .sp-chip.active { background: rgba(224, 180, 76, 0.2); border-color: #e0b44c; color: #f5d58a; }
+    .sp-area-block { flex-shrink: 0; }
+    .sp-area { display: flex; align-items: center; gap: 8px; padding: 8px 8px; margin-top: 4px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; text-transform: uppercase; white-space: nowrap; color: #9a9aa6; }
+    .sp-area:hover { background: rgba(255, 255, 255, 0.04); color: #e8e8ec; }
+    .sp-area.current { color: #8fb4ff; }
+    .sp-area-icon { width: 16px; text-align: center; }
+    .sp-area-name { flex: 1; min-width: 0; }
+    .sp-area-chev { font-size: 10px; }
+    .sp-area-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 14px; border-left: 1px solid rgba(255, 255, 255, 0.08); margin-left: 15px; }
+    .sp-area-list button { padding: 6px 10px; font-size: 13px; }
+    .sp-num { color: #6f6f7a; font-size: 11px; }
+    .sp-crumb { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 2px 2px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 4px; }
+    .sp-crumb b { font-size: 16px; }
+    .sp-crumb span { font-size: 12px; color: #9a9aa6; }
+    .sp-crumb .sp-crumb-area { font-size: 13px; }
+    .sp-group { display: flex; flex-direction: column; gap: 6px; }
+    .sp-group + .sp-group { margin-top: 8px; }
+    .sp-group-title { margin: 4px 2px 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #8fb4ff; }
+    .sp-hint { font-size: 12px; color: #b9b9c4; margin-top: 2px; }
+    .sp-meta b { color: #c9c9d2; font-weight: 600; }
+    .sp-tag { margin-left: 8px; font-size: 10px; font-weight: 600; color: #f5d58a; background: rgba(224, 180, 76, 0.2); border-radius: 8px; padding: 1px 6px; vertical-align: middle; }
     .sp-foot { padding: 10px 18px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8a8a96; }
 </style>
 <style scoped src="../../style/theme/gen/components/window/SettingsPanel.css"></style>

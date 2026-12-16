@@ -953,7 +953,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Fraktions-App → Übersicht: Rangbezeichnung nur einmal („Rang 7 · Sergeant“)
 - [ ] Nach dem Start: Log der Migration V107, Türen/Garagen/Fraktion heißen SAPD/SAMD/GOV bzw. „Government“
 - [ ] Meldungen/Laptop/Handy-Notruf zeigen SAPD, SAMD, GOV statt LSPD, LSMD, DOJ
-- [ ] Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD (Handle unverändert), Log V108
+- [ ] Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD, Log V108
+
+## 66. Islapic-Handles, /checkliste, /settings (16.12.2026)
+
+- [ ] Nach dem Start: Log der Migration V109 („@lspd → @sapd“ usw.), Islapic-Fraktionskonten heißen @sapd, @samd, @gov
+- [ ] Islapic: Suche nach @sapd findet das Konto, Beiträge und Follower sind noch da
+- [ ] /checkliste öffnet mit „Zu testen“; ein vom Server erkannter Punkt verschwindet dort und steht unter „Erledigt“
+- [ ] /checkliste: OK/Fehler/Zurücksetzen, Notiz-Knopf, „x erledigte Punkte ausgeblendet – anzeigen“, beide Designs
+- [ ] /settings: Bereiche auf-/zuklappen, Kategorie öffnen, Gruppenüberschriften, Wert ändern und zurücksetzen
+- [ ] /settings: „Geändert“ zeigt nur abweichende Werte; Suche nach Kategorie (z. B. „Schmuggel“) findet sie; Rangbezeichnungen unter „Fraktionen & Staat“; beide Designs
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

@@ -71,3 +71,50 @@ describe('V108 Islapic-Fraktionskonten', () => {
     expect(apply('Los Santos Medical Department').length).toBeLessThanOrEqual(SOCIAL_NAME_MAX);
   });
 });
+
+describe('V109 Islapic-Fraktions-Handles', () => {
+  it('ersetzt nur ganze Handle-Teile, eigene Zusätze bleiben', async () => {
+    const { renamedFractionHandle, fractionHandleCandidates } = await import('../src/server/migrations/v109-social-fraction-handles');
+    expect(renamedFractionHandle('lspd')).toBe('sapd');
+    expect(renamedFractionHandle('lsmd')).toBe('samd');
+    expect(renamedFractionHandle('doj')).toBe('gov');
+    expect(renamedFractionHandle('lspd_2')).toBe('sapd_2');
+    expect(renamedFractionHandle('lspd2')).toBe('sapd2');
+    expect(renamedFractionHandle('lspd_academy')).toBe('sapd_academy');
+    expect(renamedFractionHandle('swat.lspd')).toBe('swat.sapd');
+    for (const keep of ['sapd', 'lspdx', 'xlspd', 'dojo', 'fib', 'fraktion_6']) expect(renamedFractionHandle(keep)).toBeNull();
+    expect(fractionHandleCandidates('doj')).toEqual(['gov', 'gov_2', 'gov_3', 'gov_4', 'gov_5', 'gov_6', 'gov_7', 'gov_8', 'gov_9']);
+    expect(fractionHandleCandidates('fib')).toEqual([]);
+    for (const h of fractionHandleCandidates('lspd_abcdefghijklmno')) expect(h.length).toBeLessThanOrEqual(20);
+  });
+
+  it('stellt nur Fraktionskonten um, weicht bei Belegung aus, Backup vorher (Fake-DB)', async () => {
+    const { SOCIAL_FRACTION_HANDLE_MIGRATIONS } = await import('../src/server/migrations/v109-social-fraction-handles');
+    const taken = new Set(['sapd', 'lspd', 'doj', 'fib']);
+    const updates: unknown[][] = [];
+    const logs: string[] = [];
+    const ctx = {
+      tableExists: async () => true,
+      columnExists: async () => true,
+      log: (m: string) => logs.push(m),
+      db: {
+        query: async (q: string, p: unknown[] = []) => {
+          if (q.startsWith('SELECT `character_id`')) {
+            expect(q).toContain("`owner_type` = 'faction' AND `deleted_at` IS NULL");
+            return [{ character_id: -1, handle: 'lspd' }, { character_id: -2, handle: 'doj' }, { character_id: -3, handle: 'fib' }];
+          }
+          return taken.has(String(p[0])) ? [{ x: 1 }] : [];
+        },
+        execute: async (_q: string, p: unknown[]) => (updates.push(p), { affectedRows: 1 }),
+      },
+    };
+    const m = SOCIAL_FRACTION_HANDLE_MIGRATIONS[0]!;
+    expect([m.version, m.backupFirst]).toEqual([109, true]);
+    await m.up(ctx as never);
+    expect(updates).toEqual([
+      ['sapd_2', -1, 'lspd'],
+      ['gov', -2, 'doj'],
+    ]);
+    expect(logs.at(-1)).toContain('2 Fraktions-Handle(s)');
+  });
+});

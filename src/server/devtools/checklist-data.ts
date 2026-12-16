@@ -4724,8 +4724,48 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "ei16tw",
-       "text": "Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD (Handle unverändert), Log V108",
+       "id": "f0xbg6",
+       "text": "Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD, Log V108",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "66. Islapic-Handles, /checkliste, /settings (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1yv3hyu",
+       "text": "Nach dem Start: Log der Migration V109 („@lspd → @sapd“ usw.), Islapic-Fraktionskonten heißen @sapd, @samd, @gov",
+       "done": false
+      },
+      {
+       "id": "yl9mev",
+       "text": "Islapic: Suche nach @sapd findet das Konto, Beiträge und Follower sind noch da",
+       "done": false
+      },
+      {
+       "id": "x454ic",
+       "text": "/checkliste öffnet mit „Zu testen“; ein vom Server erkannter Punkt verschwindet dort und steht unter „Erledigt“",
+       "done": false
+      },
+      {
+       "id": "1cko1db",
+       "text": "/checkliste: OK/Fehler/Zurücksetzen, Notiz-Knopf, „x erledigte Punkte ausgeblendet – anzeigen“, beide Designs",
+       "done": false
+      },
+      {
+       "id": "1ecgksk",
+       "text": "/settings: Bereiche auf-/zuklappen, Kategorie öffnen, Gruppenüberschriften, Wert ändern und zurücksetzen",
+       "done": false
+      },
+      {
+       "id": "1fsc9dy",
+       "text": "/settings: „Geändert“ zeigt nur abweichende Werte; Suche nach Kategorie (z. B. „Schmuggel“) findet sie; Rangbezeichnungen unter „Fraktionen & Staat“; beide Designs",
        "done": false
       }
      ]

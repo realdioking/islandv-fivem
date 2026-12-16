@@ -53,8 +53,9 @@ import {
  *   (handleChat: canUse + Handler) im Namen des Spielers aus – keine Umgehung von Rechten, kein freier Text.
  * - Automatisch erkannt: Punkte mit <!-- auto: cmd=… event=… hook=… --> werden markiert, sobald ein Spieler den Befehl,
  *   das Client-Event oder den Hook auslöst (zentral über core/activity, nur auf dem Testserver). Gespeichert wird die
- *   erste Erkennung in `test_checklist_auto` (V097), getrennt vom manuellen Status – ein automatischer Haken ist KEINE
- *   Abnahme (Sichtprüfung bleibt beim Tester).
+ *   erste Erkennung in `test_checklist_auto` (V097), getrennt vom manuellen Status. CHECKLIST2 (16.12.2026, Betreiber):
+ *   erkannte Punkte gelten als erledigt und verschwinden aus der Ansicht „Zu testen“ (shared/checklist-view.js); unter
+ *   „Erledigt“ lassen sie sich weiter auf Fehler setzen (manueller Status hat Vorrang).
  * - Pins: bis zu CHECKLIST_PIN_MAX Punkte je Account (`test_checklist_pin`, V097) erscheinen im HUD (ChecklistPins),
  *   bis sie abgehakt sind (manuell „ok“ oder automatisch erkannt) – dann löst der Server den Pin selbst.
  */

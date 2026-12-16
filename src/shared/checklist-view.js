@@ -9,17 +9,28 @@
  * markiert und ingame noch nicht anders gesetzt („erledigt (Doku)“).
  *
  * CHECKAUTO 14.12.2026: „auto“ = vom Server automatisch erkannt (Befehl/Event/Hook ausgelöst), manuell noch nicht
- * gesetzt. Zählt NICHT als ok – die Sichtprüfung bleibt beim Tester; im Filter „Offen“ erscheint der Punkt weiterhin.
+ * gesetzt.
+ *
+ * CHECKLIST2 16.12.2026 (Betreiber: „wenn … vom Server erkannt wurde, dass es funktioniert, kann es raus aus der Liste“):
+ * „auto“ zählt jetzt als erledigt – wie auf dem Server (checklist.ts isCompleted, Pins lösen sich dabei schon). Die
+ * Standardansicht „Zu testen“ zeigt nur offene Punkte und Fehler; erledigte (ok, Doku, automatisch erkannt) stehen unter
+ * „Erledigt“ und bleiben dort änderbar (z. B. auf Fehler setzen, wenn die Erkennung täuscht).
  */
 
-export const STATUS_LABELS = { offen: 'offen', ok: 'ok', fehler: 'Fehler', doku: 'erledigt (Doku)', auto: 'automatisch erkannt' };
+export const STATUS_LABELS = { offen: 'offen', ok: 'ok', fehler: 'Fehler', doku: 'erledigt (Doku)', auto: 'vom Server erkannt' };
 export const FILTERS = [
-  ['alle', 'Alle'],
-  ['offen', 'Offen'],
-  ['ok', 'OK'],
+  ['offen', 'Zu testen'],
   ['fehler', 'Fehler'],
-  ['auto', 'Auto erkannt'],
+  ['erledigt', 'Erledigt'],
+  ['alle', 'Alle'],
 ];
+/** CHECKLIST2: Standardansicht beim Öffnen */
+export const DEFAULT_FILTER = 'offen';
+
+/** CHECKLIST2: Punkt gilt als erledigt (ok, Doku oder automatisch erkannt) */
+export function isDoneStatus(status) {
+  return status === 'ok' || status === 'doku' || status === 'auto';
+}
 
 /** Wirksamer Status eines Punkts: gespeicherter Status, sonst Markierung aus der Doku, sonst automatisch erkannt (CHECKAUTO) */
 export function effectiveStatus(item, entry, auto) {
@@ -28,9 +39,13 @@ export function effectiveStatus(item, entry, auto) {
   return auto ? 'auto' : 'offen';
 }
 
-/** Passt der Status zum Filter? „OK“ umfasst auch „erledigt (Doku)“, „Offen“ auch „automatisch erkannt“. */
+/**
+ * Passt der Status zum Filter? CHECKLIST2: „Zu testen“ = offen und Fehler (Fehler muss erneut getestet werden),
+ * „Erledigt“ = ok, Doku und automatisch erkannt. „ok“ und „auto“ bleiben als Einzelfilter erhalten.
+ */
 export function matchesFilter(status, filter) {
-  if (filter === 'offen') return status === 'offen' || status === 'auto';
+  if (filter === 'offen') return status === 'offen' || status === 'fehler';
+  if (filter === 'erledigt') return isDoneStatus(status);
   if (filter === 'auto') return status === 'auto';
   if (filter === 'ok') return status === 'ok' || status === 'doku';
   if (filter === 'fehler') return status === 'fehler';
@@ -38,15 +53,15 @@ export function matchesFilter(status, filter) {
 }
 
 /**
- * Zählung für eine Liste von Punkten: { total, ok, fehler, offen, auto } („doku“ zählt als ok; „auto“ zählt als offen
- * und zusätzlich unter auto – CHECKAUTO)
+ * Zählung für eine Liste von Punkten: { total, ok, fehler, offen, auto } – ok = erledigt („doku“ und, seit CHECKLIST2,
+ * „auto“ zählen als ok; „auto“ zusätzlich unter auto)
  */
 export function countItems(items, states, autos) {
   const r = { total: 0, ok: 0, fehler: 0, offen: 0, auto: 0 };
   for (let i = 0; i < items.length; i++) {
     const s = effectiveStatus(items[i], states[items[i].id], autos ? autos[items[i].id] : undefined);
     r.total++;
-    if (s === 'ok' || s === 'doku') r.ok++;
+    if (isDoneStatus(s)) r.ok++;
     else if (s === 'fehler') r.fehler++;
     else r.offen++;
     if (s === 'auto') r.auto++;
@@ -94,7 +109,7 @@ export function matchesSearch(item, entry, query) {
 /**
  * Ergebnistext für „Ergebnisse kopieren“: alle ingame gesetzten Punkte (ok/Fehler) und alle Punkte mit Notiz, nach
  * Bereich und Unterbereich, mit Status, Notiz und wer/wann. Leerer Text, wenn nichts gesetzt ist.
- * CHECKAUTO: Punkte, die nur automatisch erkannt sind, erscheinen als „[AUTO]“ (Sichtprüfung offen).
+ * CHECKAUTO: Punkte, die nur automatisch erkannt sind, erscheinen als „[AUTO]“ (CHECKLIST2: zählen als erledigt).
  */
 export function exportText(doc, states, autos) {
   const lines = [];
@@ -135,7 +150,7 @@ export function exportText(doc, states, autos) {
     }
   }
   if (!lines.length) return '';
-  return 'Testcheckliste ingame – ' + ok + ' ok, ' + fehler + ' Fehler' + (auto ? ', ' + auto + ' automatisch erkannt (Sichtprüfung offen)' : '') + lines.join('\n') + '\n';
+  return 'Testcheckliste ingame – ' + ok + ' ok, ' + fehler + ' Fehler' + (auto ? ', ' + auto + ' automatisch erkannt' : '') + lines.join('\n') + '\n';
 }
 
 /*

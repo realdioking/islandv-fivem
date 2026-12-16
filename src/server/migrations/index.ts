@@ -62,6 +62,7 @@ import { SEA_ROUTE_MIGRATIONS } from './v105-sea-routes';
 import { RANK_NAME_MIGRATIONS } from './v106-rank-names';
 import { FRACTION_NAME_MIGRATIONS } from './v107-fraction-names';
 import { SOCIAL_FRACTION_NAME_MIGRATIONS } from './v108-social-fraction-names';
+import { SOCIAL_FRACTION_HANDLE_MIGRATIONS } from './v109-social-fraction-handles';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1043,4 +1044,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...FRACTION_NAME_MIGRATIONS,
   // V108 16.12.2026: Islapic-Fraktionskonten (display_name) wie V107
   ...SOCIAL_FRACTION_NAME_MIGRATIONS,
+  ...SOCIAL_FRACTION_HANDLE_MIGRATIONS,
 ];
