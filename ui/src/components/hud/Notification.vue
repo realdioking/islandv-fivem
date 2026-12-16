@@ -4,7 +4,7 @@
             <div class="notification_card" :class="'nt_' + tone(note.color)" v-for="note in notes" :key="note.id" ref="cardRef">
                 <div class="notification_inner">
                     <!-- Design Neu: Symbol je Grundton (gut/schlecht/neutral) -->
-                    <span v-if="$theme.current === 'new'" class="nt_icon"><i :class="toneIcon(note.color)"></i></span>
+                    <span v-if="$theme.areas.notify === 'new'" class="nt_icon"><i :class="toneIcon(note.color)"></i></span>
                     <div class="notification_header" :style="{ color: note.color }">
                         <span class="notification_header_text">{{ note.header }}</span>
                     </div>

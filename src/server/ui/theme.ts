@@ -17,8 +17,9 @@ import { arg } from '../../shared/validation';
  *   Gespeicherte Spielerwahlen (`account_setting` `ui.theme`) bleiben unangetastet in der DB und werden weiter geladen
  *   (nur Speicher, keine Schreibzugriffe), damit sie beim Wiedereinschalten von `ui.playerChoice` sofort wieder gelten –
  *   Löschen wäre eine nicht rückgängig zu machende Datenänderung ohne Nutzen.
- * - UIAREA 16.12.2026 (Betreiberwunsch): Smartphone, Tablet, Funkgerät und HUD lassen sich in /settings einzeln auf Alt
- *   oder Neu stellen (`ui.theme.phone|tablet|radio|hud`). „Wie Gesamtdesign“ (Standard) folgt dem wirksamen Design des
+ * - UIAREA 16.12.2026 (Betreiberwunsch): Smartphone, Tablet, Funkgerät, HUD sowie (UIAREA2) Benachrichtigungen und
+ *   Ankündigungen lassen sich in /settings einzeln auf Alt
+ *   oder Neu stellen (`ui.theme.phone|tablet|radio|hud|notify|announce`). „Wie Gesamtdesign“ (Standard) folgt dem wirksamen Design des
  *   Spielers (Server-Design oder seine Wahl); Alt/Neu gilt fest für alle. Der Client setzt je Bereich die Klasse
  *   `theme-new-<bereich>` am <body>; die Styles dieser Bereiche hängen nur an dieser Klasse (scripts/gen-ui-theme.mjs).
  * - Client: Event ui_setTheme(theme, preference, choice, areas) → Klasse `theme-new` am <body> (ui/src/main.js uiTheme);
@@ -52,9 +53,25 @@ export const UI_PLAYER_CHOICE = defineSetting({
 });
 
 /** UIAREA: Bereiche mit eigener Design-Einstellung (Reihenfolge = Anzeige in /settings) */
-export const THEME_AREAS = ['phone', 'tablet', 'radio', 'hud'] as const;
+export const THEME_AREAS = ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce'] as const;
 export type ThemeArea = (typeof THEME_AREAS)[number];
-const AREA_LABEL: Record<ThemeArea, string> = { phone: 'Smartphone', tablet: 'Tablet', radio: 'Funkgerät', hud: 'HUD' };
+const AREA_LABEL: Record<ThemeArea, string> = {
+  phone: 'Smartphone',
+  tablet: 'Tablet',
+  radio: 'Funkgerät',
+  hud: 'HUD',
+  notify: 'Benachrichtigungen',
+  announce: 'Ankündigungen',
+};
+/** UIAREA2: Objekt im Hinweistext („stellt nur … fest ein“) */
+const AREA_OBJECT: Record<ThemeArea, string> = {
+  phone: 'das Smartphone',
+  tablet: 'das Tablet',
+  radio: 'das Funkgerät',
+  hud: 'das HUD oben rechts',
+  notify: 'die Benachrichtigungen (Meldungen rechts)',
+  announce: 'die Ankündigungen (Announce oben)',
+};
 export const UI_AREA_THEME = Object.fromEntries(
   THEME_AREAS.map((a) => [
     a,
@@ -62,7 +79,7 @@ export const UI_AREA_THEME = Object.fromEntries(
       key: `ui.theme.${a}`,
       label: `Oberfläche: Design ${AREA_LABEL[a]}`,
       category: 'Oberfläche',
-      hint: `Gilt für alle Spieler (sofort). „Wie Gesamtdesign“ folgt dem Design oben bzw. der Spielerwahl; Alt/Neu stellt nur ${AREA_LABEL[a] === 'HUD' ? 'das HUD' : `das ${AREA_LABEL[a]}`} fest ein.`,
+      hint: `Gilt für alle Spieler (sofort). „Wie Gesamtdesign“ folgt dem Design oben bzw. der Spielerwahl; Alt/Neu stellt nur ${AREA_OBJECT[a]} fest ein.`,
       type: 'choice',
       default: 'default',
       choices: [

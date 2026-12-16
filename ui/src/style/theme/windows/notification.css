@@ -1,7 +1,7 @@
 /* Benachrichtigungen im Design Neu (Betreiberwunsch 12.12.2026): Glas-Karte mit Symbol;
    gut = grün, schlecht = rot, alles andere (neutral) = gelb. Die Farbe kommt vom Server (notify color);
    Alt zeigt sie unverändert über note.color. */
-body.theme-new .notification_card {
+body.theme-new-notify .notification_card {
   /* neutral: gelb */
   --nt: #facc15;
   --nt-rgb: 250, 204, 21;
@@ -13,10 +13,10 @@ body.theme-new .notification_card {
   box-shadow: var(--iv-shadow), 0 0 1.4vh rgba(var(--nt-rgb), 0.12);
   animation: nt_in 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.1);
 }
-body.theme-new .nt_good { --nt: var(--iv-success); --nt-rgb: var(--iv-success-rgb); }
-body.theme-new .nt_bad { --nt: var(--iv-danger); --nt-rgb: var(--iv-danger-rgb); }
-body.theme-new .notification_inner { padding-left: 4.6vh; min-height: 4.6vh; }
-body.theme-new .nt_icon {
+body.theme-new-notify .nt_good { --nt: var(--iv-success); --nt-rgb: var(--iv-success-rgb); }
+body.theme-new-notify .nt_bad { --nt: var(--iv-danger); --nt-rgb: var(--iv-danger-rgb); }
+body.theme-new-notify .notification_inner { padding-left: 4.6vh; min-height: 4.6vh; }
+body.theme-new-notify .nt_icon {
   position: absolute;
   left: 1vh;
   top: 50%;
@@ -32,19 +32,19 @@ body.theme-new .nt_icon {
   background: var(--nt);
   box-shadow: 0 0 1vh rgba(var(--nt-rgb), 0.55);
 }
-body.theme-new .notification_header {
+body.theme-new-notify .notification_header {
   background: transparent;
   padding: 0.8vh 1vh 0.1vh 0.6vh;
   color: var(--nt) !important;
   font-size: 1.1vh;
 }
-body.theme-new .notification_body {
+body.theme-new-notify .notification_body {
   background: transparent;
   padding: 0.2vh 1vh 1.1vh 0.6vh;
 }
-body.theme-new .notification_content { font-size: 1.2vh; color: rgba(255, 255, 255, 0.92); }
-body.theme-new .notification_progress_track { height: 3px; background: rgba(255, 255, 255, 0.06); }
-body.theme-new .notification_progress_fill { background: var(--nt) !important; border-radius: 0; }
+body.theme-new-notify .notification_content { font-size: 1.2vh; color: rgba(255, 255, 255, 0.92); }
+body.theme-new-notify .notification_progress_track { height: 3px; background: rgba(255, 255, 255, 0.06); }
+body.theme-new-notify .notification_progress_fill { background: var(--nt) !important; border-radius: 0; }
 @keyframes nt_in {
   from { opacity: 0; transform: translateX(-1.5vh); }
   to { opacity: 1; transform: none; }

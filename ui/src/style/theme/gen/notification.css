@@ -1,10 +1,10 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/notification.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .notification_body {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/notification.css – nicht von Hand bearbeiten. Nur mit body.theme-new-notify aktiv. */
+body.theme-new-notify .notification_body {
   background: rgba(var(--iv-surface-rgb), 0.92);
 }
-body.theme-new .general {
+body.theme-new-notify .general {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .lspd {
+body.theme-new-notify .lspd {
   color: rgb(var(--iv-accent-rgb));
 }

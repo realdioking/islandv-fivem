@@ -169,7 +169,7 @@ class WindowManager {
     });
     // Phase 4 Design Neu/Alt (Server ui/theme.ts → ui/src/main.js uiTheme); UI-ALT 15.12.2026: dritter Wert = Spielerwahl
     // in /settings freigegeben (blendet die Design-Wahl im Handy ein/aus)
-    // UIAREA 16.12.2026: vierter Wert = Design je Bereich { phone, tablet, radio, hud }
+    // UIAREA 16.12.2026: vierter Wert = Design je Bereich { phone, tablet, radio, hud, notify, announce }
     onEvent('ui_setTheme', (theme: string, preference: string, choice: boolean, areas: unknown) =>
       callComponent('uiTheme', 'set', [String(theme), String(preference), choice === true, areas && typeof areas === 'object' ? areas : {}], true),
     );

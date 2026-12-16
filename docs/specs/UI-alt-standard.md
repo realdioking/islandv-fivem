@@ -45,6 +45,8 @@ Betreiberwunsch: „bei settings - oberfläche … Smartphone, Tablet und Funkge
 | `ui.theme.tablet` „Oberfläche: Design Tablet“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
 | `ui.theme.radio` „Oberfläche: Design Funkgerät“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
 | `ui.theme.hud` „Oberfläche: Design HUD“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+| `ui.theme.notify` „Oberfläche: Design Benachrichtigungen“ (UIAREA2) | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+| `ui.theme.announce` „Oberfläche: Design Ankündigungen“ (UIAREA2) | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
 
 - „Wie Gesamtdesign“ folgt dem wirksamen Design des Spielers (`ui.defaultTheme` bzw. – mit `ui.playerChoice` – seiner
   Wahl). Alt/Neu gilt fest für alle Spieler und geht der Spielerwahl vor. Ohne Änderung in /settings bleibt alles wie bisher.
@@ -53,14 +55,16 @@ Betreiberwunsch: „bei settings - oberfläche … Smartphone, Tablet und Funkge
 - UI: `uiTheme.set(current, preference, choice, areas)` setzt je Bereich `theme-new-<bereich>` am <body> und
   `$theme.areas.<bereich>`. Fehlt der vierte Wert, folgen alle Bereiche dem Gesamtdesign.
 - Zuordnung Komponente → Bereich: `ui/src/theme-areas.mjs` (Smartphone: Smartphone.vue, smartphoneApps/, PhoneIsland;
-  Tablet: Laptop.vue, laptopApps/, hud/Laptop; Funkgerät: Funk.vue, FunkHud, RadioIcon; HUD: Stats.vue = HUD oben rechts).
-  Benachrichtigungen, Chat und alle anderen Fenster folgen weiter dem Gesamtdesign.
+  Tablet: Laptop.vue, laptopApps/, hud/Laptop; Funkgerät: Funk.vue, FunkHud, RadioIcon; HUD: Stats.vue = HUD oben rechts; UIAREA2: Benachrichtigungen: hud/Notification.vue, Ankündigungen: hud/Announce.vue).
+  Chat und alle anderen Fenster folgen weiter dem Gesamtdesign.
 - Styles: `scripts/gen-ui-theme.mjs` setzt für Stylesheets, die nur Komponenten eines Bereichs einbinden, und für die
   Blöcke dieser Komponenten `body.theme-new-<bereich>` statt `body.theme-new`; Handdateien (windows/smartphone.css,
   windows/radio.css, laptop-apps.css, alt/phone-island.css, alt/groups.css, style/laptop_*.css) und die Blöcke in den
   Komponenten sind entsprechend umgestellt. Gemeinsame Grundlagen (`theme/base.css`: Schrift, Felder, Scrollbalken)
-  nehmen die Bereichs-Wurzeln `.sp_pos/.pi_wrap`, `.lap_pos`, `.radio_pos` aus und gelten dort nur mit der
+  nehmen die Bereichs-Wurzeln `.sp_pos/.pi_wrap`, `.lap_pos`, `.radio_pos` aus (Schrift zusätzlich
+  `.notification_pos`, `.announce_bg`) und gelten dort nur mit der
   Bereichsklasse (Spezifität über `:where` unverändert).
+- Event: `ui_setTheme` vierter Wert `{ phone, tablet, radio, hud, notify, announce }`.
 - Window.vue: Ein-/Ausfahren von Handy und Tablet richtet sich nach `theme-new-<data-slide>`.
 - Test: `tests/ui-theme.test.ts` (UIAREA): Einstellungen, Weitergabe, keine bloße `.theme-new`-Regel und kein
   `$theme.current` in Bereichs-Komponenten und -Stylesheets.

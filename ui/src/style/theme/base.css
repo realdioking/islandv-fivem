@@ -1,19 +1,24 @@
 /* Phase 4 – neues Design: gemeinsame Grundlagen (nur mit body.theme-new aktiv) */
 /*
- * UIAREA 16.12.2026: Smartphone (.sp_pos, .pi_wrap), Tablet (.lap_pos) und Funkgerät (.radio_pos) folgen ihrer eigenen
+ * UIAREA 16.12.2026: Smartphone (.sp_pos, .pi_wrap), Tablet (.lap_pos), Funkgerät (.radio_pos) sowie (UIAREA2)
+ * Benachrichtigungen (.notification_pos) und Ankündigungen (.announce_bg) folgen ihrer eigenen
  * Design-Einstellung (body.theme-new-<bereich>, ui/src/theme-areas.mjs). Die Grundlagen gelten deshalb dort nur mit der
  * Bereichsklasse; mit Gesamtdesign „Neu“ und Bereich „Alt“ bleibt der Bereich bei Schrift und Feldern des alten Designs.
  */
 body.theme-new,
 body.theme-new-phone :is(.sp_pos, .pi_wrap),
 body.theme-new-tablet .lap_pos,
-body.theme-new-radio .radio_pos {
+body.theme-new-radio .radio_pos,
+body.theme-new-notify .notification_pos,
+body.theme-new-announce .announce_bg {
   font-family: var(--iv-font);
   -webkit-font-smoothing: antialiased;
 }
 body.theme-new:not(.theme-new-phone) :is(.sp_pos, .pi_wrap),
 body.theme-new:not(.theme-new-tablet) .lap_pos,
-body.theme-new:not(.theme-new-radio) .radio_pos {
+body.theme-new:not(.theme-new-radio) .radio_pos,
+body.theme-new:not(.theme-new-notify) .notification_pos,
+body.theme-new:not(.theme-new-announce) .announce_bg {
   font-family: 'Open Sans', Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: auto;
 }

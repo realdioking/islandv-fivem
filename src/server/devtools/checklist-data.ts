@@ -5423,14 +5423,14 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
-   "title": "81. Design je Bereich: Smartphone, Tablet, Funkgerät, HUD (16.12.2026)",
+   "title": "81. Design je Bereich: Smartphone, Tablet, Funkgerät, HUD, Benachrichtigungen, Ankündigungen (16.12.2026)",
    "groups": [
     {
      "title": "",
      "items": [
       {
-       "id": "hesrfz",
-       "text": "/settings → Oberfläche: vier neue Einträge „Design Smartphone/Tablet/Funkgerät/HUD“, alle auf „Wie Gesamtdesign“; ohne Änderung sieht alles aus wie vorher",
+       "id": "15kt59o",
+       "text": "/settings → Oberfläche: sechs neue Einträge „Design Smartphone/Tablet/Funkgerät/HUD/Benachrichtigungen/Ankündigungen“, alle auf „Wie Gesamtdesign“; ohne Änderung sieht alles aus wie vorher",
        "done": false
       },
       {
@@ -5449,8 +5449,18 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "t4qkl0",
-       "text": "HUD einzeln Alt/Neu → HUD oben rechts (Geld, Funk, Uhrzeit, Essen/Trinken) wechselt, Benachrichtigungen folgen weiter dem Gesamtdesign",
+       "id": "k2bmqx",
+       "text": "HUD einzeln Alt/Neu → nur das HUD oben rechts (Geld, Funk, Uhrzeit, Essen/Trinken) wechselt",
+       "done": false
+      },
+      {
+       "id": "13udv17",
+       "text": "Benachrichtigungen einzeln Alt/Neu → Meldungen rechts wechseln (Neu: Glas-Karte mit Symbol, Alt: farbige Kopfzeile), Rest bleibt",
+       "done": false
+      },
+      {
+       "id": "7y1oei",
+       "text": "Ankündigungen einzeln Alt/Neu → Announce oben wechselt (Neu: dunkle Karte mit Leuchtkante, Alt: vollflächige Farbe), Rest bleibt",
        "done": false
       },
       {

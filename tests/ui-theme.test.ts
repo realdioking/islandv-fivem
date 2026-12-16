@@ -187,31 +187,34 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
   const areas = (src: number) => to(src, 'ui_setTheme').at(-1)!.args[3];
   const ui = (p: string) => readFileSync(new URL('../ui/src/' + p, import.meta.url), 'utf8');
   it('vier Einstellungen in „Oberfläche“, Standard „Wie Gesamtdesign“', () => {
-    for (const a of ['phone', 'tablet', 'radio', 'hud']) {
+    for (const a of ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce']) {
       const spec = S.settingSpec(`ui.theme.${a}`)!;
       expect(spec.category).toBe('Oberfläche');
       expect(spec.default).toBe('default');
       expect(S.currentValue(`ui.theme.${a}`)).toBe('default');
     }
     expect(S.settingSpec('ui.theme.radio')!.label).toBe('Oberfläche: Design Funkgerät');
+    // UIAREA2: Benachrichtigungen und Ankündigungen
+    expect(S.settingSpec('ui.theme.notify')!.label).toBe('Oberfläche: Design Benachrichtigungen');
+    expect(S.settingSpec('ui.theme.announce')!.label).toBe('Oberfläche: Design Ankündigungen');
   });
   it('„Wie Gesamtdesign“ folgt dem wirksamen Design; Alt/Neu je Bereich gilt fest und wird sofort an alle gesendet', async () => {
     await S.setSetting(fakeDb, 'ui.playerChoice', null, 1);
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'old', 1);
-    expect(areas(1)).toEqual({ phone: 'old', tablet: 'old', radio: 'old', hud: 'old' });
+    expect(areas(1)).toEqual({ phone: 'old', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
     emitted.length = 0;
     await S.setSetting(fakeDb, 'ui.theme.phone', 'new', 1);
     expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
-    expect(areas(1)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
-    expect(areas(2)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
+    expect(areas(2)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
     await S.setSetting(fakeDb, 'ui.theme.hud', 'old', 1);
-    expect(areas(1)).toEqual({ phone: 'new', tablet: 'new', radio: 'new', hud: 'old' });
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'new', radio: 'new', hud: 'old', notify: 'new', announce: 'new' });
     // Spielerwahl (mit Freigabe) gilt für „Wie Gesamtdesign“, nicht für fest eingestellte Bereiche
     await S.setSetting(fakeDb, 'ui.playerChoice', 'true', 1);
     accountSetting.set('10|ui.theme', 'old');
     await T.loadPreference(10);
-    expect(T.areaThemesFor(10)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
+    expect(T.areaThemesFor(10)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
     expect(await S.setSetting(fakeDb, 'ui.theme.tablet', 'bunt', 1)).toHaveProperty('error');
     expect(S.currentValue('ui.theme.tablet')).toBe('default');
     for (const k of ['ui.theme.phone', 'ui.theme.hud', 'ui.defaultTheme', 'ui.playerChoice']) await S.setSetting(fakeDb, k, null, 1);
@@ -227,6 +230,8 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
     expect(areaOfComponent('window/laptopApps/AKTE.vue')).toBe('tablet');
     expect(areaOfComponent('window/Funk.vue')).toBe('radio');
     expect(areaOfComponent('hud/Stats.vue')).toBe('hud');
+    expect(areaOfComponent('hud/Notification.vue')).toBe('notify');
+    expect(areaOfComponent('hud/Announce.vue')).toBe('announce');
     expect(areaOfComponent('window/Inventory.vue')).toBeNull();
     const { readdirSync, statSync } = await import('node:fs');
     const { join, relative } = await import('node:path');
@@ -249,6 +254,8 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
     expect(sa.get('radio.css')).toBe('radio');
     expect(sa.get('hud.css')).toBe('hud');
     expect(sa.get('laptop_akte.css')).toBe('tablet');
+    expect(sa.get('notification.css')).toBe('notify');
+    expect(sa.get('theme/windows/announce.css')).toBe('announce');
     expect(sa.get('inventory.css')).toBeNull();
     for (const [rel, area] of sa) {
       if (!area || rel.startsWith('theme/gen/')) continue;
