@@ -4722,6 +4722,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "1gvheji",
        "text": "Meldungen/Laptop/Handy-Notruf zeigen SAPD, SAMD, GOV statt LSPD, LSMD, DOJ",
        "done": false
+      },
+      {
+       "id": "ei16tw",
+       "text": "Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD (Handle unverändert), Log V108",
+       "done": false
       }
      ]
     }

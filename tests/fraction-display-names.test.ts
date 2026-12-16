@@ -46,3 +46,28 @@ describe('V107 Anzeigenamen der Fraktionen', () => {
     for (const [f, re] of Object.entries(files)) expect(readFileSync(f, 'utf8')).toMatch(re);
   });
 });
+
+describe('V108 Islapic-Fraktionskonten', () => {
+  it('benennt nur display_name von Fraktionskonten um, Handle bleibt, mit Backup und Längengrenze', async () => {
+    const { SOCIAL_FRACTION_NAME_MIGRATIONS, SOCIAL_NAME_MAX } = await import('../src/server/migrations/v108-social-fraction-names');
+    const calls: { q: string; p: unknown[] }[] = [];
+    const ctx = {
+      tableExists: async () => true,
+      columnExists: async () => true,
+      log: () => undefined,
+      db: { execute: async (q: string, p: unknown[]) => (calls.push({ q, p }), { affectedRows: 1 }) },
+    };
+    const m = SOCIAL_FRACTION_NAME_MIGRATIONS[0]!;
+    expect([m.version, m.backupFirst]).toEqual([108, true]);
+    await m.up(ctx as never);
+    expect(calls).toHaveLength(RENAMES.length);
+    for (const c of calls) {
+      expect(c.q).toContain("WHERE `owner_type` = 'faction'");
+      expect(c.q).toContain('SET `display_name` = LEFT(REGEXP_REPLACE(');
+      expect(c.q).not.toContain('`handle`');
+      expect(c.p[2]).toBe(SOCIAL_NAME_MAX);
+    }
+    expect(apply('Department of Justice')).toBe('Government');
+    expect(apply('Los Santos Medical Department').length).toBeLessThanOrEqual(SOCIAL_NAME_MAX);
+  });
+});

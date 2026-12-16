@@ -953,6 +953,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Fraktions-App → Übersicht: Rangbezeichnung nur einmal („Rang 7 · Sergeant“)
 - [ ] Nach dem Start: Log der Migration V107, Türen/Garagen/Fraktion heißen SAPD/SAMD/GOV bzw. „Government“
 - [ ] Meldungen/Laptop/Handy-Notruf zeigen SAPD, SAMD, GOV statt LSPD, LSMD, DOJ
+- [ ] Islapic: Fraktionskonto heißt „Government“ bzw. SAPD/SAMD (Handle unverändert), Log V108
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

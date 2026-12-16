@@ -15,6 +15,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: Wird der Personalausweis einer anderen Person angezeigt (Durchsuchen, gezeigt bekommen), kopiert das UI Vor- und Nachname in die Zwischenablage. Gilt nicht für den Dienstausweis und nicht für den eigenen Ausweis. Gemeinsame Hilfsfunktion `ui/src/components/clipboard.js` (auch TestChecklist).
 - Behoben: In der Übersicht der Fraktions-Apps (Army, FIB, GOV, LSPD, Special) stand die Rangbezeichnung doppelt (neben dem Rang und in einer eigenen Zeile) – die eigene Zeile ist entfernt.
 - Geändert: Sichtbare Namen LSMD/Los Santos Medical Department → SAMD/San Andreas Medical Department, LSPD → SAPD, DOJ/Department of Justice → GOV/Government – in Meldungen, Einstellungen, Laptop- und Handy-Texten (66 Stellen) und per Migration V107 in den Bestandsdaten (Türen, Garagen, Kleidung, Fahrzeuge, Jumppoints, Shops, Peds, Blips, Fraktionsname). Technische Kennungen (Fraction.DOJ, App-IDs „LSPD“/„GOVERMENT“, Events laptop_lspd_*, Dateinamen) bleiben unverändert.
+- Geändert (Betreiber: „Ja, mit umbenennen“): Migration V108 benennt auch bestehende Islapic-Fraktionskonten um (nur Anzeigename; das @Handle bleibt, damit Erwähnungen und Links gültig bleiben).
 
 ## 16.12.2026 – Einrichtung der Safehouse-Anwesen
 
