@@ -267,7 +267,7 @@ body.theme-new #laptop {
     top: 3vh;
     margin: 0;
     border-radius: 1.6vh;
-    background: radial-gradient(ellipse at 10% 0%, rgba(79, 140, 255, 0.45), transparent 55%),
+    background: radial-gradient(ellipse at 10% 0%, rgba(79, 108, 130, 0.45), transparent 55%),
         radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.35), transparent 55%),
         linear-gradient(160deg, #121a33 0%, #0a0e1a 100%);
 }

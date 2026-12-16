@@ -51,7 +51,7 @@ export function imageSticker(index) {
 
 /** Profilbilder 0–15: Emoji auf Farbverlauf */
 export const AVATARS = [
-    { av: 0, emoji: '😎', bg: 'linear-gradient(135deg, #4f8cff, #965fd2)' },
+    { av: 0, emoji: '😎', bg: 'linear-gradient(135deg, #4f6c82, #965fd2)' },
     { av: 1, emoji: '🙂', bg: 'linear-gradient(135deg, #f7971e, #ffd200)' },
     { av: 2, emoji: '🤠', bg: 'linear-gradient(135deg, #8d6e63, #d7a86e)' },
     { av: 3, emoji: '🦊', bg: 'linear-gradient(135deg, #ff7e5f, #feb47b)' },

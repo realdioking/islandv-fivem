@@ -224,7 +224,7 @@ export default Components.register({
 <style scoped>
 /* Design „Neu“: Oberteil sieht aus wie das neue Smartphone (Gehäuse, Rahmen, Hintergrund) */
 body.theme-new .pi_phone {
-    background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 70%), linear-gradient(170deg, #121a33, #0d1325);
+    background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 70%), linear-gradient(170deg, #121a33, #0d1325);
     border: 0.65vh solid #121318;
     border-bottom: none;
     border-radius: 3.6vh 3.6vh 0 0;

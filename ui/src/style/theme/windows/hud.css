@@ -61,11 +61,11 @@
     left: 0;
     bottom: 0;
     height: 0.35vh;
-    background: #4f8cff;
+    background: #4f6c82;
     transition: width 0.4s ease, background-color 0.4s ease;
 }
 .hud_n .hn_bar_blue {
-    background: #4f8cff;
+    background: #4f6c82;
 }
 .hud_n .hn_time {
     display: flex;

@@ -140,7 +140,7 @@ export default Components.register({
     min-width: 17vh;
     padding: 1vh 1.5vh;
     background: rgba(0, 0, 0, 0.8);
-    border: 2px solid rgba(79, 140, 255, 0.6);
+    border: 2px solid rgba(79, 108, 130, 0.6);
     border-radius: 8px;
     text-align: center;
     color: #fff;

@@ -8,9 +8,9 @@ import { localPlayer } from '../core/player-state';
  * übergeben; damit entfallen die Escaping-Probleme des Bestands (z. B. Apostrophe in Texten).
  */
 
-/** HUD_COLOUR_WAYPOINT – Wegpunkt und Route in der IslandV-Akzentfarbe #4f8cff (ui tokens --iv-accent; Betreiberwunsch 12.12.2026) */
+/** HUD_COLOUR_WAYPOINT – Wegpunkt und Route im IslandV-Blau #4f6c82 (ui tokens --iv-accent; Betreiberwunsch 12.12.2026, 16.12.2026 auf das Blau des alten Designs statt #4f8cff) */
 export const HUD_COLOUR_WAYPOINT = 142;
-export const SERVER_ACCENT_RGB = [79, 140, 255] as const;
+export const SERVER_ACCENT_RGB = [79, 108, 130] as const;
 
 export function initHud(): void {
   ReplaceHudColourWithRgba(HUD_COLOUR_WAYPOINT, SERVER_ACCENT_RGB[0], SERVER_ACCENT_RGB[1], SERVER_ACCENT_RGB[2], 255);

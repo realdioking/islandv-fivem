@@ -266,7 +266,7 @@ export default Components.register({
     newLevelColor(level, base) {
       if (level <= 15) return "#ef4444"
       if (level <= 30) return "#facc15"
-      return base === "green" ? "#22c55e" : "#4f8cff"
+      return base === "green" ? "#22c55e" : "#4f6c82"
     },
 
     getDrinkColor(level) {

@@ -4,8 +4,9 @@
  * diese Variablen – ein Farbwechsel geschieht hier an einer Stelle.
  */
 :root {
+  /* 16.12.2026 (Betreiber): Akzent = eigentliches IslandV-Blau des alten Designs (#4f6c82 / 79,108,130) statt #4f8cff */
   /* RGB-Tripel für Farben mit Transparenz: rgba(var(--iv-accent-rgb), 0.5) – vom Generator genutzt */
-  --iv-accent-rgb: 79, 140, 255;
+  --iv-accent-rgb: 79, 108, 130;
   --iv-surface-rgb: 20, 23, 31;
   --iv-text-rgb: 226, 232, 240;
   --iv-success-rgb: 34, 197, 94;
@@ -19,8 +20,8 @@
   --iv-border-strong: rgba(255, 255, 255, 0.16);
   --iv-text: #e9edf2;
   --iv-muted: #98a2b3;
-  --iv-accent: #4f8cff;
-  --iv-accent-soft: rgba(79, 140, 255, 0.16);
+  --iv-accent: #4f6c82;
+  --iv-accent-soft: rgba(79, 108, 130, 0.16);
   --iv-success: #22c55e;
   --iv-success-soft: rgba(34, 197, 94, 0.16);
   --iv-danger: #ef4444;
@@ -28,7 +29,7 @@
   --iv-warn: #f59e0b;
   --iv-warn-soft: rgba(245, 158, 11, 0.16);
   /* helle Schrift auf getönten Knöpfen (Ja/Nein, Kaufen, Löschen …) */
-  --iv-accent-light: #b4cdff;
+  --iv-accent-light: #a2c1d8;
   --iv-success-light: #86efac;
   --iv-danger-light: #fca5a5;
   --iv-warn-light: #fcd34d;

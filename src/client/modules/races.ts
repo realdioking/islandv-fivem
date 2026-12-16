@@ -154,7 +154,7 @@ function showEditor(json: unknown): void {
     editorBlips.push(b);
     // nur der zuletzt gesetzte Checkpoint als 3D-Ring (GTA begrenzt die Zahl gleichzeitiger Checkpoints)
     if (i === cps.length - 1) {
-      const h = CreateCheckpoint(4, x!, y!, z! - 1, x!, y!, z!, Math.max(1, Math.min(60, r!)), 79, 140, 255, 120, 0);
+      const h = CreateCheckpoint(4, x!, y!, z! - 1, x!, y!, z!, Math.max(1, Math.min(60, r!)), 79, 108, 130, 120, 0);
       SetCheckpointCylinderHeight(h, 6, 6, r!);
       editorShown.push(h);
     }
