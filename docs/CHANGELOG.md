@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Update-Hinweis im HUD (Testserver)
+
+- Neu: Auf dem Testserver zeigt das HUD oben in der Mitte den Stand des automatischen Updates: „Update verfügbar“, „Update wird installiert“ (mit aktuellem Schritt und Laufzeit), „Update installiert, bitte neustarten“ und bei roten Tests „Update fehlgeschlagen – nicht neustarten“. Nach dem Neustart mit dem neuen Stand verschwindet der Hinweis. Auf dem Live-Server erscheint nie etwas.
+- Geändert: `deploy/server/update.sh` schreibt seinen Zustand nach `~/fivem/.update-status` (atomar; ein Abbruch mitten im Lauf wird als fehlgeschlagen gemeldet).
+
 ## 16.12.2026 – Special-Units-Mitgliederliste kompakter
 
 - Neu: `deploy/wait-deploy.ps1` wartet nach einem Push, bis der Commit auf dem VPS gebaut, getestet und live ist (`~/fivem/live/.deployed-commit`), zeigt die verstrichene Zeit und meldet „jetzt in txAdmin neu starten“. Scheitern Build oder Tests auf dem VPS, meldet es „nicht neu starten“.

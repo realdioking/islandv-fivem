@@ -1053,6 +1053,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /assetcheck zeigt die Reihenfolge der Kleidungs-Packs
 - [ ] Pack testweise herausgenommen: Warnung in Konsole und /assetcheck, /addcloth gesperrt; zurückgelegt → wieder frei
 
+## 77. Update-Hinweis im HUD und Special-Units-Liste (16.12.2026)
+
+- [ ] Testserver nach einem Push: oben in der Mitte „Update verfügbar“, dann „Update wird installiert“ mit Schritt und Laufzeit
+- [ ] Nach dem Bauen: grüner Hinweis „Update installiert, bitte neustarten“; nach dem Neustart in txAdmin ist er weg
+- [ ] Fehlschlagender Stand (z. B. roter Test): roter Hinweis „Update fehlgeschlagen – nicht neustarten“
+- [ ] Live-Server (islandv_testserver false): nie ein Update-Hinweis
+- [ ] Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

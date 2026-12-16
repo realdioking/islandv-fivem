@@ -22,6 +22,7 @@ import { initRights } from './modules/rights';
 import { initBalance } from './modules/balance';
 import { initSettingsPanel } from './modules/settings-panel';
 import { initChecklist } from './modules/checklist';
+import { initUpdateNotice } from './modules/update-notice';
 import { initCommandHelp } from './modules/command-help';
 import { initFractionVehicles } from './modules/fraction-vehicles';
 import { initCasino } from './modules/casino';
@@ -130,6 +131,7 @@ initRights();
 initBalance();
 initSettingsPanel();
 initChecklist(); // 13.12.2026: Ingame-Testcheckliste (/checkliste)
+initUpdateNotice(); // UPDATEHUD 16.12.2026: Update-Hinweis im HUD (nur Testserver)
 initCommandHelp(); // CMDSUI 14.12.2026: /befehle-Fenster
 initFractionVehicles();
 initCasino();

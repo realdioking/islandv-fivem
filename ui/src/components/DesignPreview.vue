@@ -18,6 +18,7 @@
       <Announce :preview="true" />
       <Notification :preview="true" />
       <XMenu />
+      <UpdateNotice :preview="true" />
     </div>
   </div>
 </template>
@@ -26,13 +27,14 @@
 import Announce from "./hud/Announce.vue";
 import Notification from "./hud/Notification.vue";
 import XMenu from "./window/XMenu.vue";
+import UpdateNotice from "./hud/UpdateNotice.vue";
 import fixtures from "../preview/fixtures.json";
 
 const params = new URLSearchParams(window.location.search);
 
 export default {
   name: "DesignPreview",
-  components: { Announce, Notification, XMenu },
+  components: { Announce, Notification, XMenu, UpdateNotice },
   data() {
     return {
       w: params.get("w") || "",

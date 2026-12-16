@@ -36,6 +36,7 @@ import Taximeter from "./Taximeter"
 import RaceHud from "./RaceHud"
 import VoiceRequired from "./VoiceRequired" // VOICEREQ 15.12.2026: Voice-Chat Pflicht (modules/voice-required.ts)
 import ChecklistPins from "./ChecklistPins" // CHECKAUTO 14.12.2026: angepinnte Testcheckliste-Punkte (nur Testserver)
+import UpdateNotice from "./UpdateNotice" // UPDATEHUD 16.12.2026: Update-Hinweis (nur Testserver)
     
 export default Components.register({
     name: "Hud",
@@ -67,7 +68,8 @@ export default Components.register({
         Tutorial,
         Taximeter,
         RaceHud,
-        ChecklistPins
+        ChecklistPins,
+        UpdateNotice
     },
     data() {
         return {
@@ -85,6 +87,7 @@ export default Components.register({
                 Taximeter,
                 RaceHud,
                 ChecklistPins,
+                UpdateNotice,
                 Announce,
             ]
         }

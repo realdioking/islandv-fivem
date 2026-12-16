@@ -165,6 +165,7 @@ import { registerFractionStorageSlot } from './fraction/storage-slot';
 import { registerMonitoring, startMonitoring } from './core/monitoring';
 import { registerOps, startOps } from './ops'; // 13.12.2026 OPS: Fehlertelemetrie, Wirtschaftsbericht, Support-Kontext
 import { registerChecklist } from './devtools/checklist';
+import { registerUpdateNotice } from './devtools/update-notice';
 import { closeStaleDutySessions, registerDutyTime } from './fraction/duty-time';
 import { registerLaptopDutyTime } from './laptop/duty-time';
 import { registerServiceLog } from './fraction/service-log';
@@ -479,6 +480,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'monitoring', register: () => registerMonitoring() },
   { name: 'ops', register: () => registerOps() }, // 13.12.2026 OPS: /fehler, /wirtschaft, Support-Kontext an Tickets
   { name: 'checklist', register: () => registerChecklist() }, // 13.12.2026: Ingame-Testcheckliste (/checkliste, nur Testserver)
+  { name: 'update-notice', register: () => registerUpdateNotice() }, // UPDATEHUD 16.12.2026: Update-Hinweis im HUD (nur Testserver)
   { name: 'duty-time', register: () => registerDutyTime() }, // 13.12.2026 DUTY: Dienstzeiterfassung Staatsfraktionen (Minutentakt, Aufbewahrung)
   { name: 'laptop-duty-time', register: () => registerLaptopDutyTime() }, // 13.12.2026 DUTY: Laptop-Reiter „Dienstzeiten“
   { name: 'service-log', register: () => registerServiceLog() }, // 14.12.2026 LAPSTAFF: Dienstprotokoll – tägliches Aufräumen (V094)

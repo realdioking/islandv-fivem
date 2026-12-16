@@ -55,6 +55,15 @@ ls -l ~/fivem/live/releases/
 cd ~/fivem/live && ln -s "releases/<Name>" .tmp-link && mv -T .tmp-link "[islandv]"
 ```
 
+### Zustand für den HUD-Hinweis (UPDATEHUD 16.12.2026)
+
+`update.sh` schreibt bei jedem Lauf mit neuem Commit `~/fivem/.update-status` (Zeilen `state=…`, `commit=…`, `since=…`,
+`step=…`, `subject=…`; atomar per `mv`): `available` beim Finden des Commits bzw. wenn die Installation nach einem
+vorübergehenden Fehler verschoben wird, `building` je Prüfschritt, `ready` nach der Live-Übernahme, `failed` bei
+Build-/Testfehlern oder Abbruch. Der Testserver (`islandv_testserver true`) liest die Datei alle 15 s und zeigt im HUD
+„Update verfügbar / wird installiert / installiert, bitte neustarten / fehlgeschlagen“. Den eigenen Stand erkennt der
+Server am Release-Ordner, aus dem er gestartet wurde. Abweichender Basisordner: Convar `islandv_deploy_base`.
+
 ### Vorübergehende Fehler (Netz, git) – Wartezeit statt Dauerschleife
 `git fetch`, `git reset`, `npm ci` (Server und `ui/`, lädt auch die sharp-Binärpakete) und das Kopieren laufen mit
 Protokollauszug (Kurzliste der `npm error code …`-Zeilen und letzte 40 Zeilen). Scheitern sie aus Gründen, für die der

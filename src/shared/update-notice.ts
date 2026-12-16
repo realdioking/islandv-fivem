@@ -1,0 +1,100 @@
+/**
+ * UPDATEHUD 16.12.2026 (Betreiberwunsch: „im HUD Update verfügbar / wird installiert / installiert, bitte neustarten –
+ * nur auf dem Testserver“). Gemeinsame Logik für Server (devtools/update-notice.ts) und Tests.
+ *
+ * Der Updater auf dem VPS (deploy/server/update.sh, systemd-Timer alle 2 min) schreibt seinen Zustand nach
+ * ~/fivem/.update-status – eine Zeile je Feld, `schlüssel=wert`:
+ *   state=available|building|ready|failed   commit=<sha>   since=<Unix-Sekunden>   step=<Schritt>   subject=<Commit-Titel>
+ *     available – neuer Commit gefunden (bzw. Installation nach vorübergehendem Fehler verschoben, step = Grund)
+ *     building  – wird gerade geprüft/gebaut (step = aktueller Schritt)
+ *     ready     – fertig, liegt im Live-Ordner; aktiv erst nach dem Neustart
+ *     failed    – Build/Tests gescheitert, Live-Stand unverändert
+ * Der Server vergleicht das mit dem Commit, mit dem er gestartet wurde, und legt den fertigen Hinweis in den
+ * GlobalState (UPDATE_NOTICE_KEY); das HUD (ui/src/components/hud/UpdateNotice.vue) zeigt ihn an.
+ */
+export const UPDATE_NOTICE_KEY = 'ivUpdateNotice';
+export const UPDATE_STATUS_FILE = '.update-status';
+/** „wird installiert“ ohne Lebenszeichen länger als das gilt als abgebrochen (Updater-Dienst hart beendet) */
+export const BUILDING_STALE_S = 45 * 60;
+
+export type UpdateState = 'available' | 'building' | 'ready' | 'failed';
+export interface UpdateStatus {
+  state: UpdateState;
+  commit: string;
+  since: number;
+  step: string;
+  subject: string;
+}
+export interface UpdateNotice {
+  kind: UpdateState;
+  title: string;
+  detail: string;
+  /** Unix-Sekunden – das HUD zeigt bei „building“ die verstrichene Zeit */
+  since: number;
+}
+
+const STATES: readonly UpdateState[] = ['available', 'building', 'ready', 'failed'];
+const SHA = /^[0-9a-f]{7,40}$/;
+
+/** Inhalt von .update-status lesen; null bei fehlender/kaputter Datei */
+export function parseUpdateStatus(text: string): UpdateStatus | null {
+  const kv: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const i = line.indexOf('=');
+    if (i > 0) kv[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  const state = kv.state as UpdateState;
+  const commit = (kv.commit ?? '').toLowerCase();
+  if (!STATES.includes(state) || !SHA.test(commit)) return null;
+  const since = Number(kv.since);
+  return {
+    state,
+    commit,
+    since: Number.isFinite(since) && since > 0 ? Math.floor(since) : 0,
+    step: (kv.step ?? '').slice(0, 80),
+    subject: (kv.subject ?? '').slice(0, 120),
+  };
+}
+
+/** gleicher Commit, auch wenn eine Seite nur gekürzt vorliegt (Release-Ordner: 12 Zeichen) */
+export function sameCommit(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x.startsWith(y) || y.startsWith(x);
+}
+
+/** Commit aus dem Pfad des laufenden Release-Ordners (update.sh: live/releases/<Zeit>-<sha12>/islandv) */
+export function commitFromReleasePath(realPath: string): string {
+  const m = /\/releases\/\d{8}-\d{6}-([0-9a-f]{7,40})(?:\/|$)/i.exec(realPath.replace(/\\/g, '/'));
+  return m ? m[1].toLowerCase() : '';
+}
+
+/** Basisordner (~/fivem) aus dem echten Ressourcenpfad (…/fivem/live/…) */
+export function deployBaseFromPath(realPath: string): string {
+  const p = realPath.replace(/\\/g, '/');
+  const i = p.lastIndexOf('/live/');
+  return i > 0 ? p.slice(0, i) : '';
+}
+
+/**
+ * Hinweis für das HUD. `running` = Commit, mit dem dieser Server gestartet wurde ('' = unbekannt).
+ * null = nichts anzeigen (kein Status, Update ist schon aktiv, alter Fehlschlag eines inzwischen überholten Stands).
+ */
+export function buildUpdateNotice(status: UpdateStatus | null, running: string, nowS: number): UpdateNotice | null {
+  if (!status) return null;
+  if (sameCommit(status.commit, running)) return null; // dieser Stand läuft bereits
+  const short = status.commit.slice(0, 7);
+  const what = status.subject ? `${short} – ${status.subject}` : short;
+  switch (status.state) {
+    case 'available':
+      return { kind: 'available', title: 'Update verfügbar', detail: status.step ? `${what} (${status.step})` : what, since: status.since };
+    case 'building':
+      if (status.since && nowS - status.since > BUILDING_STALE_S) return null;
+      return { kind: 'building', title: 'Update wird installiert', detail: status.step ? `${status.step} · ${what}` : what, since: status.since };
+    case 'ready':
+      return { kind: 'ready', title: 'Update installiert, bitte neustarten', detail: what, since: status.since };
+    case 'failed':
+      return { kind: 'failed', title: 'Update fehlgeschlagen – nicht neustarten', detail: status.step ? `${status.step} · ${what}` : what, since: status.since };
+  }
+}

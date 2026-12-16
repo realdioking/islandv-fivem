@@ -5168,6 +5168,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "77. Update-Hinweis im HUD und Special-Units-Liste (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "bsezt4",
+       "text": "Testserver nach einem Push: oben in der Mitte „Update verfügbar“, dann „Update wird installiert“ mit Schritt und Laufzeit",
+       "done": false
+      },
+      {
+       "id": "l37mf",
+       "text": "Nach dem Bauen: grüner Hinweis „Update installiert, bitte neustarten“; nach dem Neustart in txAdmin ist er weg",
+       "done": false
+      },
+      {
+       "id": "1wrtom7",
+       "text": "Fehlschlagender Stand (z. B. roter Test): roter Hinweis „Update fehlgeschlagen – nicht neustarten“",
+       "done": false
+      },
+      {
+       "id": "4smmrn",
+       "text": "Live-Server (islandv_testserver false): nie ein Update-Hinweis",
+       "done": false
+      },
+      {
+       "id": "bkflrn",
+       "text": "Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

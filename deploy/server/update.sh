@@ -33,7 +33,10 @@ if [[ -z "${ISLANDV_UPDATE_COPY:-}" ]]; then
   ISLANDV_UPDATE_COPY="$copy" exec bash "$copy" "$@"
 fi
 CHECK_LOG=""
+STATUS_OPEN=false   # UPDATEHUD: true, solange .update-status „building“ meldet (Abbruch ohne Endzustand -> failed)
 cleanup() {
+  local rc=$?
+  if [[ "$STATUS_OPEN" == true && $rc -ne 0 ]]; then set_status failed "Abbruch (Code $rc)" || true; fi
   rm -f "$ISLANDV_UPDATE_COPY"
   if [[ -n "$CHECK_LOG" ]]; then rm -f "$CHECK_LOG"; fi
 }
@@ -48,12 +51,33 @@ FAILED="$BASE/.failed-commit"   # zuletzt fehlgeschlagener Commit (Build/Tests) 
 RETRY="$BASE/.retry-after"      # Wartezeit nach vorübergehendem Fehler: "<Unix-Zeit> <Grund>"
 BACKOFF_S="${ISLANDV_BACKOFF_S:-900}"
 SKIP_FILE="$BASE/.skip-tests"   # Notschalter als Datei
+STATUS_FILE="$BASE/.update-status"   # UPDATEHUD 16.12.2026: Zustand für den HUD-Hinweis des Testservers
 RES='resources/[islandv]'
 LINK="$LIVE/[islandv]"          # Symlink auf das aktive Release (Ziel von ~/fivem/data/resources/[islandv])
 RELEASES="$LIVE/releases"
 STAGE="$RELEASES/.staging"
 
 log() { echo "[islandv-update] $*"; }
+
+# UPDATEHUD 16.12.2026: Zustand für den HUD-Hinweis (Server devtools/update-notice.ts, Format shared/update-notice.ts).
+# Atomar (temporäre Datei + mv), damit der Server nie eine halbe Datei liest. Fehler hier brechen das Update nie ab.
+#   set_status <available|building|ready|failed> [Schritt]
+STATUS_SINCE=0
+set_status() {
+  local state="$1" step="${2:-}" subject="" tmp="$STATUS_FILE.tmp"
+  [[ -n "${target:-}" ]] || return 0
+  [[ "$state" == building && "$STATUS_SINCE" == 0 ]] && STATUS_SINCE="$(date +%s)"
+  [[ "$state" == available ]] && STATUS_SINCE="$(date +%s)"
+  subject="$(git -C "$REPO" log -1 --format=%s "$target" 2>/dev/null | tr -d '\r\n' | cut -c1-120 || true)"
+  {
+    echo "state=$state"
+    echo "commit=$target"
+    echo "since=$STATUS_SINCE"
+    echo "step=${step//$'\n'/ }"
+    echo "subject=$subject"
+  } >"$tmp" 2>/dev/null && mv -f "$tmp" "$STATUS_FILE" 2>/dev/null || true
+  if [[ "$state" == building ]]; then STATUS_OPEN=true; else STATUS_OPEN=false; fi
+}
 
 # Nie zwei Läufe gleichzeitig (Timer + Handstart).
 exec 9>"$BASE/.update.lock"
@@ -98,12 +122,14 @@ show_output() {
 fail_transient() {
   local until=$(( $(date +%s) + BACKOFF_S ))
   echo "$until $1" >"$RETRY"
+  set_status available "Installation verschoben bis $(date -d "@$until" '+%H:%M' 2>/dev/null || echo später) – $1"
   log "Vorübergehender Fehler ($1) – kein Commit vermerkt. Nächster Versuch frühestens $(date -d "@$until" '+%H:%M' 2>/dev/null || echo "in $((BACKOFF_S / 60)) min") (sofort: update.sh --force)."
   exit 1
 }
 # Fehler im Commit (Tests, Build, package-lock): erst ein neuer Commit oder --force baut ihn wieder
 fail_commit() {
   echo "$target" >"$FAILED"
+  set_status failed "${FAIL_STEP:-Prüfung}"
   log "Dieser Commit wird erst bei einem neuen Commit wieder gebaut. Neuer Versuch: update.sh --force"
   exit 1
 }
@@ -118,6 +144,8 @@ npm_commit_fault() { grep -qE 'EUSAGE|ERESOLVE|ETARGET|EJSONPARSE|ELSPROBLEMS|co
 check() {
   local title="$1" kind="$2" mode="$3"; shift 3
   local start=$SECONDS
+  FAIL_STEP="$title"
+  [[ -n "${target:-}" ]] && set_status building "$title"
   log "$title …"
   : >"$CHECK_LOG"
   if "$@" >>"$CHECK_LOG" 2>&1; then
@@ -156,6 +184,7 @@ if [[ "$target" == "$failed" && "$force" == false ]]; then
 fi
 
 log "Neuer Stand: $(git -C "$REPO" log -1 --format='%h %s' "$target")"
+set_status available
 
 # Server-Repository ist reine Arbeitskopie (Deploy-Key nur lesend): exakt auf GitHub-Stand setzen.
 # Ignorierte Dateien (node_modules, ui/public/icons, ui/public/sounds) bleiben dabei erhalten.
@@ -180,7 +209,7 @@ check "Bauen" "Build" commit npm run --silent build:ui
 
 # Mindestprüfung, bevor der Live-Stand ersetzt wird.
 for f in "$RES/islandv/fxmanifest.lua" "$RES/islandv/dist/server.js" "$RES/islandv/dist/client.js" "$RES/islandv/html/index.html"; do
-  [[ -s "$f" ]] || { log "FEHLER: $f fehlt nach dem Build – Live-Stand bleibt unverändert."; fail_commit; }
+  [[ -s "$f" ]] || { log "FEHLER: $f fehlt nach dem Build – Live-Stand bleibt unverändert."; FAIL_STEP="Build unvollständig"; fail_commit; }
 done
 
 if [[ "$skip_tests" == false ]]; then
@@ -219,6 +248,7 @@ mv -T "$STAGE" "$RELEASES/$release"
 switch_live "$release"
 echo "$target" > "$STATE"
 rm -f "$FAILED" "$RETRY"
+set_status ready
 
 # Aufräumen: aktiver und direkt vorheriger Stand bleiben, ältere Releases werden gelöscht.
 # Ein noch laufender Server stört das nicht: unter Linux bleiben geöffnete Dateien gelöschter Ordner gültig, bis sie
