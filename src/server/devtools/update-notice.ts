@@ -1,6 +1,3 @@
-import { readFileSync, readlinkSync, realpathSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { rpName } from '../character/lookup';
 import { command } from '../chat/registry';
 import { loadConfig } from '../core/config';
@@ -12,12 +9,12 @@ import { defineSetting } from '../core/server-settings';
 import { cancelRestart, restartPending, scheduleRestart } from '../admin/restart';
 import { logAdmin } from '../admin/log';
 import {
+  RELEASE_COMMIT_FILE,
   RESTART_CANCEL_COMMAND,
   UPDATE_NOTICE_KEY,
   UPDATE_STATUS_FILE,
   buildUpdateNotice,
-  commitFromReleasePath,
-  deployBaseFromPath,
+  parseReleaseCommit,
   parseUpdateStatus,
   type UpdateNotice,
   type UpdateStatus,
@@ -25,10 +22,12 @@ import {
 
 /**
  * UPDATEHUD 16.12.2026 – HUD-Hinweis zum automatischen Update (nur Testserver, `islandv_testserver true`).
- * Liest alle 15 s ~/fivem/.update-status (geschrieben von deploy/server/update.sh) und legt den Hinweis in den
- * GlobalState; die Clients reichen ihn ans HUD weiter (client/modules/update-notice.ts). Nur ein Dateizugriff pro
- * Intervall, GlobalState nur bei Änderung. Ohne Testserver oder ohne Deploy-Ordner (lokale Entwicklung) passiert nichts.
- * Basisordner: Convar `islandv_deploy_base`, sonst aus dem echten Pfad der Ressource (…/fivem/live/…).
+ * Liest alle 15 s `update-status.txt` aus dem eigenen Ressourcenordner (geschrieben von deploy/server/update.sh) und legt
+ * den Hinweis in den GlobalState; die Clients reichen ihn ans HUD weiter (client/modules/update-notice.ts). Nur ein
+ * Dateizugriff pro Intervall, GlobalState nur bei Änderung. Den geladenen Stand liefert `release-commit.txt` (beim Start).
+ * Gelesen wird mit LoadResourceFile statt Node-fs: die FiveM-Sandbox blockiert Node-Lesezugriffe außerhalb der
+ * Ressourcen-Ordner (VPS-Log 16.12.2026 „Filesystem permission check … no device found“, jede Abfrage eine Logzeile).
+ * Lokal (kein update.sh) gibt es keine Dateien – dann passiert nichts.
  *
  * UPDATERESTART 16.12.2026 (Betreiberwunsch: „automatisch neustarten, wenn Update installiert gemeldet wird – aber
  * manuell abbrechen können“): Meldet der Updater „ready“ für einen neuen Stand, startet der bestehende Neustart-Ablauf
@@ -48,43 +47,11 @@ export const UPDATE_RESTART_SETTINGS = {
   minutes: defineSetting({ key: 'update.restartMinutes', label: 'Testserver: Vorwarnzeit vor dem Update-Neustart (Minuten)', category: 'Testserver', type: 'int', default: 2, min: 1, max: 30 }),
 };
 
-interface Runtime {
-  base: string;
-  running: string;
-}
-
-function resolveRuntime(): Runtime | null {
-  const g = globalThis as { GetResourcePath?: (r: string) => string; GetCurrentResourceName?: () => string; GetConvar?: (k: string, d: string) => string };
-  if (typeof g.GetResourcePath !== 'function' || typeof g.GetCurrentResourceName !== 'function') return null;
-  const path = g.GetResourcePath(g.GetCurrentResourceName()) ?? '';
-  // PACKSTART 16.12.2026: auf dem VPS war der Pfad nicht auflösbar („Kein Deploy-Ordner gefunden“) – realpath ist nur
-  // noch ein Versuch, sonst gelten der FiveM-Pfad (…/fivem/data/resources/…) und der Symlink live/[islandv]
-  let real = '';
-  try {
-    real = realpathSync(path);
-  } catch {
-    real = '';
-  }
-  const base = (g.GetConvar?.('islandv_deploy_base', '') ?? '').trim() || deployBaseFromPath(real) || deployBaseFromPath(path);
-  if (!base) return null;
-  // laufender Commit (beim Start ermittelt = der geladene Stand): Release-Ordner aus dem echten Pfad, sonst das Ziel
-  // des Symlinks live/[islandv] (update.sh: releases/<Zeit>-<sha12>), sonst der beim Start live gesetzte Commit
-  let running = commitFromReleasePath(real);
-  if (!running) {
-    try {
-      running = commitFromReleasePath('/' + readlinkSync(join(base, 'live', '[islandv]')));
-    } catch {
-      running = '';
-    }
-  }
-  if (!running) {
-    try {
-      running = readFileSync(join(base, 'live', '.deployed-commit'), 'utf8').trim().toLowerCase();
-    } catch {
-      running = '';
-    }
-  }
-  return { base, running };
+/** Datei aus dem eigenen Ressourcenordner (FiveM-VFS, nicht Node-fs) – null, wenn es sie nicht gibt */
+function ownFile(file: string): string | null {
+  const g = globalThis as { LoadResourceFile?: (r: string, f: string) => string | null; GetCurrentResourceName?: () => string };
+  if (typeof g.LoadResourceFile !== 'function' || typeof g.GetCurrentResourceName !== 'function') return null;
+  return g.LoadResourceFile(g.GetCurrentResourceName(), file) ?? null;
 }
 
 /** Zustand des automatischen Neustarts (UPDATERESTART) */
@@ -106,7 +73,7 @@ function tellAll(text: string, seconds = 20): void {
  * Countdown planen/abbrechen passend zum Updater-Zustand. `notice` ist der Hinweis ohne Neustart-Angaben:
  * nur bei „ready“ für einen anderen als den laufenden Stand wird geplant.
  */
-function syncRestart(status: UpdateStatus | null, notice: UpdateNotice | null, nowS: number): void {
+function syncRestart(status: UpdateStatus | null, notice: UpdateNotice | null, nowS: number, allowAuto: boolean): void {
   const active = restart.commit !== '' && restartPending(restart.id);
   if (restart.commit && !active) {
     restart.commit = ''; // abgelaufen (Neustart läuft) oder von /restart ersetzt
@@ -121,7 +88,8 @@ function syncRestart(status: UpdateStatus | null, notice: UpdateNotice | null, n
     restart.at = 0;
   }
   if (!readyCommit || restart.commit === readyCommit || restart.canceled === readyCommit) return;
-  if (!UPDATE_RESTART_SETTINGS.enabled.get()) return;
+  // ohne bekannten eigenen Stand nie automatisch: sonst könnte jeder Start wieder „neuer Stand bereit“ sehen (Schleife)
+  if (!allowAuto || !UPDATE_RESTART_SETTINGS.enabled.get()) return;
   const minutes = UPDATE_RESTART_SETTINGS.minutes.get();
   restart.id = scheduleRestart(minutes);
   restart.commit = readyCommit;
@@ -140,32 +108,22 @@ function publish(notice: UpdateNotice | null): void {
 
 export function registerUpdateNotice(): void {
   if (!loadConfig().testServer || typeof GlobalState === 'undefined') return;
-  const rt = resolveRuntime();
-  if (!rt) {
-    log.info('Kein Deploy-Ordner gefunden (lokal?) – HUD-Update-Hinweis aus.');
-    return;
-  }
-  log.info(`HUD-Update-Hinweis aktiv (Basis ${rt.base}, laufender Stand ${rt.running ? rt.running.slice(0, 7) : 'unbekannt'}).`);
-  const file = join(rt.base, UPDATE_STATUS_FILE);
+  // beim Start gelesen = der geladene Stand (der Symlink kann später schon auf ein neueres Release zeigen)
+  const running = parseReleaseCommit(ownFile(RELEASE_COMMIT_FILE));
+  log.info(`HUD-Update-Hinweis aktiv (laufender Stand ${running ? running.slice(0, 7) : 'unbekannt – automatischer Neustart erst ab dem nächsten Update-Stand'}).`);
   let status: UpdateStatus | null = null;
   const refresh = (): void => {
     const nowS = Math.floor(Date.now() / 1000);
-    syncRestart(status, buildUpdateNotice(status, rt.running, nowS), nowS);
+    syncRestart(status, buildUpdateNotice(status, running, nowS), nowS, running !== '');
     const canceled = status !== null && restart.canceled === status.commit;
-    publish(buildUpdateNotice(status, rt.running, nowS, { restartAt: restart.commit ? restart.at : 0, canceled }));
+    publish(buildUpdateNotice(status, running, nowS, { restartAt: restart.commit ? restart.at : 0, canceled }));
   };
-  const poll = async (): Promise<void> => {
-    let text = '';
-    try {
-      text = await readFile(file, 'utf8');
-    } catch {
-      text = ''; // Datei gibt es erst nach dem ersten Update-Lauf
-    }
-    status = parseUpdateStatus(text);
+  const poll = (): void => {
+    status = parseUpdateStatus(ownFile(UPDATE_STATUS_FILE) ?? ''); // Datei gibt es erst nach dem ersten Update-Lauf
     refresh();
   };
-  void poll();
-  setInterval(() => void poll(), UPDATE_POLL_MS);
+  poll();
+  setInterval(poll, UPDATE_POLL_MS);
 
   command(RESTART_CANCEL_COMMAND, ({ p, c }) => {
     if (!can(p, R.neustartstopp)) return;

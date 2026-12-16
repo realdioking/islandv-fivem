@@ -33,7 +33,7 @@ if [[ -z "${ISLANDV_UPDATE_COPY:-}" ]]; then
   ISLANDV_UPDATE_COPY="$copy" exec bash "$copy" "$@"
 fi
 CHECK_LOG=""
-STATUS_OPEN=false   # UPDATEHUD: true, solange .update-status „building“ meldet (Abbruch ohne Endzustand -> failed)
+STATUS_OPEN=false   # UPDATEHUD: true, solange update-status.txt „building“ meldet (Abbruch ohne Endzustand -> failed)
 cleanup() {
   local rc=$?
   if [[ "$STATUS_OPEN" == true && $rc -ne 0 ]]; then set_status failed "Abbruch (Code $rc)" || true; fi
@@ -51,9 +51,14 @@ FAILED="$BASE/.failed-commit"   # zuletzt fehlgeschlagener Commit (Build/Tests) 
 RETRY="$BASE/.retry-after"      # Wartezeit nach vorübergehendem Fehler: "<Unix-Zeit> <Grund>"
 BACKOFF_S="${ISLANDV_BACKOFF_S:-900}"
 SKIP_FILE="$BASE/.skip-tests"   # Notschalter als Datei
-STATUS_FILE="$BASE/.update-status"   # UPDATEHUD 16.12.2026: Zustand für den HUD-Hinweis des Testservers
+
 RES='resources/[islandv]'
 LINK="$LIVE/[islandv]"          # Symlink auf das aktive Release (Ziel von ~/fivem/data/resources/[islandv])
+# UPDATEHUD 16.12.2026: Zustand für den HUD-Hinweis des Testservers. Liegt im Ordner der Ressource islandv des aktiven
+# Release (über den Symlink), weil die FiveM-Sandbox Node-Lesezugriffe außerhalb von Ressourcen-Ordnern blockiert
+# (VPS-Log „Filesystem permission check … no device found“); der Server liest per LoadResourceFile.
+STATUS_FILE="$LINK/islandv/update-status.txt"
+RELEASE_COMMIT_FILE="release-commit.txt"   # je Release: welcher Commit drinsteckt (Server erkennt seinen geladenen Stand)
 RELEASES="$LIVE/releases"
 STAGE="$RELEASES/.staging"
 
@@ -244,6 +249,7 @@ link_dest=()
 [[ -n "$current" && -d "$current" ]] && link_dest=(--link-dest="$current/")
 check "Live-Stand vorbereiten" "Kopieren" env rsync -a --delete --checksum "${link_dest[@]}" "$REPO/$RES/" "$STAGE/"
 release="$(date +%Y%m%d-%H%M%S)-${target:0:12}"
+echo "$target" >"$STAGE/islandv/$RELEASE_COMMIT_FILE"
 mv -T "$STAGE" "$RELEASES/$release"
 switch_live "$release"
 echo "$target" > "$STATE"

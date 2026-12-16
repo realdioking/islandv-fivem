@@ -2,8 +2,8 @@
  * UPDATEHUD 16.12.2026 (Betreiberwunsch: „im HUD Update verfügbar / wird installiert / installiert, bitte neustarten –
  * nur auf dem Testserver“). Gemeinsame Logik für Server (devtools/update-notice.ts) und Tests.
  *
- * Der Updater auf dem VPS (deploy/server/update.sh, systemd-Timer alle 2 min) schreibt seinen Zustand nach
- * ~/fivem/.update-status – eine Zeile je Feld, `schlüssel=wert`:
+ * Der Updater auf dem VPS (deploy/server/update.sh, systemd-Timer alle 2 min) schreibt seinen Zustand in den Ordner der
+ * Ressource islandv des aktiven Release (`update-status.txt`, über den Symlink live/[islandv]) – eine Zeile je Feld:
  *   state=available|building|ready|failed   commit=<sha>   since=<Unix-Sekunden>   step=<Schritt>   subject=<Commit-Titel>
  *     available – neuer Commit gefunden (bzw. Installation nach vorübergehendem Fehler verschoben, step = Grund)
  *     building  – wird gerade geprüft/gebaut (step = aktueller Schritt)
@@ -13,7 +13,9 @@
  * GlobalState (UPDATE_NOTICE_KEY); das HUD (ui/src/components/hud/UpdateNotice.vue) zeigt ihn an.
  */
 export const UPDATE_NOTICE_KEY = 'ivUpdateNotice';
-export const UPDATE_STATUS_FILE = '.update-status';
+export const UPDATE_STATUS_FILE = 'update-status.txt';
+/** je Release von update.sh geschrieben: Commit dieses Release */
+export const RELEASE_COMMIT_FILE = 'release-commit.txt';
 /** „wird installiert“ ohne Lebenszeichen länger als das gilt als abgebrochen (Updater-Dienst hart beendet) */
 export const BUILDING_STALE_S = 45 * 60;
 
@@ -47,7 +49,7 @@ export interface RestartInfo {
 const STATES: readonly UpdateState[] = ['available', 'building', 'ready', 'failed'];
 const SHA = /^[0-9a-f]{7,40}$/;
 
-/** Inhalt von .update-status lesen; null bei fehlender/kaputter Datei */
+/** Inhalt von update-status.txt lesen; null bei fehlender/kaputter Datei */
 export function parseUpdateStatus(text: string): UpdateStatus | null {
   const kv: Record<string, string> = {};
   for (const line of text.split(/\r?\n/)) {
@@ -75,22 +77,10 @@ export function sameCommit(a: string, b: string): boolean {
   return x.startsWith(y) || y.startsWith(x);
 }
 
-/** Commit aus dem Pfad des laufenden Release-Ordners (update.sh: live/releases/<Zeit>-<sha12>/islandv) */
-export function commitFromReleasePath(realPath: string): string {
-  const m = /\/releases\/\d{8}-\d{6}-([0-9a-f]{7,40})(?:\/|$)/i.exec(realPath.replace(/\\/g, '/'));
-  return m ? m[1].toLowerCase() : '';
-}
-
-/**
- * Basisordner (~/fivem) aus dem Ressourcenpfad: echter Pfad …/fivem/live/… oder – PACKSTART 16.12.2026, auf dem VPS
- * löste realpath den Symlink nicht auf – der FiveM-Pfad …/fivem/data/resources/… (Aufbau laut deploy/server/README.md).
- */
-export function deployBaseFromPath(path: string): string {
-  const p = path.replace(/\\/g, '/');
-  const live = p.lastIndexOf('/live/');
-  if (live > 0) return p.slice(0, live);
-  const data = p.lastIndexOf('/data/resources/');
-  return data > 0 ? p.slice(0, data) : '';
+/** UPDATEHUD 16.12.2026: Inhalt von release-commit.txt (update.sh) – Commit des geladenen Release, sonst '' */
+export function parseReleaseCommit(text: string | null | undefined): string {
+  const c = String(text ?? '').trim().toLowerCase();
+  return SHA.test(c) ? c : '';
 }
 
 /**

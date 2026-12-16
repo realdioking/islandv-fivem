@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILDING_STALE_S,
   buildUpdateNotice,
-  commitFromReleasePath,
-  deployBaseFromPath,
+  parseReleaseCommit,
   parseUpdateStatus,
   sameCommit,
 } from '../src/shared/update-notice';
@@ -23,18 +22,22 @@ describe('update-notice', () => {
     expect(parseUpdateStatus(`state=ready\ncommit=${SHA}\nsubject=a=b`)?.subject).toBe('a=b');
   });
 
-  it('Commit und Basisordner aus dem Release-Pfad', () => {
-    const p = '/home/ubuntu/fivem/live/releases/20261216-153000-1bcf6248a0e5/islandv';
-    expect(commitFromReleasePath(p)).toBe('1bcf6248a0e5');
-    expect(deployBaseFromPath(p)).toBe('/home/ubuntu/fivem');
-    expect(commitFromReleasePath('/home/ubuntu/fivem/live/releases/vorher-20261212-101010/islandv')).toBe('');
-    expect(deployBaseFromPath('C:/dev/resources/islandv')).toBe('');
-    // PACKSTART: nicht aufgelöster FiveM-Pfad
-    expect(deployBaseFromPath('/home/ubuntu/fivem/data/resources/[islandv]/islandv')).toBe('/home/ubuntu/fivem');
-    // Symlink-Ziel aus update.sh (relativ) mit vorangestelltem /
-    expect(commitFromReleasePath('/releases/20261216-150000-fb0f28d12345')).toBe('fb0f28d12345');
+  it('Release-Commit lesen und vergleichen', () => {
+    expect(parseReleaseCommit(SHA + '\n')).toBe(SHA);
+    expect(parseReleaseCommit(null)).toBe('');
+    expect(parseReleaseCommit('kaputt')).toBe('');
     expect(sameCommit('1bcf6248a0e5', SHA)).toBe(true);
     expect(sameCommit('', SHA)).toBe(false);
+  });
+
+  it('LoadResourceFile statt Node-fs (FiveM-Sandbox), Release-Commit in jedem Release', () => {
+    const srv = readFileSync('src/server/devtools/update-notice.ts', 'utf8');
+    expect(srv).not.toMatch(/from 'node:fs/);
+    expect(srv).toContain('g.LoadResourceFile(g.GetCurrentResourceName(), file)');
+    expect(srv).toContain("syncRestart(status, buildUpdateNotice(status, running, nowS), nowS, running !== '');");
+    const sh = readFileSync('deploy/server/update.sh', 'utf8');
+    expect(sh).toContain('STATUS_FILE="$LINK/islandv/update-status.txt"');
+    expect(sh).toMatch(/echo "\$target" >"\$STAGE\/islandv\/\$RELEASE_COMMIT_FILE"\nmv -T "\$STAGE" "\$RELEASES\/\$release"/);
   });
 
   it('Texte je Zustand; nichts, wenn der Stand schon läuft', () => {
@@ -74,7 +77,6 @@ describe('update-notice', () => {
 
   it('update.sh schreibt den Zustand an allen Stellen', () => {
     const sh = readFileSync('deploy/server/update.sh', 'utf8');
-    expect(sh).toContain('STATUS_FILE="$BASE/.update-status"');
     expect(sh).toMatch(/log "Neuer Stand: .*\nset_status available/);
     expect(sh).toContain('[[ -n "${target:-}" ]] && set_status building "$title"');
     expect(sh).toContain('set_status failed "${FAIL_STEP:-Prüfung}"');

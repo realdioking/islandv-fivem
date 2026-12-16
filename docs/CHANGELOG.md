@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Update-Hinweis liest im eigenen Ressourcenordner
+
+- Behoben: Der Update-Hinweis konnte seine Dateien nicht lesen („laufender Stand unbekannt“) und erzeugte alle 15 s eine Logzeile „Filesystem permission check … no device found“ – die FiveM-Sandbox blockiert Node-Lesezugriffe außerhalb der Ressourcen-Ordner. `update.sh` schreibt den Zustand jetzt als `update-status.txt` in den Ressourcenordner `islandv` des aktiven Release und legt in jedes Release `release-commit.txt`; der Server liest beides mit `LoadResourceFile`.
+- Geändert: Ohne bekannten eigenen Stand startet der Server nie automatisch neu (Schutz vor einer Neustart-Schleife).
+
 ## 16.12.2026 – Kein Kick mehr während des Ladebildschirms
 
 - Behoben: Spieler wurden beim langen ersten Laden (neue Asset-Packs, ~1,4 GB) mit „Du hast dich nicht in der vorgegebenen Zeit eingeloggt“ getrennt – die 5-Minuten-Login-Frist lief schon während des Ladebildschirms. Jetzt gilt bis zum fertigen Laden eine eigene Frist (Standard 30 Minuten, /settings → Server „Anmeldung: Kick, wenn das Laden länger dauert als“), die Login-Frist beginnt erst mit dem Login-Fenster.

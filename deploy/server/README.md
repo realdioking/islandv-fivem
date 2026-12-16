@@ -57,12 +57,16 @@ cd ~/fivem/live && ln -s "releases/<Name>" .tmp-link && mv -T .tmp-link "[island
 
 ### Zustand für den HUD-Hinweis (UPDATEHUD 16.12.2026)
 
-`update.sh` schreibt bei jedem Lauf mit neuem Commit `~/fivem/.update-status` (Zeilen `state=…`, `commit=…`, `since=…`,
+`update.sh` schreibt bei jedem Lauf mit neuem Commit `live/[islandv]/islandv/update-status.txt` (also in den Ordner der
+Ressource `islandv` des aktiven Release; Zeilen `state=…`, `commit=…`, `since=…`,
 `step=…`, `subject=…`; atomar per `mv`): `available` beim Finden des Commits bzw. wenn die Installation nach einem
 vorübergehenden Fehler verschoben wird, `building` je Prüfschritt, `ready` nach der Live-Übernahme, `failed` bei
 Build-/Testfehlern oder Abbruch. Der Testserver (`islandv_testserver true`) liest die Datei alle 15 s und zeigt im HUD
-„Update verfügbar / wird installiert / installiert, bitte neustarten / fehlgeschlagen“. Den eigenen Stand erkennt der
-Server am Release-Ordner, aus dem er gestartet wurde. Abweichender Basisordner: Convar `islandv_deploy_base`.
+„Update verfügbar / wird installiert / installiert, bitte neustarten / fehlgeschlagen“. Jedes Release enthält
+`islandv/release-commit.txt`; daraus kennt der Server beim Start seinen geladenen Stand. Gelesen wird mit
+`LoadResourceFile` – die FiveM-Sandbox blockiert Node-Lesezugriffe außerhalb der Ressourcen-Ordner (deshalb nicht mehr
+`~/fivem/.update-status`). Ohne `release-commit.txt` (Release von vor diesem Stand) gibt es nur den Hinweis, keinen
+automatischen Neustart.
 
 Automatischer Neustart (UPDATERESTART): Bei `ready` startet der Testserver nach der Vorwarnzeit (/settings → Testserver,
 Standard 2 min) den normalen Neustart-Ablauf (wie `/restart`); txAdmin startet den beendeten Server wieder. Abbrechen im

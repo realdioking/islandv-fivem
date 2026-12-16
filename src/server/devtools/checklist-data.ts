@@ -5199,8 +5199,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "wrt3tw",
-       "text": "Startlog Testserver: „HUD-Update-Hinweis aktiv (Basis /home/ubuntu/fivem, laufender Stand …)“ statt „Kein Deploy-Ordner gefunden“",
+       "id": "akid2g",
+       "text": "Startlog Testserver: „HUD-Update-Hinweis aktiv (laufender Stand <Commit>)“ (ab dem zweiten Update nach diesem Stand), keine „Filesystem permission check“-Zeilen zu update-status alle 15 s",
        "done": false
       },
       {
