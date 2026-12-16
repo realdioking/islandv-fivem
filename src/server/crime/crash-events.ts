@@ -48,9 +48,23 @@ export const S = {
   primeFrom: int('primeFromHour', 'Primetime ab Stunde', 18, 0, 23, 'Serverzeit'),
   primeTo: int('primeToHour', 'Primetime bis Stunde', 23, 1, 24, 'Serverzeit, exklusiv'),
   mazMin: int('mazMin', 'MAZ (Militärflugzeug) je Primetime: mindestens', 1, 0, 10),
-  mazMax: int('mazMax', 'MAZ (Militärflugzeug) je Primetime: höchstens', 2, 0, 10),
-  heliMin: int('heliMin', 'Heli-Absturz je Primetime: mindestens', 2, 0, 10),
-  heliMax: int('heliMax', 'Heli-Absturz je Primetime: höchstens', 3, 0, 10),
+  // 16.12.2026 (Betreiber): je Primetime nur einmal MAZ und einmal Heli (vorher 1–2 bzw. 2–3)
+  mazMax: int('mazMax', 'MAZ (Militärflugzeug) je Primetime: höchstens', 1, 0, 10),
+  heliMin: int('heliMin', 'Heli-Absturz je Primetime: mindestens', 1, 0, 10),
+  heliMax: int('heliMax', 'Heli-Absturz je Primetime: höchstens', 1, 0, 10),
+  heliModel: defineSetting({
+    key: 'crash.heliModel',
+    label: 'Heli-Absturz: Wrack-Modell',
+    category: CATEGORY,
+    type: 'choice',
+    default: 'apa_mp_apa_crashed_usaf_01a',
+    choices: [
+      ['apa_mp_apa_crashed_usaf_01a', 'Großes Militärflugzeug-Wrack (wie MAZ, ohne Kiste)'],
+      ['prop_wrecked_buzzard', 'Militärhelikopter-Wrack (Buzzard)'],
+      ['prop_crashed_heli', 'Kleines Heli-Wrack (bis 16.12.2026)'],
+    ],
+    hint: 'Gilt für den nächsten Absturz; testen mit /absturzadmin start heli',
+  }),
   minGap: int('minGapMinutes', 'Mindestabstand zwischen zwei Abstürzen (Minuten)', 25, 0, 180, 'Gilt, soweit die restliche Primetime reicht; gleiche Art liegt nie direkt hintereinander, wenn es sich vermeiden lässt'),
   mazGap: int('mazGapMinutes', 'Mindestabstand zwischen zwei MAZ-Abstürzen (Minuten)', 120, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
   heliGap: int('heliGapMinutes', 'Mindestabstand zwischen zwei Heli-Abstürzen (Minuten)', 90, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
@@ -97,6 +111,9 @@ const MODELS: Record<CrashKind, string> = { maz: 'apa_mp_apa_crashed_usaf_01a', 
 const CRATE_MODEL = 'prop_mil_crate_01';
 const CRATE_OFFSET = 9;
 const TORCH_RANGE: Record<CrashKind, number> = { maz: 3, heli: 7 };
+/** 16.12.2026: großes Wrack als Heli-Absturz – Schweißen/Plündern rund um den Rumpf statt nur an der Mitte (2D-Abstand) */
+const BIG_WRECK_RANGE = 12;
+const torchRange = (w: Pick<Wreck, 'kind' | 'big'>) => (w.big ? BIG_WRECK_RANGE : TORCH_RANGE[w.kind]);
 const LOOT_RANGE = 8;
 const EMPTY_GRACE_MS = 2 * 60_000;
 const ANNOUNCE_COLOR = '#b5651d';
@@ -114,6 +131,8 @@ export interface Wreck {
   site: CrashSite;
   /** Stelle zum Aufschweißen (MAZ: Kiste neben dem Wrack, Heli: Wrack) */
   target: Vec3;
+  /** Heli-Absturz mit großem Wrack-Modell (größerer Schweiß-/Beuteradius) */
+  big?: boolean;
   objects: number[];
   spawnedAt: number;
   opened: boolean;
@@ -252,7 +271,8 @@ export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => numb
   }
   usedToday.add(site.id);
   const heading = random() * 360;
-  const objects = [createWorldObject(GetHashKey(MODELS[kind]), site.pos, heading, 'Absturz')];
+  const model = kind === 'heli' ? S.heliModel.get() : MODELS[kind];
+  const objects = [createWorldObject(GetHashKey(model), site.pos, heading, 'Absturz')];
   let target = site.pos;
   if (kind === 'maz') {
     const a = (heading * Math.PI) / 180;
@@ -260,7 +280,7 @@ export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => numb
     objects.push(createWorldObject(GetHashKey(CRATE_MODEL), target, heading, 'Absturz'));
   }
   for (const o of objects) Entity(o).state.set('ivCrash', true, true);
-  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false };
+  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false, big: kind === 'heli' && model === MODELS.maz };
   wrecks.set(w.id, w);
   announce(w);
   log.info(`${TITLE[kind]} ${w.id} bei „${site.name}“ (${Math.round(site.pos.x)}/${Math.round(site.pos.y)})`);
@@ -298,7 +318,7 @@ export function crashTick(now = Date.now(), random: () => number = Math.random):
 
 export function wreckForTorch(p: IvPlayer): Wreck | undefined {
   if (p.dimension !== 0) return undefined;
-  for (const w of wrecks.values()) if (!w.opened && d2(p.position, w.target) <= TORCH_RANGE[w.kind]) return w;
+  for (const w of wrecks.values()) if (!w.opened && d2(p.position, w.target) <= torchRange(w)) return w;
   return undefined;
 }
 
@@ -324,7 +344,7 @@ export function torchAtWreck(p: IvPlayer, c: Character, random: () => number = M
     done: async () => {
       w.busy = false;
       if (!wrecks.has(w.id) || w.opened) return;
-      if (d2(p.position, w.target) > TORCH_RANGE[w.kind] + 2) return;
+      if (d2(p.position, w.target) > torchRange(w) + 2) return;
       w.opened = true;
       w.openedBy = c.characterId;
       w.loot = rollWreckLoot(w.kind, random);
@@ -440,7 +460,7 @@ export function registerCrashEvents(): void {
     name: 'crash',
     find(p) {
       if (p.dimension !== 0) return null;
-      for (const w of wrecks.values()) if (w.opened && d2(p.position, w.target) <= LOOT_RANGE) return { title: TITLE[w.kind], items: w.loot, type: w.id };
+      for (const w of wrecks.values()) if (w.opened && d2(p.position, w.target) <= Math.max(LOOT_RANGE, torchRange(w))) return { title: TITLE[w.kind], items: w.loot, type: w.id };
       return null;
     },
   });

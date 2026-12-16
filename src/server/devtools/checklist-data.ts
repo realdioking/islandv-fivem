@@ -5334,6 +5334,21 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "l9tl7y",
+       "text": "Absturzplan zeigt je Primetime genau einen MAZ und einen Heli",
+       "done": false
+      },
+      {
+       "id": "9ydw03",
+       "text": "/absturzadmin start heli: großes Militärflugzeug-Wrack erscheint; Schweißbrenner rund um den Rumpf möglich, Beute öffnet sich",
+       "done": false
+      },
+      {
+       "id": "1a1lsky",
+       "text": "/settings → Absturz → Wrack-Modell „Buzzard“ bzw. „klein“ → nächster Heli-Absturz nutzt das Modell (Buzzard-Wrack sichtbar?)",
+       "done": false
+      },
+      {
        "id": "oz4amw",
        "text": "Neustart spät in der Primetime: Log „… entfällt – Mindestabstände passen nicht mehr“, verbleibende Abstürze halten die Abstände",
        "done": false

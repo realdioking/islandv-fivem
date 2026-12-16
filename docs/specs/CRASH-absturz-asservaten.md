@@ -6,7 +6,7 @@ Status: implementiert, Tests grün (`tests/crash-events.test.ts`), **ingame nich
 
 ## Betreiber-Entscheidungen (15.12.2026)
 - Primetime 18–23 Uhr Serverzeit (Einstellung).
-- MAZ mindestens 1× je Primetime (bis 2), Heli mindestens 2× (bis 3) – alles in /settings → Absturz.
+- Je Primetime 1× MAZ und 1× Heli (seit 16.12.2026; vorher 1–2 bzw. 2–3) – alles in /settings → Absturz. Mindestabstand MAZ 2 h, Heli 1,5 h, zwischen zwei Abstürzen 25 min.
 - Beweismittel-LKW fährt ins Humane-Labs-Lager (vorher Vernichtungsort Fort Zancudo – ersetzt); unterwegs können Badfraks ihn überfallen und Boxen mit der Brechstange öffnen.
 - (2. Runde) Meldung nur als Announce an alle, ohne Ort. Abstürze manuell auslösbar und abschaltbar in /settings.
 - (2. Runde) Jede Behörde (SAPD, FIB, Army) hat ihre Asservatenkammer = ihr Fraktionslager; die drei Behörden dürfen ihre LKW gegenseitig nutzen; der LKW nimmt nur so viel, wie in den Kofferraum passt. Staats-LKW = Fraktion + vehicleType.
@@ -15,7 +15,7 @@ Status: implementiert, Tests grün (`tests/crash-events.test.ts`), **ingame nich
 ## Ablauf
 1. **Plan** (nur mit crash.enabled): Beim ersten Takt in der Primetime werden die Zeitpunkte für den restlichen Abend gewürfelt (bis 15 min vor Ende).
 2. **Absturz:** Zufälliger aktiver Ort aus `crash_site` (Art passend, nicht zweimal am Tag, wenn möglich). Server-Objekte:
-   MAZ = `apa_mp_apa_crashed_usaf_01a` + Transportkiste `prop_mil_crate_01` (9 m daneben), Heli = `prop_crashed_heli`.
+   MAZ = `apa_mp_apa_crashed_usaf_01a` + Transportkiste `prop_mil_crate_01` (9 m daneben), Heli = Einstellung `crash.heliModel` (Standard seit 16.12.2026 `apa_mp_apa_crashed_usaf_01a` ohne Kiste, Schweiß-/Beuteradius 12 m; Auswahl `prop_wrecked_buzzard`, `prop_crashed_heli`).
    State-Bag `ivCrash` → der Besitzer-Client setzt das Objekt einmal auf den Boden (`PlaceObjectOnGroundProperly`).
 3. **Meldung:** nur Announce an alle Spieler (keine Karte, kein Blip, kein Wegpunkt) – „Ein Militärflugzeug ist abgestürzt!“ bzw. „Ein Helikopter ist abgestürzt!“, ohne Ort oder Gebiet.
 4. **Aufschweißen:** Schweißbrenner (66) benutzen, 2D-Abstand MAZ 3 m (Kiste) / Heli 7 m (Wrack). MAZ nur Staat im Dienst

@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe('CRASH Primetime-Plan', () => {
-  it('plant mindestens 1 MAZ und 2 Heli, nur in der Primetime', () => {
+  it('plant je Primetime genau 1 MAZ und 1 Heli (Betreiber 16.12.2026), nur in der Primetime', () => {
     const at19 = new Date(2026, 11, 15, 19, 0).getTime();
     expect(C.inPrime(at19)).toBe(true);
     expect(C.inPrime(new Date(2026, 11, 15, 12, 0).getTime())).toBe(false);
@@ -60,10 +60,10 @@ describe('CRASH Primetime-Plan', () => {
     C.makePlan(at19, () => 0);
     const plan = C.crashState().plan;
     expect(plan.filter((e) => e.kind === 'maz')).toHaveLength(1);
-    expect(plan.filter((e) => e.kind === 'heli')).toHaveLength(2);
+    expect(plan.filter((e) => e.kind === 'heli')).toHaveLength(1);
     const end = new Date(2026, 11, 15, 23, 0).getTime();
     C.makePlan(at19, () => 0.999);
-    expect(C.crashState().plan.filter((e) => e.kind === 'maz')).toHaveLength(2);
+    expect(C.crashState().plan.filter((e) => e.kind === 'maz')).toHaveLength(1);
     expect(C.crashState().plan.every((e) => e.at >= at19 && e.at < end)).toBe(true);
   });
 
@@ -84,7 +84,7 @@ describe('CRASH Primetime-Plan', () => {
         for (let j = 1; j < t.length; j++) expect(t[j]! - t[j - 1]!).toBeGreaterThanOrEqual(min * 60_000);
       }
       expect(plan.every((e) => e.at >= at18 && e.at <= new Date(2026, 11, 16, 22, 45).getTime())).toBe(true);
-      expect(plan.length).toBeGreaterThanOrEqual(3); // ab 18:00 passen alle (mind. 1 MAZ + 2 Heli)
+      expect(plan.length).toBe(2); // ab 18:00: 1 MAZ + 1 Heli
     }
     expect(C.earliestOffsets(['heli', 'maz', 'heli', 'maz', 'heli'], { maz: 120, heli: 90 }, 25)).toEqual([0, 25, 90, 145, 180]);
   });
@@ -103,19 +103,21 @@ describe('CRASH Primetime-Plan', () => {
   it('Tick löst geplante Abstürze aus und räumt abgelaufene Wracks', () => {
     C.setCrashSitesForTests([site(1, 'maz'), site(2, 'heli'), site(3, 'both')]);
     const at19 = new Date(2026, 11, 15, 19, 0).getTime();
-    C.makePlan(at19, () => 0); // CRASHSPREAD: 1 MAZ + 2 Heli verteilt (19:00, 19:25, 20:30)
+    C.makePlan(at19, () => 0); // CRASHSPREAD: 1 MAZ + 1 Heli verteilt (19:00, 19:25)
     const due = new Date(2026, 11, 15, 20, 45).getTime();
     C.crashTick(due, () => 0); // alle fällig, gleichzeitig ausgelöst
     expect(C.crashState().plan.length).toBe(0);
-    expect(C.crashState().wrecks.size).toBe(3);
+    expect(C.crashState().wrecks.size).toBe(2);
     const kinds = [...C.crashState().wrecks.values()].map((w) => w.kind).sort();
-    expect(kinds).toEqual(['heli', 'heli', 'maz']);
+    expect(kinds).toEqual(['heli', 'maz']);
     const maz = [...C.crashState().wrecks.values()].find((w) => w.kind === 'maz')!;
     expect(maz.objects).toHaveLength(2); // Wrack + Kiste
-    expect(new Set([...C.crashState().wrecks.values()].map((w) => w.site.id)).size).toBe(3);
+    expect(new Set([...C.crashState().wrecks.values()].map((w) => w.site.id)).size).toBe(2);
+    const heli = [...C.crashState().wrecks.values()].find((w) => w.kind === 'heli')!;
+    expect(heli.big).toBe(true); // Standard 16.12.2026: großes Militärflugzeug-Wrack
     C.crashTick(due + 61 * 60_000, () => 0);
     expect(C.crashState().wrecks.size).toBe(0);
-    expect(deleted.length).toBe(4); // MAZ: Wrack + Kiste, Heli: je Wrack
+    expect(deleted.length).toBe(3); // MAZ: Wrack + Kiste, Heli: Wrack
   });
 
   it('meldet allen per Announce nur „abgestürzt“ – ohne Ort/Gebiet', () => {
