@@ -17,6 +17,7 @@ import { registerPlayerMiscCommands } from './player-misc';
 import { registerMapDiagCommands } from './mapdiag';
 import { registerVoiceDiagCommands } from './voicediag';
 import { registerAssetCheckCommands } from './assetcheck';
+import { registerAddVehicleCommands } from './addvehicle';
 
 /** Alle Teambefehle (vormals chat/commands-team.ts), nach Themen aufgeteilt – dazu die übrigen Chat-Befehle ohne eigenes System. */
 export function registerAdminCommands(): void {
@@ -39,4 +40,5 @@ export function registerAdminCommands(): void {
   registerMapDiagCommands();
   registerVoiceDiagCommands(); // VOICEDIAG 15.12.2026
   registerAssetCheckCommands(); // ASSETS 16.12.2026: Fahrzeugmodelle/Kleidung aus der DB im Spiel prüfen
+  registerAddVehicleCommands(); // ADDVEH 16.12.2026: /addvehicle, /addvehicleshop
 }

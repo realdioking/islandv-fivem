@@ -64,6 +64,7 @@ import { FRACTION_NAME_MIGRATIONS } from './v107-fraction-names';
 import { SOCIAL_FRACTION_NAME_MIGRATIONS } from './v108-social-fraction-names';
 import { SOCIAL_FRACTION_HANDLE_MIGRATIONS } from './v109-social-fraction-handles';
 import { CHECKLIST_AUTO_RESET_MIGRATIONS } from './v110-checklist-auto-reset';
+import { VEHICLE_MODEL_CLASS_MIGRATIONS } from './v111-vehicle-model-class';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1048,4 +1049,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...SOCIAL_FRACTION_HANDLE_MIGRATIONS,
   // V110 16.12.2026: alte (nur ausgelöste) Checklisten-Erkennungen sichern und entfernen
   ...CHECKLIST_AUTO_RESET_MIGRATIONS,
+  // V111 16.12.2026: vehicles.modelClass für eigene Motorräder/Fahrräder (/addvehicle)
+  ...VEHICLE_MODEL_CLASS_MIGRATIONS,
 ];

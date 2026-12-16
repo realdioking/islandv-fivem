@@ -40,8 +40,17 @@ Neustart in txAdmin genügt; Spieler laden die neuen Dateien beim Verbinden heru
    Die Vorlage lädt alle `handling*.meta`, `vehicles*.meta`, `carcols*.meta`, `carvariations*.meta` und
    `vehiclelayouts*.meta` unter `data/`.
 2. Spawnname = `<modelName>` aus `vehicles.meta`. Neustart, dann ingame `/veh <spawnname>`.
-3. Damit es im Autohaus, in Fraktionsgaragen (`/sfv`) usw. auftaucht: Zeile in der Tabelle `vehicles` wie die
-   bestehenden, `vehicleName` = Spawnname; Angebot über `vehicleshop_vehicles`. Preise wie gewohnt.
+3. Eintragen (ab Teamrang 6): `/addvehicle <Spawnname> <Preis> [Anzeigename]`, z. B.
+   `/addvehicle ivsultan 85000 Karin Sultan IV`. Der Befehl prüft im Spiel, ob es das Modell gibt, und setzt alles
+   Weitere selbst: Fahrzeugart (Auto/Motorrad, LKW, Boot, Heli, Flugzeug) und Kraftstoff aus der GTA-Klasse und dem
+   Antrieb, Tank/Verbrauch/Kofferraum als Median vergleichbarer Bestandsmodelle, laufende Kosten = Preis ÷
+   `vehicles.addPaymentDivisor` (Standard 10.000), Höchstpreis `vehicles.addMaxPrice`. Ohne Anzeigename gilt der Name
+   aus dem Pack. Eigene Motorräder/Fahrräder merkt sich der Server (Spalte `vehicles.modelClass`, V111) und erzeugt sie
+   als Zweirad. Danach sofort nutzbar für Gutscheine und `/sfv`; Tank/Kofferraum lassen sich bei Bedarf in der Tabelle
+   nachschärfen.
+   Ins Autohaus: `/addvehicleshop <Spawnname|Fahrzeug-ID> <Autohaus-ID> [Bestand]` (Bestand weglassen = unbegrenzt,
+   sonst höchstens so viele verkaufte Fahrzeuge). Händler ohne Rotation zeigen es sofort, die anderen ab der nächsten
+   Rotation – `/refreshveh` würfelt sofort neu, aber für **alle** Autohäuser.
 4. `/assetcheck` meldet jedes `vehicles.vehicleName`, das es im Spiel nicht gibt (Tippfehler, Pack fehlt).
 
 Tuning-Teile, Sirenen (`carcols`) und Lackierungen kommen aus den Meta-Dateien des Packs.

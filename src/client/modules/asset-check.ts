@@ -25,7 +25,25 @@ async function measure(modelName: string): Promise<{ comp: number[]; prop: numbe
   return { comp, prop };
 }
 
+/** Anzeigename aus den Spieltexten: „Hersteller Modell“ (leer, wenn das Pack keine Texte mitbringt) */
+function labelOf(model: number): string {
+  const text = (key: string) => {
+    if (!key || key === 'CARNOTFOUND') return '';
+    const t = GetLabelText(key);
+    return t && t !== 'NULL' ? t : '';
+  };
+  return [text(GetMakeNameFromVehicleModel(model)), text(GetDisplayNameFromVehicleModel(model))].filter(Boolean).join(' ');
+}
+
 export function initAssetCheck(): void {
+  // ADDVEH 16.12.2026 – /addvehicle (server/admin/commands/addvehicle.ts): Modell prüfen, Klasse/Antrieb/Name liefern
+  onEvent('iv:addvehicle_probe', (name: unknown) => {
+    const model = String(name ?? '').slice(0, 32);
+    const h = GetHashKey(model);
+    const ok = IsModelInCdimage(h) && IsModelAVehicle(h);
+    const report = ok ? { model, ok, cls: GetVehicleClassFromName(h), electric: GetIsVehicleElectric(h), label: labelOf(h) } : { model, ok: false };
+    callRemote('addvehicle_result', JSON.stringify(report));
+  });
   onEvent('iv:assetcheck', async (json: unknown) => {
     let models: string[] = [];
     try {

@@ -1018,6 +1018,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ein Test-Kleidungs-Pack in islandv_clothes_01: /cc zeigt die neuen Drawables hinter den originalen; bestehende Outfits unverändert
 - [ ] Eine Test-Map in islandv_maps lädt ohne Flackern
 
+## 73. Fahrzeuge per Befehl eintragen (16.12.2026)
+
+- [ ] Nach Neustart: Server-Log zeigt Migration V111 (Spalte vehicles.modelClass)
+- [ ] /addvehicle mit unbekanntem Spawnnamen: Hinweis „gibt es im Spiel nicht“, nichts eingetragen
+- [ ] /addvehicle mit bereits eingetragenem Modell: Hinweis mit Fahrzeug-ID
+- [ ] /addvehicle ivtest 85000 (eigenes Auto aus [assets]): Meldung mit ID, Art, Kraftstoff, Tank, Kofferraum, Kosten; /veh ivtest spawnt es
+- [ ] Eigenes Motorrad eintragen: als Gutschein/Fraktionsfahrzeug fahrbar (Zweirad, nicht Auto) – auch nach Neustart
+- [ ] /addvehicleshop ivtest <Autohaus-ID>: erscheint (sofort bzw. nach /refreshveh) im Autohaus, Kauf funktioniert
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

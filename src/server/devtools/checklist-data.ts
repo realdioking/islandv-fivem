@@ -5013,6 +5013,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "73. Fahrzeuge per Befehl eintragen (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "19p4omn",
+       "text": "Nach Neustart: Server-Log zeigt Migration V111 (Spalte vehicles.modelClass)",
+       "done": false
+      },
+      {
+       "id": "8ou385",
+       "text": "/addvehicle mit unbekanntem Spawnnamen: Hinweis „gibt es im Spiel nicht“, nichts eingetragen",
+       "done": false
+      },
+      {
+       "id": "1vha05a",
+       "text": "/addvehicle mit bereits eingetragenem Modell: Hinweis mit Fahrzeug-ID",
+       "done": false
+      },
+      {
+       "id": "1agk4xy",
+       "text": "/addvehicle ivtest 85000 (eigenes Auto aus [assets]): Meldung mit ID, Art, Kraftstoff, Tank, Kofferraum, Kosten; /veh ivtest spawnt es",
+       "done": false
+      },
+      {
+       "id": "3il5o8",
+       "text": "Eigenes Motorrad eintragen: als Gutschein/Fraktionsfahrzeug fahrbar (Zweirad, nicht Auto) – auch nach Neustart",
+       "done": false
+      },
+      {
+       "id": "1d6q454",
+       "text": "/addvehicleshop ivtest <Autohaus-ID>: erscheint (sofort bzw. nach /refreshveh) im Autohaus, Kauf funktioniert",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

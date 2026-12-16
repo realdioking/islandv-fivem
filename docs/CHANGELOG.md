@@ -11,6 +11,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Fahrzeuge per Befehl eintragen
+
+- Neu: Team-Befehl /addvehicle <Spawnname> <Preis> [Anzeigename] trägt ein neues (auch eigenes) Fahrzeugmodell ein. Er prüft im Spiel, ob es das Modell gibt, und setzt Fahrzeugart, Kraftstoff, Tank, Verbrauch, Kofferraum und laufende Kosten automatisch passend zu vergleichbaren Fahrzeugen. Höchstpreis und Kostenteiler in /settings (Fahrzeuge).
+- Neu: Team-Befehl /addvehicleshop <Spawnname|Fahrzeug-ID> <Autohaus-ID> [Bestand] nimmt ein Modell in ein Autohaus auf.
+- Behoben: Eigene Motorräder und Fahrräder würden als Auto erzeugt (nicht fahrbar) – der Server merkt sich jetzt die Fahrzeugklasse (Migration V111, nur neue Spalte).
+
 ## 16.12.2026 – Eigene Fahrzeuge, Kleidung und Maps vorbereitet
 
 - Neu: Vorlagen für eigene Inhalte (deploy/assets-template/[assets]: Fahrzeuge, Kleidung, Maps) und Anleitung docs/ASSETS.md. Die Inhalte selbst liegen auf dem VPS unter resources/[assets], nicht im Code-Repository.

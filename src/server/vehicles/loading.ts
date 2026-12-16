@@ -4,6 +4,7 @@ import { runLimited } from '../core/concurrency';
 import { createLogger } from '../core/logger';
 import { defineSetting } from '../core/server-settings';
 import { addVehicle, IvVehicle, VEHICLE_SELECT } from './vehicle';
+import { setExtraBikes } from './model-type';
 
 /**
  * VEH-01 Fahrzeugkern: Laden/Ausparken beim Start (Load/LoadVehicles.cs), Tempolimit je Modell, Aussteige-Hörer.
@@ -29,6 +30,16 @@ export function setSpeedCaps(rows: { vehicleHash: unknown; speedcap: unknown }[]
 }
 export const speedCapFor = (modelHash: number) => speedCaps.get(modelHash >>> 0) ?? 0;
 
+/** ADDVEH 16.12.2026: eigene Motorräder/Fahrräder (vehicles.modelClass 8/13, V111) für spawnType */
+export async function loadExtraBikes(q: Queryable): Promise<void> {
+  try {
+    const rows = await q.query('SELECT `vehicleName` FROM `vehicles` WHERE `modelClass` IN (8, 13)');
+    setExtraBikes(rows.map((r) => String(r.vehicleName ?? '')).filter(Boolean));
+  } catch {
+    // Spalte fehlt noch (V111 nicht gelaufen) – dann gilt nur die feste Liste
+  }
+}
+
 /* ---------- Laden ---------- */
 export function parkHours(vehicleId: number): number {
   return vehicleId >= LONG_PARK_IDS.from && vehicleId <= LONG_PARK_IDS.to ? S_PARK_LONG.get() : S_PARK.get();
@@ -36,6 +47,7 @@ export function parkHours(vehicleId: number): number {
 
 export async function loadVehicles(q: Queryable): Promise<void> {
   setSpeedCaps((await q.query('SELECT `vehicleHash`, `speedcap` FROM `vehicles` WHERE `speedcap` IS NOT NULL AND `speedcap` > 0')) as never);
+  await loadExtraBikes(q);
   const rows = await q.query('SELECT `id`, `lastUsed` FROM `character_vehicles` WHERE `inGarage` = 0');
   const expired: number[] = [];
   const spawn: number[] = [];

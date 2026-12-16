@@ -20,12 +20,25 @@ const TRAINS = new Set('freight freightcar freightcar2 freightcont1 freightcont2
 const TRAILERS = new Set('trailersmall2 trailers trailers2 trailers3 trailers4 trailerlogs trailerlarge tanker tanker2 boattrailer tvtrailer armytanker armytrailer armytrailer2 baletrailer docktrailer graintrailer proptrailer raketrailer tr2 tr3 tr4 trflat trailersmall boattrailer2 boattrailer3 trailers5 tvtrailer2'.split(' '));
 const SUBMARINES = new Set('submersible submersible2 kosatka avisa'.split(' '));
 
+/** GTA-Fahrzeugklassen mit Zweirad-Erzeugung */
+export const BIKE_CLASSES: ReadonlySet<number> = new Set([8, 13]);
+/**
+ * ADDVEH 16.12.2026: eigene Zweiräder aus `vehicles.modelClass` (V111, gesetzt von /addvehicle). Die feste Liste oben
+ * kennt nur Originalmodelle; ohne Eintrag hier würde ein eigenes Motorrad als Auto erzeugt.
+ */
+const extraBikes = new Set<string>();
+export function setExtraBikes(models: Iterable<string>): void {
+  extraBikes.clear();
+  for (const m of models) extraBikes.add(m.toLowerCase());
+}
+export const addExtraBike = (model: string) => void extraBikes.add(model.toLowerCase());
+
 export function spawnType(modelName: string, vehicleType: number): SpawnType {
   const m = modelName.toLowerCase();
   if (vehicleType === 2) return SUBMARINES.has(m) ? 'submarine' : 'boat';
   if (vehicleType === 3) return 'heli';
   if (vehicleType === 4) return 'plane';
-  if (BIKES.has(m)) return 'bike';
+  if (BIKES.has(m) || extraBikes.has(m)) return 'bike';
   if (TRAILERS.has(m)) return 'trailer';
   if (TRAINS.has(m)) return 'train';
   return 'automobile';
