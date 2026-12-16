@@ -11,6 +11,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Special Duty für Dienstzahl, /sf meldet Rangänderung, Checklisten-Erkennungen zurückgesetzt
+
+- Geändert: Streifen-App, Übersicht: Special-Unit-Mitglieder sehen die Dienstzahl von FIB und Special Units nur noch im Special Duty (Unit-Mitgliedschaft allein reicht nicht mehr). FIB-Mitglieder und die Leitungen wie zuvor.
+- Neu: Admin-Befehl /sf meldet eine reine Rangänderung (gleiche Fraktion, anderer Rang) wie Befördern/Degradieren im Laptop: Admin, Betroffener und – je nach Einstellung – die Fraktion bekommen die Meldung mit Rangbezeichnung. Ein Fraktionswechsel wird nicht als Rangänderung gemeldet.
+- Entfernt: Alle bisherigen automatischen Erkennungen der Testcheckliste (Migration V110). Sie stammten aus der Zeit, in der schon das Auslösen zählte. Vorher wird ein vollständiges DB-Backup erstellt und die Tabelle nach test_checklist_auto_bak_v110 kopiert. Manuelle Status und HUD-Pins bleiben.
+
 ## 16.12.2026 – Streifen-Übersicht: Leitung sieht FIB/Special Units
 
 - Geändert: Streifen-App, Übersicht: Die Dienstzahl des FIB sieht zusätzlich jede Leitung (Rang 10+), die Dienstzahl der Special Units zusätzlich die Leitung von SAPD, FIB, GOV und Army. FIB- und Special-Unit-Mitglieder sehen beide wie bisher.

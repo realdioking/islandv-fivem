@@ -90,7 +90,12 @@ describe('Migrationen', () => {
     expect(db.tables.get('characters')!.cols.has('walkingStyle')).toBe(true);
     expect(db.executed.filter((s) => s.startsWith('INSERT INTO `walkingstylelist`')).length).toBe(54);
     expect(await runMigrations(db, MIGRATIONS, true, async () => 'backup.sql')).toEqual([]);
-    expect(db.executed.some((s) => /\b(DROP|DELETE|TRUNCATE)\b/i.test(s))).toBe(false);
+    // Einzige erlaubte Löschung: V110 leert test_checklist_auto (Betreiber 16.12.2026) – nach Backup und Tabellenkopie
+    const v110Delete = 'DELETE FROM `test_checklist_auto`';
+    expect(db.executed.some((s) => s !== v110Delete && /\b(DROP|DELETE|TRUNCATE)\b/i.test(s))).toBe(false);
+    const copyAt = db.executed.findIndex((s) => s.startsWith('CREATE TABLE `test_checklist_auto_bak_v110` AS SELECT'));
+    expect(copyAt).toBeGreaterThanOrEqual(0);
+    expect(copyAt).toBeLessThan(db.executed.indexOf(v110Delete));
   });
 
   it('benennt eine befüllte Alt-Tabelle niemals um', async () => {

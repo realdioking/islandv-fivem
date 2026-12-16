@@ -1094,7 +1094,8 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <div class="group">
 <label class="item" data-id="1guj9z9"><input type="checkbox"><span class="box"></span><span class="txt">Streifen-App öffnen: Übersicht ist die Startseite; Freigabe, DEFCON und alle sieben Behörden werden angezeigt</span></label>
 <label class="item" data-id="17op3z5"><input type="checkbox"><span class="box"></span><span class="txt">SAPD/SAMD/GOV/Army/DMV (auch Leitung): FIB und Special Units mit Leitstellen-Status, aber Dienstzahl „–“</span></label>
-<label class="item" data-id="nhtwqw"><input type="checkbox"><span class="box"></span><span class="txt">FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar</span></label>
+<label class="item" data-id="jqbabd"><input type="checkbox"><span class="box"></span><span class="txt">FIB-Mitglied bzw. Spieler im Special Duty: Dienstzahl von FIB und Special Units sichtbar</span></label>
+<label class="item" data-id="1xhl5zf"><input type="checkbox"><span class="box"></span><span class="txt">Special-Unit-Mitglied ohne Special Duty (ohne Leitung): Dienstzahl von FIB und Special Units „–“</span></label>
 <label class="item" data-id="1mkgb3v"><input type="checkbox"><span class="box"></span><span class="txt">SAMD-/DMV-Leitung (Rang 10+): FIB-Zahl sichtbar, Special Units „–“; SAPD-/GOV-/Army-Leitung: beide sichtbar</span></label>
 <label class="item" data-id="lbphbf"><input type="checkbox"><span class="box"></span><span class="txt">/leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“</span></label>
 <label class="item" data-id="1965ui8"><input type="checkbox"><span class="box"></span><span class="txt">DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand</span></label>
@@ -1103,7 +1104,15 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="n8ttwy"><input type="checkbox"><span class="box"></span><span class="txt">Special-Units-App → Verwaltung: Rang und Nummer stehen in allen Zeilen bündig, auch mit Knöpfen Verwalten/Dienstzeiten/Protokoll</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="69"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="69"><summary><span class="st">69. /sf-Rangmeldung und Checklisten-Reset (16.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="1cxixon"><input type="checkbox"><span class="box"></span><span class="txt">/sf [Spieler] [gleiche Fraktion] [höherer Rang]: Admin, Betroffener und Fraktion erhalten „befördert“ mit Rangbezeichnung</span></label>
+<label class="item" data-id="w6jywk"><input type="checkbox"><span class="box"></span><span class="txt">/sf mit niedrigerem Rang: Meldung „herabgestuft“; /sf in eine andere Fraktion: keine Rangmeldung</span></label>
+<label class="item" data-id="uw9l9h"><input type="checkbox"><span class="box"></span><span class="txt">Nach Neustart: Server-Log zeigt Backup und „V110 … alte Erkennung(en) entfernt“; /checkliste ohne alte Auto-Erkennungen</span></label>
+<label class="item" data-id="e3m59s"><input type="checkbox"><span class="box"></span><span class="txt">Tabelle test_checklist_auto_bak_v110 enthält die alten Einträge</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="70"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

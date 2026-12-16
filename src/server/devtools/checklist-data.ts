@@ -4814,8 +4814,13 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "nhtwqw",
-       "text": "FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar",
+       "id": "jqbabd",
+       "text": "FIB-Mitglied bzw. Spieler im Special Duty: Dienstzahl von FIB und Special Units sichtbar",
+       "done": false
+      },
+      {
+       "id": "1xhl5zf",
+       "text": "Special-Unit-Mitglied ohne Special Duty (ohne Leitung): Dienstzahl von FIB und Special Units „–“",
        "done": false
       },
       {
@@ -4846,6 +4851,36 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "n8ttwy",
        "text": "Special-Units-App → Verwaltung: Rang und Nummer stehen in allen Zeilen bündig, auch mit Knöpfen Verwalten/Dienstzeiten/Protokoll",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "69. /sf-Rangmeldung und Checklisten-Reset (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1cxixon",
+       "text": "/sf [Spieler] [gleiche Fraktion] [höherer Rang]: Admin, Betroffener und Fraktion erhalten „befördert“ mit Rangbezeichnung",
+       "done": false
+      },
+      {
+       "id": "w6jywk",
+       "text": "/sf mit niedrigerem Rang: Meldung „herabgestuft“; /sf in eine andere Fraktion: keine Rangmeldung",
+       "done": false
+      },
+      {
+       "id": "uw9l9h",
+       "text": "Nach Neustart: Server-Log zeigt Backup und „V110 … alte Erkennung(en) entfernt“; /checkliste ohne alte Auto-Erkennungen",
+       "done": false
+      },
+      {
+       "id": "e3m59s",
+       "text": "Tabelle test_checklist_auto_bak_v110 enthält die alten Einträge",
        "done": false
       }
      ]

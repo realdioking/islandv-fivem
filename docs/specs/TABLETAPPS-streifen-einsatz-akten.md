@@ -112,3 +112,5 @@ den Ansichten, beide Designs).
   laptop_support.css); Kopfleiste im Fraktions-Reiter weiter in Fraktionsfarbe (`dapp_f<ID>`).
 - Ergänzung 16.12.2026: `duty` von FIB auch für jede Leitung (Rang ≥ 10), von Special Units auch für die Leitung von
   SAPD, FIB, GOV und Army (streifen-overview.ts seesDutyCount).
+- Ergänzung 16.12.2026: Special-Unit-Mitglieder sehen die Dienstzahl von FIB/Special Units nur im Special Duty (gtf allein
+  reicht nicht).

@@ -17,7 +17,8 @@ import { STREIFEN_APP_FRACTIONS, STREIFEN_APP_LABEL, inStreifenService } from '.
  * Sichtbarkeit (Betreiber, Änderung 16.12.2026): Alle sehen alle Behörden mit Leitstellen-Status. Nur die Anzahl im
  * Dienst von FIB und Special Units ist ausgenommen – die sehen nur FIB-Mitglieder und Special-Unit-Mitglieder (gtf oder
  * Special Duty); alle anderen bekommen dort keine Zahl (null, Anzeige „–“). Ergänzung 16.12.2026: jede Leitung sieht
- * die FIB-Zahl, nur die Leitung von SAPD, FIB, GOV und Army die Special-Units-Zahl (seesDutyCount). Vorher: FIB/Special Units ganz ausgeblendet
+ * die FIB-Zahl, nur die Leitung von SAPD, FIB, GOV und Army die Special-Units-Zahl; Special-Unit-Mitglieder nur im
+ * Special Duty (seesDutyCount). Vorher: FIB/Special Units ganz ausgeblendet
  * außer für Special Duty und Leitung; Spalte „Online“ (entfernt, Betreiber: „nur die Anzahl, die im Dienst sind“).
  * Zugriff nur im Streifendienst (inStreifenService, wie die App selbst). Die Liste berechnet ausschließlich der Server.
  *
@@ -41,13 +42,13 @@ type Counted = Pick<Character, 'fractionId' | 'duty' | 'specialduty' | 'isLeitst
 
 /**
  * Darf der Betrachter die Dienstzahl dieser Zeile sehen? (Betreiber 16.12.2026)
- * - FIB: FIB-Mitglieder, Special-Unit-Mitglieder (gtf/Special Duty) und jede Leitung (Rang ≥ 10)
- * - Special Units: Special-Unit-Mitglieder, FIB-Mitglieder und die Leitung von SAPD, FIB, GOV und Army
+ * - FIB: FIB-Mitglieder, Spieler im Special Duty (Unit-Mitgliedschaft allein reicht nicht) und jede Leitung (Rang ≥ 10)
+ * - Special Units: Spieler im Special Duty, FIB-Mitglieder und die Leitung von SAPD, FIB, GOV und Army
  * - alle anderen Behörden: jeder
  */
 export function seesDutyCount(c: Viewer, row: number): boolean {
   if (!OVERVIEW_RESTRICTED.includes(row)) return true;
-  if (c.fractionId === Fraction.FIB || c.gtf || c.specialduty) return true;
+  if (c.fractionId === Fraction.FIB || c.specialduty) return true;
   if (!isLeader(c)) return false;
   return row === Fraction.FIB || OVERVIEW_SPECIAL_LEADERS.includes(c.fractionId);
 }

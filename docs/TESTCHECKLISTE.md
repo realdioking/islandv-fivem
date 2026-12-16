@@ -974,13 +974,21 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Streifen-App öffnen: Übersicht ist die Startseite; Freigabe, DEFCON und alle sieben Behörden werden angezeigt
 - [ ] SAPD/SAMD/GOV/Army/DMV (auch Leitung): FIB und Special Units mit Leitstellen-Status, aber Dienstzahl „–“
-- [ ] FIB-Mitglied bzw. Special-Unit-Mitglied/Special Duty: Dienstzahl von FIB und Special Units sichtbar
+- [ ] FIB-Mitglied bzw. Spieler im Special Duty: Dienstzahl von FIB und Special Units sichtbar
+- [ ] Special-Unit-Mitglied ohne Special Duty (ohne Leitung): Dienstzahl von FIB und Special Units „–“
 - [ ] SAMD-/DMV-Leitung (Rang 10+): FIB-Zahl sichtbar, Special Units „–“; SAPD-/GOV-/Army-Leitung: beide sichtbar
 - [ ] /leitstelle übernehmen → „Aktualisieren“: Behörde zeigt „Aktiv“ mit Nummer; abgeben → „Inaktiv“
 - [ ] DEFCON ändern bzw. Freigabe erteilen/entziehen → „Aktualisieren“ zeigt den neuen Stand
 - [ ] „Im Dienst“ stimmt mit den Mitgliedern im Dienst überein; beide Designs
 - [ ] Streifen- und Einsatz-App: IslandV-Blau (wie Support), Kopfleiste im Fraktions-Reiter in Fraktionsfarbe
 - [ ] Special-Units-App → Verwaltung: Rang und Nummer stehen in allen Zeilen bündig, auch mit Knöpfen Verwalten/Dienstzeiten/Protokoll
+
+## 69. /sf-Rangmeldung und Checklisten-Reset (16.12.2026)
+
+- [ ] /sf [Spieler] [gleiche Fraktion] [höherer Rang]: Admin, Betroffener und Fraktion erhalten „befördert“ mit Rangbezeichnung
+- [ ] /sf mit niedrigerem Rang: Meldung „herabgestuft“; /sf in eine andere Fraktion: keine Rangmeldung
+- [ ] Nach Neustart: Server-Log zeigt Backup und „V110 … alte Erkennung(en) entfernt“; /checkliste ohne alte Auto-Erkennungen
+- [ ] Tabelle test_checklist_auto_bak_v110 enthält die alten Einträge
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

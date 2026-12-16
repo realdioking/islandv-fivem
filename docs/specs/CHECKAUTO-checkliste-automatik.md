@@ -110,3 +110,10 @@ Offen (gemeinsame Datei, Koordinator): Eintrag `TEST_CHECKLIST_AUTO_MIGRATIONS` 
 Befehl/Event/Hook, nur Testserver, fehlende Tabelle, Pins max. 3/Lösen/Relog/Abhaken, core/activity, Migration),
 `tests/testcheckliste.test.ts` (Marker, stabile Kennungen, Fehler-Marker, Vorlagen, Auslöser existieren),
 `tests/client/checklist-view.test.ts` (Status/Filter/Zählung/Export „auto“, Startwerte, Einbindung HUD/Client).
+
+## Nachtrag 16.12.2026 – V110 CHECKRESET
+
+Alle Einträge in `test_checklist_auto` aus der Zeit vor CHECKLIST3 (nur ausgelöst, nicht zwingend erfolgreich) werden
+einmalig entfernt (`src/server/migrations/v110-checklist-auto-reset.ts`). Vorher: vollständiges DB-Backup
+(backupFirst) und Kopie nach `test_checklist_auto_bak_v110`. Wiederherstellen bei Bedarf:
+`INSERT IGNORE INTO test_checklist_auto SELECT * FROM test_checklist_auto_bak_v110`. Manuelle Status und Pins bleiben.

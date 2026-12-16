@@ -15,6 +15,7 @@ import { command, tryInt } from '../../chat/registry';
 import { can, defineRights, MAX_RANK } from '../../core/rights';
 import { applyDutyStatus, releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
+import { announceRankChange } from '../../fraction/rank-names';
 import { memberCap, memberCapState, memberCapText } from '../../fraction/member-cap';
 import { actorOf, releaseServiceIdentity } from '../../fraction/service-identity';
 
@@ -240,6 +241,9 @@ export function registerRightsCommands(): void {
       await releaseServiceIdentity({ characterId: t.characterId, fractionId: t.fractionId }, actorOf(c), 'sf');
     }
     const sfBefore = `Fraktion ${t.fractionId}, Rang ${t.fracRank}`;
+    // SFRANK 16.12.2026 (Betreiber): reine Rangänderung in derselben Fraktion wie Befördern/Degradieren im Laptop melden
+    // (Admin, Betroffener, Fraktion per fraction.rankChangeNotifyMembers); ein Fraktionswechsel ist keine Rangänderung
+    const rankChange = t.fractionId === fid && t.fracRank !== rank ? { oldRank: t.fracRank, newRank: rank } : null;
     t.fracRank = rank;
     t.fractionId = fid;
     if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
@@ -249,6 +253,7 @@ export function registerRightsCommands(): void {
     // Gesamtprüfung 13.12.2026: Dienst über den gemeinsamen Ablauf (Waffensätze), weiterhin nur im Speicher wie im Bestand
     await applyDutyStatus(t, { duty: onDuty, specialduty: false }, { persist: false });
     t.player.triggerEvent('player_setFraction', fid, rank);
+    if (rankChange) announceRankChange({ fractionId: fid, characterId: t.characterId, name: `${t.firstname} ${t.lastname}`, ...rankChange, by: c });
     logAdmin(p, 'SetFraction', `${p.accountName ?? ''} hat ${t.firstname} ${t.lastname} auf Fraktion ${fid}, Rang ${rank} gesetzt.`, true, {
       targetAccount: t.accountId,
       before: sfBefore,

@@ -37,7 +37,7 @@ describe('Streifen-App – Übersicht', () => {
     expect(rows(viewer(4, 12)).filter((r) => r.duty === null).map((r) => r.id)).toEqual([OVERVIEW_SPECIAL]); // DMV-Leitung
     for (const f of [6, 7]) expect(rows(viewer(f, 10)).every((r) => r.duty !== null)).toBe(true); // GOV/Army-Leitung
     expect(rows(viewer(3, 1)).every((r) => r.duty !== null)).toBe(true); // FIB
-    expect(rows(viewer(2, 1, false, true)).every((r) => r.duty !== null)).toBe(true); // Unit-Mitglied (gtf)
+    expect(rows(viewer(2, 1, false, true)).filter((r) => r.duty === null).map((r) => r.id)).toEqual([3, OVERVIEW_SPECIAL]); // Unit-Mitglied ohne Special Duty
     expect(rows(viewer(7, 1, true)).every((r) => r.duty !== null)).toBe(true); // Special Duty
     expect(rows(viewer(3, 1)).find((r) => r.id === 3)!.duty).toBe(1);
     expect(rows(viewer(3, 1)).find((r) => r.id === OVERVIEW_SPECIAL)!.duty).toBe(1);
