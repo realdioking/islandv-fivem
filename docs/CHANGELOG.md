@@ -18,6 +18,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: Nummern blockieren – Anrufe und SMS einer blockierten Nummer werden abgelehnt (der Anrufer hört „nicht erreichbar“, eine SMS gilt als nicht zugestellt). Entblocken unter Handy → Einstellungen → Blockierte Nummern.
 - Neu: Klingelton und SMS-Ton in den Handy-Einstellungen wählbar, mit Vorhören; gilt je Charakter für eingehende Anrufe, Konferenz- und Gruppenanrufe sowie SMS.
 - Neu: /settings → Handy: Aktualisierung der „Wo ist?“-Standorte (Standard alle 5 s), höchstens Freigaben je Charakter (20) und höchstens blockierte Nummern (50).
+- Geändert: Neues Design nutzt das IslandV-Blau #4f6c82 des alten Designs statt #4f8cff (Akzent, Ladebildschirm, Wegpunkt, HUD, Laptop, Handy).
 - Geändert: Kontakt-Detailansicht neu aufgebaut – großer Avatar mit Initiale, Kacheln Anrufen/Nachricht/Favorit (der Favoriten-Stern funktioniert jetzt), Karten für Standort teilen, Standort per SMS, Bearbeiten, Nummer blockieren und Löschen (Löschen mit Rückfrage). Beide Designs.
 
 ## 16.12.2026 – Leere Asset-Vorlagen entfernt

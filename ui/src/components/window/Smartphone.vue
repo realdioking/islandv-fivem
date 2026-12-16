@@ -322,7 +322,7 @@ body.theme-new .sp_phone_bg {
     border-radius: 3.6vh;
     overflow: hidden;
     position: relative; /* Bezugsrahmen für App-Inhalte, damit nichts aus dem Bildschirm ragt */
-    background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 55%),
+    background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 55%),
         radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%),
         linear-gradient(170deg, #121a33 0%, #0a0e1a 100%);
 }

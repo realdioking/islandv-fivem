@@ -254,7 +254,7 @@ body.theme-new .sp_vfx_range { accent-color: var(--iv-accent); }
 <style scoped>
 /* Hintergrund-Auswahl: Standard-Vorschau je Design; neues Design als Raster */
 .wallpaper-preview:first-child { background: url(../../../assets/window/Smartphone/bg/bg1.webp) center / cover; }
-body.theme-new .wallpaper-preview:first-child { background: radial-gradient(ellipse at 15% 0%, rgba(79, 140, 255, 0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%), linear-gradient(170deg, #121a33 0%, #0a0e1a 100%); }
+body.theme-new .wallpaper-preview:first-child { background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%), linear-gradient(170deg, #121a33 0%, #0a0e1a 100%); }
 body.theme-new .sp_phone_wallpapers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6vh; padding: 0.4vh 0.8vh 0.9vh; }
 body.theme-new .wallpaper-preview { width: auto; height: 7vh; border-radius: 0.8vh; border: 2px solid transparent; transition: transform 0.12s ease, border-color 0.12s ease; }
 body.theme-new .wallpaper-preview:hover { transform: scale(1.04); }
