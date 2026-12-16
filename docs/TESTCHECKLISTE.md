@@ -1027,6 +1027,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Eigenes Motorrad eintragen: als Gutschein/Fraktionsfahrzeug fahrbar (Zweirad, nicht Auto) – auch nach Neustart
 - [ ] /addvehicleshop ivtest <Autohaus-ID>: erscheint (sofort bzw. nach /refreshveh) im Autohaus, Kauf funktioniert
 
+## 74. Kleidung per Befehl eintragen (16.12.2026)
+
+- [ ] /addcloth ohne Name oder mit falschem Slot: verständlicher Hinweis
+- [ ] /addcloth m 11 <zu hohes Drawable> 0 100 binco Test: Hinweis mit vorhandenem Bereich
+- [ ] /addcloth m 11 <Drawable> alle 100 binco Test: Teile im Binco sofort sichtbar und kaufbar
+- [ ] Gleicher Befehl erneut: „schon vorhanden“, keine doppelten Teile
+- [ ] /addcloth w p0 <Drawable> 0 0 f2 Mütze: nach erneutem Einloggen in der SAPD-Umkleide
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

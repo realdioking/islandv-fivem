@@ -35,7 +35,39 @@ function labelOf(model: number): string {
   return [text(GetMakeNameFromVehicleModel(model)), text(GetDisplayNameFromVehicleModel(model))].filter(Boolean).join(' ');
 }
 
+/** ADDCLOTH 16.12.2026: Drawables im Slot und Texturen des Drawables für ein Freemode-Modell */
+async function measureSlot(modelName: string, accessoire: boolean, component: number, drawable: number): Promise<{ drawables: number; textures: number } | null> {
+  const model = GetHashKey(modelName);
+  if (!IsModelInCdimage(model) || !(await loadModel(model))) return null;
+  const [x, y, z] = GetEntityCoords(PlayerPedId(), false) as number[];
+  const ped = CreatePed(4, model, x, y, z - 50.0, 0.0, false, false);
+  SetModelAsNoLongerNeeded(model);
+  if (!ped) return null;
+  SetEntityVisible(ped, false, false);
+  FreezeEntityPosition(ped, true);
+  SetEntityCollision(ped, false, false);
+  const drawables = Math.max(0, accessoire ? GetNumberOfPedPropDrawableVariations(ped, component) : GetNumberOfPedDrawableVariations(ped, component));
+  const textures = drawable < drawables ? Math.max(0, accessoire ? GetNumberOfPedPropTextureVariations(ped, component, drawable) : GetNumberOfPedTextureVariations(ped, component, drawable)) : 0;
+  DeleteEntity(ped);
+  return { drawables, textures };
+}
+
 export function initAssetCheck(): void {
+  // ADDCLOTH 16.12.2026 – /addcloth (server/admin/commands/addcloth.ts): Drawable/Texturen im Spiel zählen
+  onEvent('iv:addcloth_probe', async (json: unknown) => {
+    let q: { accessoire?: boolean; component?: number; drawable?: number; male?: boolean; female?: boolean } = {};
+    try {
+      q = JSON.parse(String(json)) as typeof q;
+    } catch {
+      return;
+    }
+    const acc = q.accessoire === true;
+    const comp = Number(q.component) | 0;
+    const dr = Number(q.drawable) | 0;
+    const male = q.male ? await measureSlot(FREEMODE.male, acc, comp, dr) : null;
+    const female = q.female ? await measureSlot(FREEMODE.female, acc, comp, dr) : null;
+    callRemote('addcloth_result', JSON.stringify({ male, female }));
+  });
   // ADDVEH 16.12.2026 – /addvehicle (server/admin/commands/addvehicle.ts): Modell prüfen, Klasse/Antrieb/Name liefern
   onEvent('iv:addvehicle_probe', (name: unknown) => {
     const model = String(name ?? '').slice(0, 32);

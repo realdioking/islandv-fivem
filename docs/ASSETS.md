@@ -66,8 +66,13 @@ Tuning-Teile, Sirenen (`carcols`) und Lackierungen kommen aus den Meta-Dateien d
      in der server.cfg **unten** anhängen.
    - Auch ein Wechsel des Game-Builds (`sv_enforceGameBuild`) kann die Nummern verschieben – danach `/assetcheck`.
 3. Nummer finden: ingame mit `/cc <Komponente> <Drawable> <Textur>` (Props `/cp`) durchprobieren.
-4. In Läden: Zeile in `clothitem` (component, drawable, texture, gender 0 = Mann, 1 = Frau, 2 = beide, accessoire
-   0/1) und Zuordnung zum Laden (`clothgoods` bzw. `clothshop_category_goods`).
+4. Eintragen (ab Teamrang 6): `/addcloth <m|w|b> <Slot> <Drawable> <Textur|von-bis|alle> <Preis> <Ziel> <Name>`,
+   z. B. `/addcloth m 11 392 alle 850 binco IslandV Hoodie`. Slot 0–11 Kleidung, p0–p7 Accessoire. Ziel:
+   Ladenkategorie (ponsonbys, binco, suburban, discount, mask, hat, jewelry), Laden-ID (-1 = alle Läden ohne
+   Kategorie), `f<Fraktions-ID>` für Fraktionskleidung oder `-` (nur anlegen). Der Befehl prüft im Spiel, ob es
+   Drawable und Texturen gibt, legt je Textur ein Teil an (Name + Nummer), verwendet vorhandene Teile wieder und lädt
+   die Läden ohne Neustart neu. Höchstpreis: `clothes.addMaxPrice`. Fraktionskleidung sehen Mitglieder nach dem
+   nächsten Einloggen.
 5. `/assetcheck` zählt die Drawables im Spiel und meldet jede `clothitem`-Zeile, deren Drawable es nicht gibt.
    Texturen prüft der Befehl nicht.
 

@@ -236,6 +236,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/dvr': { group: 'Team', usage: '/dvr <Radius>', right: 'fahrzeuge.dvr' },
   '/addvehicle': { group: 'Team', usage: '/addvehicle <Spawnname> <Preis> [Anzeigename]', right: 'fahrzeuge.addvehicle', desc: 'neues Fahrzeugmodell eintragen (prüft das Modell im Spiel, Werte automatisch)' },
   '/addvehicleshop': { group: 'Team', usage: '/addvehicleshop <Spawnname|Fahrzeug-ID> <Autohaus-ID> [Bestand]', right: 'fahrzeuge.addvehicleshop', desc: 'Fahrzeugmodell in ein Autohaus aufnehmen' },
+  '/addcloth': { group: 'Team', usage: '/addcloth <m|w|b> <Slot> <Drawable> <Textur|von-bis|alle> <Preis> <Ziel> <Name>', right: 'welt.addcloth', desc: 'Kleidung eintragen (prüft im Spiel) und Laden/Kategorie/Fraktion zuordnen' },
   '/sfv': { group: 'Team', usage: '/sfv <Fraktion> <Garage> <Fahrzeugtyp> <Anzahl> <Primär> <Sekundär>', right: 'fahrzeuge.sfv' },
   '/fraktionsfahrzeuge': { group: 'Team', right: 'fahrzeuge.fvPanel', denied: FR },
   '/refreshveh': { group: 'Team', desc: 'Autohaus-Angebote neu laden (nur Rang 7)', allow: (p) => adminLevel(p) === 7 },

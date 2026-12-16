@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Kleidung per Befehl eintragen
+
+- Neu: Team-Befehl /addcloth trägt Kleidung (auch aus eigenen Packs) ein und ordnet sie einer Ladenkategorie, einem Laden oder einer Fraktion zu. Er prüft im Spiel, ob es das Kleidungsstück und die Texturen gibt, und legt je Textur ein Teil an. Läden zeigen es sofort. Höchstpreis in /settings (Läden).
+
 ## 16.12.2026 – Fahrzeuge per Befehl eintragen
 
 - Neu: Team-Befehl /addvehicle <Spawnname> <Preis> [Anzeigename] trägt ein neues (auch eigenes) Fahrzeugmodell ein. Er prüft im Spiel, ob es das Modell gibt, und setzt Fahrzeugart, Kraftstoff, Tank, Verbrauch, Kofferraum und laufende Kosten automatisch passend zu vergleichbaren Fahrzeugen. Höchstpreis und Kostenteiler in /settings (Fahrzeuge).

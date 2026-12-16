@@ -5053,6 +5053,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "74. Kleidung per Befehl eintragen (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "t0ui39",
+       "text": "/addcloth ohne Name oder mit falschem Slot: verständlicher Hinweis",
+       "done": false
+      },
+      {
+       "id": "18is7x0",
+       "text": "/addcloth m 11 <zu hohes Drawable> 0 100 binco Test: Hinweis mit vorhandenem Bereich",
+       "done": false
+      },
+      {
+       "id": "paoe6e",
+       "text": "/addcloth m 11 <Drawable> alle 100 binco Test: Teile im Binco sofort sichtbar und kaufbar",
+       "done": false
+      },
+      {
+       "id": "1p6r09p",
+       "text": "Gleicher Befehl erneut: „schon vorhanden“, keine doppelten Teile",
+       "done": false
+      },
+      {
+       "id": "ehwcb8",
+       "text": "/addcloth w p0 <Drawable> 0 0 f2 Mütze: nach erneutem Einloggen in der SAPD-Umkleide",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
