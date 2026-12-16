@@ -17,13 +17,14 @@ import { createLogger } from '../core/logger';
  *   - fehlt ein bekanntes Pack, verschieben sich alle späteren Nummern → laute Warnung, /addcloth gesperrt, bis es
  *     wieder da ist (gespeicherte Daten bleiben unverändert, nur die Anzeige wäre falsch).
  * Die Ladephase läuft vor dem Annehmen von Verbindungen, also hat jeder Spieler dieselbe Reihenfolge.
- * Voraussetzung (einmalig in der server.cfg): `add_ace resource.islandv command.ensure allow`.
- * Ingame/auf dem VPS noch nicht getestet.
+ * Gestartet wird mit dem Server-Native StartResource (PACKSTART 16.12.2026: `ensure` per ExecuteCommand scheiterte
+ * auf dem VPS an „Access denied for command start“ – ensure ruft intern start auf; StartResource braucht kein ACE-Recht,
+ * die add_ace-Zeile in der server.cfg entfällt).
  */
 const log = createLogger('clothing-packs');
 
 export const CLOTHES_CATEGORY = '[clothes]';
-/** Ressourcennamen, die gefahrlos an `ensure` gehen (kein Leerzeichen, kein Semikolon …) */
+/** zulässige Ordnernamen für Kleidungs-Packs (kein Leerzeichen, kein Semikolon …) */
 export const SAFE_PACK_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
 /** merkt über einen Neustart der islandv-Ressource hinweg, dass IslandV die Packs gestartet hat */
 export const STARTED_FLAG = 'ivClothingPacksStarted';
@@ -35,7 +36,8 @@ export interface ResourceInfo {
 }
 export interface PackEnv {
   list(): ResourceInfo[];
-  ensure(name: string): void;
+  /** Ressource starten (FiveM: StartResource) */
+  start(name: string): void;
   state(name: string): string;
   /** true, wenn IslandV die Packs in dieser Serverlaufzeit schon gestartet hat */
   startedBefore(): boolean;
@@ -68,7 +70,7 @@ export interface PackStatus {
   missing: string[];
   /** von außen (server.cfg) gestartet – Reihenfolge nicht unter Kontrolle */
   foreign: string[];
-  /** konnte nicht gestartet werden (z. B. fehlendes add_ace) */
+  /** konnte nicht gestartet werden (fxmanifest kaputt, Abhängigkeit fehlt …) */
   failed: string[];
   /** ungültiger Ordnername, nicht gestartet */
   invalid: string[];
@@ -80,7 +82,7 @@ export const clothingPackStatus = (): PackStatus => status;
 export function clothingOrderProblem(s: PackStatus = status): string | null {
   if (s.missing.length) return `Kleidungs-Pack fehlt: ${s.missing.join(', ')} – alle späteren Nummern sind verschoben. Pack wieder in [clothes] legen und neu starten.`;
   if (s.foreign.length) return `Kleidungs-Packs wurden von der server.cfg gestartet (${s.foreign.join(', ')}) – Reihenfolge nicht gesichert. „ensure [clothes]“/Einzelzeilen aus der server.cfg entfernen.`;
-  if (s.failed.length) return `Kleidungs-Packs nicht gestartet: ${s.failed.join(', ')} – fehlt „add_ace resource.islandv command.ensure allow“ in der server.cfg?`;
+  if (s.failed.length) return `Kleidungs-Packs nicht gestartet: ${s.failed.join(', ')} – Fehler darüber in der Konsole prüfen (fxmanifest.lua, Abhängigkeiten).`;
   return null;
 }
 
@@ -90,7 +92,7 @@ function fivemEnv(): PackEnv {
     GetResourceByFindIndex: (i: number) => string;
     GetResourcePath: (n: string) => string;
     GetResourceState: (n: string) => string;
-    ExecuteCommand: (c: string) => void;
+    StartResource: (n: string) => boolean;
     GlobalState?: { [k: string]: unknown; set?: (k: string, v: unknown, r: boolean) => void };
   };
   return {
@@ -102,7 +104,7 @@ function fivemEnv(): PackEnv {
       }
       return out;
     },
-    ensure: (name) => g.ExecuteCommand(`ensure ${name}`),
+    start: (name) => void g.StartResource(name),
     state: (name) => g.GetResourceState(name),
     startedBefore: () => g.GlobalState?.[STARTED_FLAG] === true,
     markStarted: () => g.GlobalState?.set?.(STARTED_FLAG, true, false),
@@ -126,7 +128,7 @@ export async function loadClothingPacks(q: Queryable, env: PackEnv = fivemEnv())
   const failed: string[] = [];
   for (const name of plan.order) {
     if (env.state(name) === 'started') continue;
-    env.ensure(name);
+    env.start(name);
     const s = env.state(name);
     if (s !== 'started' && s !== 'starting') failed.push(name);
   }

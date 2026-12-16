@@ -29,6 +29,10 @@ describe('update-notice', () => {
     expect(deployBaseFromPath(p)).toBe('/home/ubuntu/fivem');
     expect(commitFromReleasePath('/home/ubuntu/fivem/live/releases/vorher-20261212-101010/islandv')).toBe('');
     expect(deployBaseFromPath('C:/dev/resources/islandv')).toBe('');
+    // PACKSTART: nicht aufgelöster FiveM-Pfad
+    expect(deployBaseFromPath('/home/ubuntu/fivem/data/resources/[islandv]/islandv')).toBe('/home/ubuntu/fivem');
+    // Symlink-Ziel aus update.sh (relativ) mit vorangestelltem /
+    expect(commitFromReleasePath('/releases/20261216-150000-fb0f28d12345')).toBe('fb0f28d12345');
     expect(sameCommit('1bcf6248a0e5', SHA)).toBe(true);
     expect(sameCommit('', SHA)).toBe(false);
   });

@@ -11,7 +11,7 @@ function env(res: ResourceInfo[], startedBefore = false) {
   let marked = false;
   const e: PackEnv = {
     list: () => res.map((r) => ({ ...r, state: state.get(r.name)! })),
-    ensure: (n) => {
+    start: (n) => {
       ensured.push(n);
       state.set(n, 'started');
     },
@@ -42,7 +42,7 @@ describe('Kleidungs-Packs – Reihenfolge', () => {
     expect(planPackOrder(['a', 'b', 'c'], ['a', 'c'])).toMatchObject({ order: ['a', 'c'], missing: ['b'] });
   });
 
-  it('startet in fester Reihenfolge, speichert neue, ungültige Namen nie an ensure', async () => {
+  it('startet in fester Reihenfolge, speichert neue, ungültige Namen werden nie gestartet', async () => {
     const x = env([
       { name: 'islandv', path: '/r/[islandv]/islandv', state: 'started' },
       { name: 'b_neu', path: `${P}/b_neu`, state: 'stopped' },
@@ -70,9 +70,9 @@ describe('Kleidungs-Packs – Reihenfolge', () => {
     expect(clothingOrderProblem()).toBeNull();
 
     const y = env([{ name: 'a', path: `${P}/a`, state: 'stopped' }]);
-    y.e.ensure = () => undefined; // ensure ohne Recht → bleibt gestoppt
+    y.e.start = () => undefined; // Start scheitert → bleibt gestoppt
     await loadClothingPacks(db(['a']).q, y.e);
-    expect(clothingOrderProblem()).toMatch(/add_ace resource\.islandv command\.ensure allow/);
+    expect(clothingOrderProblem()).toMatch(/nicht gestartet: .* – Fehler darüber in der Konsole prüfen/);
   });
 
   it('Einbindung: Ladeschritt, V112, /addcloth gesperrt bei Problem, /assetcheck zeigt Reihenfolge', () => {

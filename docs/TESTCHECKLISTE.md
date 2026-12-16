@@ -1048,7 +1048,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 76. Juwelier-Interior und Kleidungs-Packs (16.12.2026)
 
 - [ ] Juwelier Vangelico: Verkaufsraum begehbar, keine geschlossene Attrappe, Kleidungsladen dort nutzbar
-- [ ] server.cfg mit add_ace-Zeile, ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“
+- [ ] server.cfg ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“, kein „Access denied for command start“, Kleidung aus dem Pack sichtbar
 - [ ] Zweites Pack in [clothes] gelegt, Neustart: kommt hinten dazu, bestehende Kleidung sieht unverändert aus
 - [ ] /assetcheck zeigt die Reihenfolge der Kleidungs-Packs
 - [ ] Pack testweise herausgenommen: Warnung in Konsole und /assetcheck, /addcloth gesperrt; zurückgelegt → wieder frei
@@ -1059,6 +1059,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach dem Bauen: grüner Hinweis „Update installiert, bitte neustarten“; nach dem Neustart in txAdmin ist er weg
 - [ ] Fehlschlagender Stand (z. B. roter Test): roter Hinweis „Update fehlgeschlagen – nicht neustarten“
 - [ ] Live-Server (islandv_testserver false): nie ein Update-Hinweis
+- [ ] Startlog Testserver: „HUD-Update-Hinweis aktiv (Basis /home/ubuntu/fivem, laufender Stand …)“ statt „Kein Deploy-Ordner gefunden“
 - [ ] Nach „Update installiert“: Countdown „Neustart in m:ss“ im HUD, Minutenmeldungen; nach Ablauf Kick mit „Serverrestart!“, txAdmin startet den Server neu, Hinweis danach weg
 - [ ] /neustartstopp während des Countdowns: Neustart bleibt aus, alle bekommen eine Meldung, HUD zeigt „Automatischer Neustart abgebrochen“
 - [ ] Neuer Push während des Countdowns: Countdown bricht ab, nach dem neuen „installiert“ startet er erneut

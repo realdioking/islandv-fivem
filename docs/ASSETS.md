@@ -45,18 +45,22 @@ vom Update-Skript verwaltet – dort **nichts** ablegen.
 ## server.cfg (änderst du selbst)
 
 Geändert 16.12.2026 (Betreiber: „einfach in den Ordner legen, ohne jedes Pack in der server.cfg zu nennen“): **einmalig**
-diese drei Zeilen vor `ensure islandv`, danach nie wieder anfassen:
+diese zwei Zeilen vor `ensure islandv`, danach nie wieder anfassen:
 
 ```
-add_ace resource.islandv command.ensure allow
 ensure [cars]
 ensure [maps]
 ensure islandv
 ```
 
 **Kleidung steht absichtlich nicht in der server.cfg** (kein `ensure [clothes]`, kein `ensure [assets]`, keine
-Einzelzeilen) – IslandV startet die Kleidungs-Packs selbst in fester Reihenfolge (siehe Kleidung). Dafür braucht die
-Ressource `islandv` das Recht `command.ensure` (erste Zeile).
+Einzelzeilen) – IslandV startet die Kleidungs-Packs selbst in fester Reihenfolge (siehe Kleidung), per StartResource
+ohne zusätzliches Recht. Eine früher eingetragene Zeile `add_ace resource.islandv command.ensure allow` wird nicht mehr
+gebraucht (sie reichte nicht: `ensure` ruft intern `start` auf → „Access denied for command start“), schadet aber nicht.
+
+**Achtung Kategorie `[maps]`:** Die FiveM-Beispielressourcen liegen ebenfalls in einem Ordner `[maps]`
+(`fivem-map-hipster`, `fivem-map-skater`, `redm-map-one` unter `[gamemodes]`). `ensure [maps]` startet sie mit –
+samt `basic-gamemode`. Diesen Beispielordner auf dem VPS aus `resources` herausnehmen (IslandV nutzt ihn nicht).
 
 `ensure [kategorie]` startet jede Ressource in diesem Ordner, auch in Unterordnern mit eckigen Klammern. Neues Pack =
 Ordner hineinlegen und den Server in txAdmin neu starten; Spieler laden die Dateien beim Verbinden herunter. Ob ein Pack

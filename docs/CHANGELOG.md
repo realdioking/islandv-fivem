@@ -11,6 +11,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Startlog-Fehler vom VPS behoben
+
+- Behoben: Kleidungs-Packs starteten nicht („Access denied for command start“) – `ensure` ruft intern `start` auf, das Recht fehlte. IslandV startet die Packs jetzt mit `StartResource`, die `add_ace`-Zeile in der server.cfg wird nicht mehr gebraucht.
+- Behoben: Der HUD-Update-Hinweis meldete „Kein Deploy-Ordner gefunden“, weil der Ressourcenpfad auf dem VPS nicht aufgelöst wurde. Der Basisordner kommt jetzt auch aus `…/fivem/data/resources/…`, der laufende Stand aus dem Symlink `live/[islandv]`.
+- Geändert: ASSETS.md weist darauf hin, dass `ensure [maps]` auch die FiveM-Beispielmaps aus `[gamemodes]/[maps]` mitstartet (samt basic-gamemode).
+
 ## 16.12.2026 – Update-Hinweis im HUD (Testserver)
 
 - Neu: Auf dem Testserver zeigt das HUD oben in der Mitte den Stand des automatischen Updates: „Update verfügbar“, „Update wird installiert“ (mit aktuellem Schritt und Laufzeit), „Update installiert, bitte neustarten“ und bei roten Tests „Update fehlgeschlagen – nicht neustarten“. Nach dem Neustart mit dem neuen Stand verschwindet der Hinweis. Auf dem Live-Server erscheint nie etwas.

@@ -5144,8 +5144,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1nws7pi",
-       "text": "server.cfg mit add_ace-Zeile, ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“",
+       "id": "9phtsy",
+       "text": "server.cfg ohne ensure [clothes]: Konsole zeigt „Kleidungs-Packs in fester Reihenfolge: …“, kein „Access denied for command start“, Kleidung aus dem Pack sichtbar",
        "done": false
       },
       {
@@ -5191,6 +5191,11 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "4smmrn",
        "text": "Live-Server (islandv_testserver false): nie ein Update-Hinweis",
+       "done": false
+      },
+      {
+       "id": "wrt3tw",
+       "text": "Startlog Testserver: „HUD-Update-Hinweis aktiv (Basis /home/ubuntu/fivem, laufender Stand …)“ statt „Kein Deploy-Ordner gefunden“",
        "done": false
       },
       {

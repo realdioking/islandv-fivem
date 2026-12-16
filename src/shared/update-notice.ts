@@ -81,11 +81,16 @@ export function commitFromReleasePath(realPath: string): string {
   return m ? m[1].toLowerCase() : '';
 }
 
-/** Basisordner (~/fivem) aus dem echten Ressourcenpfad (…/fivem/live/…) */
-export function deployBaseFromPath(realPath: string): string {
-  const p = realPath.replace(/\\/g, '/');
-  const i = p.lastIndexOf('/live/');
-  return i > 0 ? p.slice(0, i) : '';
+/**
+ * Basisordner (~/fivem) aus dem Ressourcenpfad: echter Pfad …/fivem/live/… oder – PACKSTART 16.12.2026, auf dem VPS
+ * löste realpath den Symlink nicht auf – der FiveM-Pfad …/fivem/data/resources/… (Aufbau laut deploy/server/README.md).
+ */
+export function deployBaseFromPath(path: string): string {
+  const p = path.replace(/\\/g, '/');
+  const live = p.lastIndexOf('/live/');
+  if (live > 0) return p.slice(0, live);
+  const data = p.lastIndexOf('/data/resources/');
+  return data > 0 ? p.slice(0, data) : '';
 }
 
 /**

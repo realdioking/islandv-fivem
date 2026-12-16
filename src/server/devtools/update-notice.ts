@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { rpName } from '../character/lookup';
@@ -56,16 +56,27 @@ interface Runtime {
 function resolveRuntime(): Runtime | null {
   const g = globalThis as { GetResourcePath?: (r: string) => string; GetCurrentResourceName?: () => string; GetConvar?: (k: string, d: string) => string };
   if (typeof g.GetResourcePath !== 'function' || typeof g.GetCurrentResourceName !== 'function') return null;
+  const path = g.GetResourcePath(g.GetCurrentResourceName()) ?? '';
+  // PACKSTART 16.12.2026: auf dem VPS war der Pfad nicht auflösbar („Kein Deploy-Ordner gefunden“) – realpath ist nur
+  // noch ein Versuch, sonst gelten der FiveM-Pfad (…/fivem/data/resources/…) und der Symlink live/[islandv]
   let real = '';
   try {
-    real = realpathSync(g.GetResourcePath(g.GetCurrentResourceName()));
+    real = realpathSync(path);
   } catch {
-    return null;
+    real = '';
   }
-  const base = (g.GetConvar?.('islandv_deploy_base', '') ?? '').trim() || deployBaseFromPath(real);
+  const base = (g.GetConvar?.('islandv_deploy_base', '') ?? '').trim() || deployBaseFromPath(real) || deployBaseFromPath(path);
   if (!base) return null;
-  // laufender Commit: aus dem Release-Ordnernamen; bei altem Live-Ordner ohne Release-Namen der beim Start live gesetzte
+  // laufender Commit (beim Start ermittelt = der geladene Stand): Release-Ordner aus dem echten Pfad, sonst das Ziel
+  // des Symlinks live/[islandv] (update.sh: releases/<Zeit>-<sha12>), sonst der beim Start live gesetzte Commit
   let running = commitFromReleasePath(real);
+  if (!running) {
+    try {
+      running = commitFromReleasePath('/' + readlinkSync(join(base, 'live', '[islandv]')));
+    } catch {
+      running = '';
+    }
+  }
   if (!running) {
     try {
       running = readFileSync(join(base, 'live', '.deployed-commit'), 'utf8').trim().toLowerCase();
