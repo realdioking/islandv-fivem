@@ -260,7 +260,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Laden-, Job- und Händler-NPC anrempeln und schlagen: bleibt stehen, reagiert nicht, wehrt sich nicht – auch nach erneutem Einstreamen; Ladenraub und Shop weiter nutzbar
 - [ ] /anim-Animationen: weicher Übergang; Item benutzen und mit E abbrechen: Animation läuft weich aus
 - [ ] Sperrzone per Rundmeldung: Kreis blinkt rot/blau, nach Aufheben weg
-- [ ] Wegpunkt setzen (Karte, Orten): Wegpunkt und Route in Blau #4f8cff
+- [ ] Wegpunkt setzen (Karte, Orten): Wegpunkt und Route im IslandV-Blau #4f6c82 (wie das alte Design)
 - [ ] 24.12.: Schnee (XMAS) und Fußspuren; 27.12. zurück zum vorherigen Wetter; Ostereier nur Karfreitag–Ostermontag
 - [ ] `/ev create Rennen` → alle bekommen Hinweis; `/eventjoin`; `/ev tp`; `/ev back`
 - [ ] `/ev points Vorname Nachname 5`, `/eventtop`; `/ev reward 1 1000` zahlt aufs Konto; `/ev end` meldet Rangliste

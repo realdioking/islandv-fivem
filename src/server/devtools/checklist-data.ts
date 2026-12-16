@@ -1138,8 +1138,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "17br5dl",
-       "text": "Wegpunkt setzen (Karte, Orten): Wegpunkt und Route in Blau #4f8cff",
+       "id": "4qbwfw",
+       "text": "Wegpunkt setzen (Karte, Orten): Wegpunkt und Route im IslandV-Blau #4f6c82 (wie das alte Design)",
        "done": false
       },
       {
