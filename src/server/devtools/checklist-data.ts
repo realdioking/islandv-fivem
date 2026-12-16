@@ -5309,6 +5309,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "2tdx7v",
+       "text": "Waffen-Gang: Rang 3 sieht an der Werkbank nur Rezepte bis Rang 3; Einzelrecht „Werkbank: Revolver“ → Revolver und Revolver-Magazin erscheinen und lassen sich herstellen",
+       "done": false
+      },
+      {
        "id": "1wcmx0a",
        "text": "DMV Rang 1: „Abschleppen“ im Menü → Meldung „Rang oder Recht fehlt“; mit Recht klappt es",
        "done": false

@@ -91,7 +91,6 @@ describe('Vorgaben = bisherige Rangschwellen', () => {
       ['dutyTimesAll', 14, 10],
       ['stateOverview', 2, 10],
       ['stateOverview', 3, 1],
-      ['suAccess', 6, 10],
       ['suManageMembers', 2, 10],
       ['suAssignChief', 3, 12],
       ['suAssignCommander', 7, 10],
@@ -203,10 +202,12 @@ describe('Special Units (fraction/special-unit.ts, codename.ts)', () => {
     expect(SU.canAssignCommander({ ...unit(3, 1, 801), hrtchief: true })).toBe(true);
     await MR.setMemberRight(6, 900, 'suCodename', true, 1);
     expect(CN.canManageCodenames(unit(6, 1, 900))).toBe(true);
-    // Zugang zur App ohne Special Duty nur im Dienst
-    await MR.setMemberRight(7, 901, 'suAccess', true, 1);
-    expect(SU.specialUnitAccess({ ...unit(7, 2, 901), duty: true, specialduty: false })).toBe(true);
-    expect(SU.specialUnitAccess({ ...unit(7, 2, 901), duty: false, specialduty: false })).toBe(false);
+    // Betreiber 16.12.2026: Zugang zur App ohne Special Duty ist KEIN Einzelrecht – fest SAPD/FIB/GOV/Army ab Rang 10, nur im Dienst
+    expect(MR.isMemberRightKey('suAccess')).toBe(false);
+    expect(SU.specialUnitAccess({ ...unit(7, 9, 901), duty: true, specialduty: false })).toBe(false);
+    expect(SU.specialUnitAccess({ ...unit(7, 10, 901), duty: true, specialduty: false })).toBe(true);
+    expect(SU.specialUnitAccess({ ...unit(6, 10, 902), duty: true, specialduty: false })).toBe(true);
+    expect(SU.specialUnitAccess({ ...unit(7, 10, 901), duty: false, specialduty: false })).toBe(false);
   });
 });
 

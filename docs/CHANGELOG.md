@@ -17,6 +17,8 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: Reiter „Rangrechte“ in allen Fraktions-Apps (SAPD, FIB, SAMD, DMV, GOV, Army, Darknet): je Recht „ab Rang X“ für die eigene Fraktion einstellen oder auf die Vorgabe zurücksetzen. Ohne Änderung gilt alles wie bisher.
 - Geändert: Rechte über dem eigenen Rang kann die Leitung weder vergeben noch ändern; Rangschwellen gehen höchstens bis zum eigenen Rang. Die Rechtevergabe selbst bleibt immer ab Rang 10. Entlassen und Befördern geht weiterhin nur bei niedrigerem Rang.
 - Geändert: Auch die Leitung braucht jetzt die Rangschwelle eines Rechts (vorher hatte sie pauschal alle Einzelrechte) – bei den Vorgaben ändert sich dadurch nichts.
+- Neu: Werkbank der Waffen-Gangs – je Waffe ein eigenes Recht (gilt für Waffe und Magazin, Vorgabe = bisheriger Rang des Rezepts), z. B. „Werkbank: Revolver“ einzeln an Rang 5 vergeben.
+- Geändert: Special-Units-App ohne Special Duty bleibt bewusst kein Einzelrecht – fest für SAPD, FIB, GOV und Army ab Rang 10 (sonst Special Duty, Chief oder Commander).
 - Geändert: Lager-Entnahme ist jetzt für alle Fraktionen ein Recht (vorher nur Gangs), Vorgabe weiterhin Rang 10. Der Menüpunkt „Abschleppen“ erscheint allen DMV-Mitgliedern, der Server prüft das Recht.
 
 ## 16.12.2026 – Neustart-Schleife behoben

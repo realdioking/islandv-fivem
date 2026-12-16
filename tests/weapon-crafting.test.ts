@@ -123,6 +123,32 @@ describe('Herstellung', () => {
     expect(a.moneyHand).toBe(100000);
     expect(a.inv.getItemAmount(192)).toBe(5);
   });
+  it('FRAKRECHTE: Recht je Waffe – Vorgabe = Rezept-Rang, Einzelrecht und Fraktions-Schwelle wirken, Magazin teilt das Recht', async () => {
+    const MR = await import('../src/server/fraction/member-rights');
+    MR.resetMemberRightsCache();
+    await MR.loadMemberRights({ query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) } as never);
+    expect(W.RECIPE_RIGHTS.size).toBe(10);
+    expect(MR.effectiveMinRank(33, W.RECIPE_RIGHTS.get('Assaultrifle')!)).toBe(3);
+    expect(MR.effectiveMinRank(33, W.RECIPE_RIGHTS.get('Revolver')!)).toBe(11);
+    const mk2 = W.GUNS.find((g) => g.gunname === 'Assaultrifle_mk2')!;
+    const mk2Mag = W.MAGS.find((g) => g.gunname === 'Assaultrifle_mk2')!;
+    a.fracRank = 3;
+    expect(W.mayCraftRecipe(a, mk2)).toBe(false);
+    // Einzelrecht nur für die MK2 → Waffe und Magazin, andere 11er-Rezepte nicht
+    await MR.setMemberRight(33, a.characterId, 'craftAssaultrifle_mk2', true, 1);
+    expect(W.mayCraftRecipe(a, mk2)).toBe(true);
+    expect(W.mayCraftRecipe(a, mk2Mag)).toBe(true);
+    expect(W.mayCraftRecipe(a, W.GUNS.find((g) => g.gunname === 'Revolver')!)).toBe(false);
+    await MR.setMemberRight(33, a.characterId, 'craftAssaultrifle_mk2', false, 1);
+    // Fraktions-Schwelle: Assault Rifle ab Rang 2
+    a.fracRank = 2;
+    expect(W.mayCraftRecipe(a, ar())).toBe(false);
+    await MR.setRankRight(33, 'craftAssaultrifle', 2, 1);
+    expect(W.mayCraftRecipe(a, ar())).toBe(true);
+    expect(MR.memberRight({ ...a, fractionId: 34 }, W.RECIPE_RIGHTS.get('Assaultrifle')!)).toBe(false); // andere Gang: Vorgabe 3
+    MR.resetRankRights();
+    MR.resetMemberRightsCache();
+  });
   it('Geld und Material fehlen: Meldungen wie im Bestand, nichts abgezogen', async () => {
     a.moneyHand = 1000;
     expect(await W.startOrder(p, a, ar(), 'gun', now)).toBe(false);

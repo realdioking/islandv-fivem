@@ -186,13 +186,6 @@ export const SPECIAL_SUPERVISOR_RANK = 10;
 const SU_GROUP = 'Special Units';
 const SU_FRACTIONS: readonly number[] = Object.keys(SPECIAL_UNITS).map(Number);
 export const SU_RIGHTS = {
-  access: defineFractionRight({
-    key: 'suAccess',
-    label: 'Special-Units-App, -Streifen und -Einsätze ohne Special Duty sehen',
-    group: SU_GROUP,
-    fractions: SPECIAL_SUPERVISOR_FRACTIONS,
-    minRank: SPECIAL_SUPERVISOR_RANK,
-  }),
   manageMembers: defineFractionRight({ key: 'suManageMembers', label: 'Special-Unit-Mitglieder aufnehmen/entfernen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_LEAD_RANK }),
   assignChief: defineFractionRight({ key: 'suAssignChief', label: 'Chief (und Commander) der Special Unit ernennen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_ROLE_RANK }),
   assignCommander: defineFractionRight({ key: 'suAssignCommander', label: 'Commander der Special Unit ernennen', group: SU_GROUP, fractions: SU_FRACTIONS, minRankSetting: S_COMMANDER_RANK }),
@@ -202,7 +195,9 @@ export const SU_RIGHTS = {
 type AccessHolder = Pick<Character, 'characterId' | 'duty' | 'specialduty' | 'fractionId' | 'fracRank' | 'unitCommander' | 'swatchief' | 'hrtchief' | 'sfchief' | 'secrservchief'>;
 export const specialUnitAccess = (c: AccessHolder): boolean =>
   c.duty &&
-  ((SPECIAL_SUPERVISOR_FRACTIONS.includes(c.fractionId) && memberRight(c, SU_RIGHTS.access)) ||
+  // FRAKRECHTE 16.12.2026 (Betreiber): bewusst KEIN delegierbares Recht – fest SAPD/FIB/GOV/Army ab Rang 10 (ohne
+  // Special Duty), sonst nur Special Duty, Chiefs und Commander
+  ((SPECIAL_SUPERVISOR_FRACTIONS.includes(c.fractionId) && c.fracRank >= SPECIAL_SUPERVISOR_RANK) ||
     c.specialduty ||
     c.swatchief || c.hrtchief || c.sfchief || c.secrservchief ||
     isUnitCommander(c));

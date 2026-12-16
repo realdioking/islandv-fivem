@@ -1083,6 +1083,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Knöpfe Rank +/−, Kick, F-Medic und Einladung erscheinen nur mit dem jeweiligen Recht; altes und neues Design
 - [ ] Gang (Darknet-App): Reiter „Rangrechte“ und Einzelrechte für Lager, Razzia/Labor/Werkbank funktionieren
 - [ ] Fremd-Apps (Übersicht/Streifen) mit Einzelrecht unter Rang 10 sichtbar; /tuerlog, /dienstnummer, /chief folgen den Rechten
+- [ ] Waffen-Gang: Rang 3 sieht an der Werkbank nur Rezepte bis Rang 3; Einzelrecht „Werkbank: Revolver“ → Revolver und Revolver-Magazin erscheinen und lassen sich herstellen
 - [ ] DMV Rang 1: „Abschleppen“ im Menü → Meldung „Rang oder Recht fehlt“; mit Recht klappt es
 
 ## Bereits ingame getestet

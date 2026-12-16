@@ -10,7 +10,7 @@ import type { IvPlayer, Vec3 } from '../core/player';
 import { onPressE } from '../keypress/press-e';
 import { defineSetting } from '../core/server-settings';
 import { quickOverride } from '../core/tuning';
-import { memberRight } from './member-rights';
+import { defineFractionRight, memberRight, type MemberRight } from './member-rights';
 import { R_WEAPON_CRAFT } from './gameplay-rights';
 
 /**
@@ -123,6 +123,24 @@ export const MAGS: GunRecipe[] = [
   { event: 'nativeUI_creategun_revolver_mag', title: 'Revolver Magazin', description: 'Revolver Magazin herstellen', gunname: 'Revolver', rank: 11, price: 12000, hours: 6, txTitle: 'Herstellung Revolver Magazin: ', ...powder(1) },
 ];
 
+/**
+ * FRAKRECHTE 16.12.2026 (Betreiber: „Ja, je Waffe“): ein Recht je Waffe (gilt für Waffe und zugehöriges Magazin, die im
+ * Bestand denselben Mindestrang haben). Vorgabe = bisheriger Rang des Rezepts; zusätzlich braucht es weiterhin das
+ * Grundrecht „Werkbank“ (R_WEAPON_CRAFT). Schlüssel craft<Waffenname> (≤ 32 Zeichen).
+ */
+const isWeaponGang = (fid: number): boolean => fid >= 31 && fid <= 40;
+export const RECIPE_RIGHTS: ReadonlyMap<string, MemberRight> = new Map(
+  GUNS.map((g) => [
+    g.gunname,
+    defineFractionRight({ key: `craft${g.gunname}`, label: `Werkbank: ${g.title} (Waffe + Magazin)`, group: 'Kriminalität', fractions: isWeaponGang, minRank: g.rank }),
+  ]),
+);
+/** Darf der Charakter dieses Rezept herstellen? (Recht der Waffe; ohne Eintrag wie bisher der Rang des Rezepts) */
+export const mayCraftRecipe = (c: Character, recipe: GunRecipe): boolean => {
+  const right = RECIPE_RIGHTS.get(recipe.gunname);
+  return right ? memberRight(c, right) : c.fracRank >= recipe.rank;
+};
+
 /** Abholung: Item je Waffe bzw. Magazin (Menge 3) – NativeUIGunsEvent.cs */
 export const GUN_PICKUP: Record<string, { item: number; text: string }> = {
   Advancedrifle: { item: 33, text: 'Du hast eine Advanced Rifle verkauft!' },
@@ -227,13 +245,13 @@ export async function loadCrafting(c: Character, now: Date = new Date()): Promis
 function weaponMenu(c: Character): string {
   return menu(
     'Waffenherstellung',
-    GUNS.filter((g) => c.fracRank >= g.rank).map((g) => ({ title: g.title, description: g.description, function: g.event })),
+    GUNS.filter((g) => mayCraftRecipe(c, g)).map((g) => ({ title: g.title, description: g.description, function: g.event })),
   );
 }
 function ammoMenu(c: Character): string {
   return menu(
     'Munitionsherstellung',
-    MAGS.filter((g) => c.fracRank >= g.rank).map((g) => ({ title: g.title, description: g.description, function: g.event })),
+    MAGS.filter((g) => mayCraftRecipe(c, g)).map((g) => ({ title: g.title, description: g.description, function: g.event })),
   );
 }
 /** Abholmenü (nativeUI_get) */
@@ -274,8 +292,8 @@ function mayBuild(p: IvPlayer, c: Character, kind: 'gun' | 'mag'): boolean {
 }
 
 export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, kind: 'gun' | 'mag', now: Date = new Date()): Promise<boolean> {
-  // FRAKRECHTE 16.12.2026: Grundrecht wie im Menü; der Rang je Rezept (recipe.rank) gilt unverändert zusätzlich
-  if (!mayUseBench(c) || c.fracRank < recipe.rank || !nearBench(p, ACTION_RANGE)) return false;
+  // FRAKRECHTE 16.12.2026: Grundrecht wie im Menü und Recht der Waffe (Vorgabe = Rang des Rezepts)
+  if (!mayUseBench(c) || !mayCraftRecipe(c, recipe) || !nearBench(p, ACTION_RANGE)) return false;
   if (!mayBuild(p, c, kind)) return false;
   const price = recipePrice(recipe);
   const txTitle = txTitleOf(recipe, price);
