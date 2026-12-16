@@ -31,6 +31,17 @@ export interface UpdateNotice {
   detail: string;
   /** Unix-Sekunden – das HUD zeigt bei „building“ die verstrichene Zeit */
   since: number;
+  /** UPDATERESTART: geplanter automatischer Neustart (Unix-Sekunden) – das HUD zählt herunter */
+  restartAt?: number;
+}
+
+/** UPDATERESTART 16.12.2026: Befehl zum Abbrechen des automatischen Neustarts */
+export const RESTART_CANCEL_COMMAND = '/neustartstopp';
+export interface RestartInfo {
+  /** geplanter Neustart (Unix-Sekunden), 0 = keiner */
+  restartAt: number;
+  /** automatischer Neustart für diesen Stand abgebrochen */
+  canceled: boolean;
 }
 
 const STATES: readonly UpdateState[] = ['available', 'building', 'ready', 'failed'];
@@ -81,7 +92,7 @@ export function deployBaseFromPath(realPath: string): string {
  * Hinweis für das HUD. `running` = Commit, mit dem dieser Server gestartet wurde ('' = unbekannt).
  * null = nichts anzeigen (kein Status, Update ist schon aktiv, alter Fehlschlag eines inzwischen überholten Stands).
  */
-export function buildUpdateNotice(status: UpdateStatus | null, running: string, nowS: number): UpdateNotice | null {
+export function buildUpdateNotice(status: UpdateStatus | null, running: string, nowS: number, restart: RestartInfo = { restartAt: 0, canceled: false }): UpdateNotice | null {
   if (!status) return null;
   if (sameCommit(status.commit, running)) return null; // dieser Stand läuft bereits
   const short = status.commit.slice(0, 7);
@@ -93,7 +104,9 @@ export function buildUpdateNotice(status: UpdateStatus | null, running: string, 
       if (status.since && nowS - status.since > BUILDING_STALE_S) return null;
       return { kind: 'building', title: 'Update wird installiert', detail: status.step ? `${status.step} · ${what}` : what, since: status.since };
     case 'ready':
-      return { kind: 'ready', title: 'Update installiert, bitte neustarten', detail: what, since: status.since };
+      if (restart.restartAt > 0)
+        return { kind: 'ready', title: 'Update installiert – Neustart in', detail: `Abbrechen: ${RESTART_CANCEL_COMMAND} · ${what}`, since: status.since, restartAt: restart.restartAt };
+      return { kind: 'ready', title: 'Update installiert, bitte neustarten', detail: restart.canceled ? `Automatischer Neustart abgebrochen · ${what}` : what, since: status.since };
     case 'failed':
       return { kind: 'failed', title: 'Update fehlgeschlagen – nicht neustarten', detail: status.step ? `${status.step} · ${what}` : what, since: status.since };
   }

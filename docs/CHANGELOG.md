@@ -14,6 +14,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 ## 16.12.2026 – Update-Hinweis im HUD (Testserver)
 
 - Neu: Auf dem Testserver zeigt das HUD oben in der Mitte den Stand des automatischen Updates: „Update verfügbar“, „Update wird installiert“ (mit aktuellem Schritt und Laufzeit), „Update installiert, bitte neustarten“ und bei roten Tests „Update fehlgeschlagen – nicht neustarten“. Nach dem Neustart mit dem neuen Stand verschwindet der Hinweis. Auf dem Live-Server erscheint nie etwas.
+- Neu: Automatischer Neustart nach fertigem Update (nur Testserver): Countdown im HUD („Neustart in m:ss“), danach läuft der normale Neustart-Ablauf wie bei /restart (speichern, kicken, beenden – txAdmin startet neu). Abbrechen mit `/neustartstopp` (Recht welt.neustartstopp, ab Rang 1). Ein neuerer Push während des Countdowns schiebt den Neustart bis zu dessen Fertigstellung. Einstellungen in /settings → Testserver: an/aus (Standard an) und Vorwarnzeit (Standard 2 Minuten).
 - Geändert: `deploy/server/update.sh` schreibt seinen Zustand nach `~/fivem/.update-status` (atomar; ein Abbruch mitten im Lauf wird als fehlgeschlagen gemeldet).
 
 ## 16.12.2026 – Special-Units-Mitgliederliste kompakter

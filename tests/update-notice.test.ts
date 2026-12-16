@@ -47,6 +47,27 @@ describe('update-notice', () => {
     expect(buildUpdateNotice(null, run, 1100)).toBeNull();
   });
 
+  it('UPDATERESTART: Countdown und Abbruch im Hinweis', () => {
+    const st = parseUpdateStatus(file('ready'));
+    const n = buildUpdateNotice(st, 'aaaaaaa', 1100, { restartAt: 1220, canceled: false });
+    expect(n).toMatchObject({ kind: 'ready', title: 'Update installiert – Neustart in', restartAt: 1220 });
+    expect(n?.detail).toContain('Abbrechen: /neustartstopp');
+    const c = buildUpdateNotice(st, 'aaaaaaa', 1100, { restartAt: 0, canceled: true });
+    expect(c).toMatchObject({ title: 'Update installiert, bitte neustarten' });
+    expect(c?.detail).toContain('Automatischer Neustart abgebrochen');
+    expect(c?.restartAt).toBeUndefined();
+  });
+
+  it('UPDATERESTART: Server nutzt den bestehenden Neustart-Ablauf, Befehl mit Recht und Einstellungen', () => {
+    const srv = readFileSync('src/server/devtools/update-notice.ts', 'utf8');
+    expect(srv).toContain('restart.id = scheduleRestart(minutes);');
+    expect(srv).toContain('cancelRestart(restart.id);');
+    expect(srv).toContain("key: 'update.autoRestart'");
+    expect(srv).toContain("key: 'update.restartMinutes'");
+    expect(srv).toContain('if (!can(p, R.neustartstopp)) return;');
+    expect(readFileSync('src/server/chat/command-catalog.ts', 'utf8')).toContain("'/neustartstopp': { group: 'Team'");
+  });
+
   it('update.sh schreibt den Zustand an allen Stellen', () => {
     const sh = readFileSync('deploy/server/update.sh', 'utf8');
     expect(sh).toContain('STATUS_FILE="$BASE/.update-status"');

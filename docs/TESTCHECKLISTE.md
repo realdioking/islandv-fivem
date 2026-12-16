@@ -1059,6 +1059,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach dem Bauen: grüner Hinweis „Update installiert, bitte neustarten“; nach dem Neustart in txAdmin ist er weg
 - [ ] Fehlschlagender Stand (z. B. roter Test): roter Hinweis „Update fehlgeschlagen – nicht neustarten“
 - [ ] Live-Server (islandv_testserver false): nie ein Update-Hinweis
+- [ ] Nach „Update installiert“: Countdown „Neustart in m:ss“ im HUD, Minutenmeldungen; nach Ablauf Kick mit „Serverrestart!“, txAdmin startet den Server neu, Hinweis danach weg
+- [ ] /neustartstopp während des Countdowns: Neustart bleibt aus, alle bekommen eine Meldung, HUD zeigt „Automatischer Neustart abgebrochen“
+- [ ] Neuer Push während des Countdowns: Countdown bricht ab, nach dem neuen „installiert“ startet er erneut
+- [ ] /settings → Testserver: Auto-Neustart aus → nur Hinweis, kein Countdown; Vorwarnzeit ändern wirkt beim nächsten Update
 - [ ] Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum
 
 ## Bereits ingame getestet

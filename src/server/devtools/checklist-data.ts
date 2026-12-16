@@ -5194,6 +5194,26 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "18zyn50",
+       "text": "Nach „Update installiert“: Countdown „Neustart in m:ss“ im HUD, Minutenmeldungen; nach Ablauf Kick mit „Serverrestart!“, txAdmin startet den Server neu, Hinweis danach weg",
+       "done": false
+      },
+      {
+       "id": "g5irp5",
+       "text": "/neustartstopp während des Countdowns: Neustart bleibt aus, alle bekommen eine Meldung, HUD zeigt „Automatischer Neustart abgebrochen“",
+       "done": false
+      },
+      {
+       "id": "v041kz",
+       "text": "Neuer Push während des Countdowns: Countdown bricht ab, nach dem neuen „installiert“ startet er erneut",
+       "done": false
+      },
+      {
+       "id": "owci76",
+       "text": "/settings → Testserver: Auto-Neustart aus → nur Hinweis, kein Countdown; Vorwarnzeit ändern wirkt beim nächsten Update",
+       "done": false
+      },
+      {
        "id": "bkflrn",
        "text": "Special-Units-App → Verwaltung: Namen und Rangbezeichnungen vollständig, kein „…“, Spalten bündig, wenig Leerraum",
        "done": false

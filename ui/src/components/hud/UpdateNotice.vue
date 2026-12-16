@@ -2,7 +2,7 @@
     <div v-if="notice" class="un_box" :class="'un_' + notice.kind">
         <i class="un_icon fas" :class="icon"></i>
         <div class="un_text">
-            <div class="un_title">{{ notice.title }}<span v-if="notice.kind === 'building' && elapsed" class="un_time"> {{ elapsed }}</span></div>
+            <div class="un_title">{{ notice.title }}<span v-if="clock" class="un_time"> {{ clock }}</span></div>
             <div v-if="notice.detail" class="un_detail">{{ notice.detail }}</div>
         </div>
     </div>
@@ -15,7 +15,8 @@ import Components from "../components"
  * UPDATEHUD 16.12.2026 – Update-Hinweis des Testservers oben in der Mitte (Server devtools/update-notice.ts liest den
  * Zustand des VPS-Updaters, Client modules/update-notice.ts reicht ihn weiter). Auf dem Live-Server kommt nie etwas an.
  * Zustände: available (blau), building (gelb, mit Laufzeit), ready (grün – „bitte neustarten“), failed (rot).
- * Ein Sekundentakt läuft nur, solange „wird installiert“ angezeigt wird.
+ * UPDATERESTART 16.12.2026: bei geplantem automatischem Neustart (restartAt) zählt „Neustart in m:ss“ herunter.
+ * Ein Sekundentakt läuft nur, solange eine Zeit angezeigt wird (Laufzeit beim Installieren oder Countdown).
  */
 const ICONS = { available: "fa-cloud-download-alt", building: "fa-cog fa-spin", ready: "fa-redo-alt", failed: "fa-exclamation-triangle" }
 
@@ -36,9 +37,14 @@ export default Components.register({
         icon() {
             return this.notice ? ICONS[this.notice.kind] || "fa-info-circle" : ""
         },
-        elapsed() {
-            if (!this.notice || !this.notice.since) return ""
-            const s = Math.max(0, this.now - this.notice.since)
+        /** building: verstrichene Zeit; ready mit restartAt: Restzeit bis zum Neustart */
+        clock() {
+            const n = this.notice
+            if (!n) return ""
+            let s = -1
+            if (n.kind === "building" && n.since) s = this.now - n.since
+            else if (n.kind === "ready" && n.restartAt) s = n.restartAt - this.now
+            if (s < 0) return n.kind === "ready" && n.restartAt ? "0:00" : ""
             return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
         }
     },
@@ -51,11 +57,11 @@ export default Components.register({
             } catch (e) {
                 n = null
             }
-            this.notice = n && typeof n.title === "string" && ICONS[n.kind] ? { kind: n.kind, title: n.title, detail: String(n.detail || ""), since: Number(n.since) || 0 } : null
+            this.notice = n && typeof n.title === "string" && ICONS[n.kind] ? { kind: n.kind, title: n.title, detail: String(n.detail || ""), since: Number(n.since) || 0, restartAt: Number(n.restartAt) || 0 } : null
             this.syncTimer()
         },
         syncTimer() {
-            const want = !!this.notice && this.notice.kind === "building"
+            const want = !!this.notice && (this.notice.kind === "building" || (this.notice.kind === "ready" && this.notice.restartAt > 0))
             if (want && !this.timer) {
                 this.now = Math.floor(Date.now() / 1000)
                 this.timer = setInterval(() => { this.now = Math.floor(Date.now() / 1000) }, 1000)

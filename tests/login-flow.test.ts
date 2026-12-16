@@ -398,6 +398,29 @@ describe('Verlassen, Reconnect, Doppel-Login, Restart (Audit 12.12.2026)', () =>
       vi.useRealTimers();
     }
   });
+  it('UPDATERESTART: Countdown gezielt abbrechbar, ein neuerer /restart bleibt unberührt', async () => {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers();
+    try {
+      const { scheduleRestart, cancelRestart, restartPending } = await import('../src/server/admin/restart');
+      let quit = 0;
+      const a = scheduleRestart(1, () => quit++);
+      expect(restartPending(a)).toBe(true);
+      expect(cancelRestart(a)).toBe(true);
+      expect(restartPending(a)).toBe(false);
+      await vi.advanceTimersByTimeAsync(70_000);
+      expect(quit).toBe(0);
+      // A geplant, dann /restart (B) – Abbruch von A darf B nicht treffen
+      const a2 = scheduleRestart(5, () => quit++);
+      const b = scheduleRestart(5, () => quit++);
+      expect(cancelRestart(a2)).toBe(false);
+      expect(restartPending(b)).toBe(true);
+      expect(cancelRestart(b)).toBe(true);
+      expect(cancelRestart()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('Gesamtprüfung 13.12.2026 (Perf.): Neustart speichert begrenzt parallel, Hooks je Spieler vor dem Speichern', async () => {
     const { hooks } = await import('../src/server/core/hooks');
     const { Character } = await import('../src/server/character/character');

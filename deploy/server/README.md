@@ -64,6 +64,10 @@ Build-/Testfehlern oder Abbruch. Der Testserver (`islandv_testserver true`) lies
 „Update verfügbar / wird installiert / installiert, bitte neustarten / fehlgeschlagen“. Den eigenen Stand erkennt der
 Server am Release-Ordner, aus dem er gestartet wurde. Abweichender Basisordner: Convar `islandv_deploy_base`.
 
+Automatischer Neustart (UPDATERESTART): Bei `ready` startet der Testserver nach der Vorwarnzeit (/settings → Testserver,
+Standard 2 min) den normalen Neustart-Ablauf (wie `/restart`); txAdmin startet den beendeten Server wieder. Abbrechen im
+Spiel mit `/neustartstopp`; abschalten mit der Einstellung `update.autoRestart`.
+
 ### Vorübergehende Fehler (Netz, git) – Wartezeit statt Dauerschleife
 `git fetch`, `git reset`, `npm ci` (Server und `ui/`, lädt auch die sharp-Binärpakete) und das Kopieren laufen mit
 Protokollauszug (Kurzliste der `npm error code …`-Zeilen und letzte 40 Zeilen). Scheitern sie aus Gründen, für die der

@@ -86,10 +86,17 @@ export async function saveAllForRestart(): Promise<{ aborted: boolean; timedOut:
   return { aborted: guard.aborted, timedOut, unsaved };
 }
 
-/** Bestand: jeder /restart startete eine weitere Kette; hier ersetzt ein neuer Aufruf den laufenden Countdown (BUG-18). */
-export function scheduleRestart(minutes: number, quit: () => void = () => ExecuteCommand('quit "Serverrestart"')): void {
+/** UPDATERESTART 16.12.2026: Kennung des laufenden Countdowns – cancelRestart(id) bricht nur diesen ab, nie einen neueren */
+let restartSeq = 0;
+
+/**
+ * Bestand: jeder /restart startete eine weitere Kette; hier ersetzt ein neuer Aufruf den laufenden Countdown (BUG-18).
+ * Rückgabe (UPDATERESTART 16.12.2026): Kennung für cancelRestart.
+ */
+export function scheduleRestart(minutes: number, quit: () => void = () => ExecuteCommand('quit "Serverrestart"')): number {
   timer = minutes;
   if (handle) clearTimeout(handle);
+  const id = ++restartSeq;
   const tick = async (): Promise<void> => {
     timer--;
     if (timer <= 0) {
@@ -114,6 +121,24 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
     handle = setTimeout(() => void tick(), 60_000);
   };
   handle = setTimeout(() => void tick(), 60_000);
+  return id;
+}
+
+/**
+ * UPDATERESTART 16.12.2026: Countdown abbrechen, solange er noch läuft (nicht mehr, sobald gespeichert/gekickt wird).
+ * Mit Kennung nur, wenn genau dieser Countdown noch aktiv ist (ein späteres /restart bleibt unberührt).
+ */
+export function cancelRestart(id?: number): boolean {
+  if (!handle || (id !== undefined && id !== restartSeq)) return false;
+  clearTimeout(handle);
+  handle = null;
+  timer = 5;
+  return true;
+}
+
+/** UPDATERESTART 16.12.2026: läuft gerade der Countdown mit dieser Kennung? */
+export function restartPending(id: number): boolean {
+  return handle !== null && id === restartSeq;
 }
 
 /**
