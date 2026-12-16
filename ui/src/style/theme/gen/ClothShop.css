@@ -159,3 +159,37 @@ body.theme-new .inv_item_cs {
 body.theme-new .inv_item_name_cs {
   color: rgb(var(--iv-text-rgb));
 }
+body.theme-new .cv_row:hover,
+body.theme-new .cv_row.cv_open {
+  background: rgba(var(--iv-accent-rgb), 0.35);
+}
+body.theme-new .cv_count {
+  color: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .cv_panel {
+  border-left: 0.3vh solid rgba(var(--iv-accent-rgb), 0.9);
+}
+body.theme-new .cv_chip {
+  background: rgba(var(--iv-accent-rgb), 0.35);
+  border: 0.1vh solid rgba(var(--iv-accent-rgb), 0.25);
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .cv_chip:hover {
+  border-color: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new .cv_chip.cv_on {
+  background: rgba(var(--iv-accent-rgb), 0.95);
+  border-color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new .cv_chip.cv_incart {
+  box-shadow: inset 0 -0.3vh 0 rgba(var(--iv-success-rgb), 0.9);
+}
+body.theme-new .cv_sel {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new .cv_btn {
+  border-radius: 0.96vh;
+}
+body.theme-new .cv_empty {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}

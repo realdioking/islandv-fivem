@@ -27,46 +27,32 @@
                         </div>
                     </div>
                 </div>
-                <!-- Core Anfang -->
-                <div v-if="!searched" class="d-flex flex-column inv_inner_cs">
-                    <!-- Item Anfang -->
-                    <div v-for="cloth in cloths" :key="cloth.id" class="d-flex inv_item">
-                        <div class="col-md-7 d-flex flex-column">
-                            <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                <!-- Core Anfang – KLEIDUNGVARIANTEN 16.12.2026: ein Eintrag je Kleidungsstück, Farben nach Klick -->
+                <div class="d-flex flex-column inv_inner_cs">
+                    <div v-if="visibleGroups.length == 0" class="cv_empty">Keine Kleidung in dieser Kategorie.</div>
+                    <template v-for="g in visibleGroups">
+                        <div :key="g.key" class="d-flex inv_item cv_row" :class="{ cv_open: openGroup == g.key }" @click="toggleGroup(g)">
+                            <div class="col-md-6 d-flex flex-column">
+                                <div class="d-flex inv_item_name">{{ g.name }}</div>
+                            </div>
+                            <div class="col-md-3 d-flex p-0">
+                                <span class="inv_item_weight"><i class="inv_icon fas fa-dollar-sign"></i>{{ priceText(g) }}</span>
+                            </div>
+                            <div class="col-md-3 d-flex p-0 cv_count">
+                                <span>{{ g.items.length == 1 ? '1 Farbe' : g.items.length + ' Farben' }}</span>
+                                <i class="fas" :class="openGroup == g.key ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            </div>
                         </div>
-                        <div class="col-md-2 d-flex p-0">
-                            <span class="inv_item_weight"><i
-                                    class="inv_icon fas fa-dollar-sign"></i>{{ cloth.price }}</span>
+                        <div v-if="openGroup == g.key" :key="g.key + '_v'" class="cv_panel">
+                            <div class="cv_chips">
+                                <button v-for="(c, i) in g.items" :key="c.id" type="button" class="cv_chip" :class="{ cv_on: activeOf(g) === c, cv_incart: inCart(c) }" :title="c.clothName" @click="chooseVariant(c)">{{ g.labels[i] }}</button>
+                            </div>
+                            <div class="d-flex cv_actions">
+                                <span class="cv_sel">{{ activeOf(g).clothName }} · <i class="inv_icon fas fa-dollar-sign"></i>{{ activeOf(g).price }}</span>
+                                <button type="button" class="inv_btn_shop_plus cv_btn" :disabled="inCart(activeOf(g))" @click="addCloth(activeOf(g))">{{ inCart(activeOf(g)) ? 'Im Warenkorb' : 'In den Warenkorb' }}</button>
+                            </div>
                         </div>
-                        <div class="col-auto d-flex p-0">
-                            <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                        </div>
-                        <div class="col-md-1 d-flex p-0">
-                            <button class="inv_btn_shop_plus" @click="addCloth(cloth)">+</button>
-                        </div>
-                    </div>
-                    <!-- Item Ende -->
-                </div>
-
-                
-                <div v-if="searched" class="d-flex flex-column inv_inner_cs">
-                    <!-- Item Anfang -->
-                    <div v-for="cloth in clothsSearch" :key="cloth.id" class="d-flex inv_item">
-                        <div class="col-md-7 d-flex flex-column">
-                            <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
-                        </div>
-                        <div class="col-md-2 d-flex p-0">
-                            <span class="inv_item_weight"><i
-                                    class="inv_icon fas fa-dollar-sign"></i>{{ cloth.price }}</span>
-                        </div>
-                        <div class="col-auto d-flex p-0">
-                            <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                        </div>
-                        <div class="col-md-1 d-flex p-0">
-                            <button class="inv_btn_shop_plus" @click="addCloth(cloth)">+</button>
-                        </div>
-                    </div>
-                    <!-- Item Ende -->
+                    </template>
                 </div>
                 <!-- Core Ende -->
             </div>
@@ -244,9 +230,11 @@
 
 <script>
     import Windows from "../windows.js"
+    import { clothVariantsMixin, filterGroups, groupCloths } from "./cloth-variants.js"
 
     export default Windows.register({
         name: "ClothShop",
+        mixins: [clothVariantsMixin],
         props: {
             data: String
         },
@@ -263,40 +251,46 @@
                 visible: false,
                 price: 0.00,
                 title: "Hüte",
-                searched: false,
                 searchCloth: "",
-                clothsSearch: [],
             }
         },
+        computed: {
+            groups: function () {
+                return groupCloths(this.cloths)
+            },
+            visibleGroups: function () {
+                return filterGroups(this.groups, this.searchCloth)
+            },
+        },
         methods: {
+            priceText: function (g) {
+                return g.minPrice == g.maxPrice ? g.minPrice : "ab " + g.minPrice
+            },
+            inCart: function (cloth) {
+                return this.selectedCloth.some((c) => c.id == cloth.id)
+            },
             close: function () {
                 mp.trigger('character_setskin')
                 mp.trigger("mouse_set", false)
                 mp.trigger('clothShop_unshowBody')
                 this.dismiss()
             },
+            // KLEIDUNGVARIANTEN 16.12.2026 behoben: Doppelt-Prüfung verglich die Liste statt der ID, Entfernen per pop()
+            // nahm immer das letzte Teil aus dem Warenkorb
             addCloth: function (cloth) {
-                var notFound = true
-                if (this.selectedCloth.length > 0) {
-                    for (var index = 0; index < this.selectedCloth.length; index++) {
-                        if (this.selectedCloth == cloth) {
-                            notFound = false
-                            index = this.selectedCloth.length
-                        }
-                    }
-                }
-                if (notFound) {
-                    this.selectedCloth.push(cloth)
-                    this.price += cloth.price
-                }
+                if (this.inCart(cloth)) return
+                this.selectedCloth.push(cloth)
+                this.price += cloth.price
             },
             removeCloth: function (id) {
-                for (var index = 0; index < this.selectedCloth.length; index++) {
-                    if (this.selectedCloth[index].id == id) {
-                        this.price -= this.selectedCloth[index].price
-                        this.selectedCloth.pop(this.selectedCloth[index])
-                    }
-                }
+                const i = this.selectedCloth.findIndex((c) => c.id == id)
+                if (i < 0) return
+                this.price -= this.selectedCloth[i].price
+                this.selectedCloth.splice(i, 1)
+                if (this.selectedCloth.length == 0) this.price = 0
+            },
+            previewCloth: function (cloth) {
+                this.showCloth(cloth)
             },
             showCloth: function (cloth) {
                 if (cloth.accessoire) {
@@ -305,38 +299,23 @@
                     mp.trigger('clothShop_showCloth', cloth.component, cloth.drawable, cloth.texture)
                 }
             },
-            checkSearchString(){
-                this.clothsSearch = []
-                if(this.searchCloth == ""){
-                    this.searched = false
-                } else {
-                    this.searched = true
-                    for(var i = 0; i < this.cloths.length; i++){
-                        var found =  false;
-                        for(var ii = 0; ii < (this.cloths[i].clothName.length - (this.searchCloth.length-1)); ii++){
-                            console.log(this.cloths[i].clothName.substr(ii,this.searchCloth.length).toLowerCase() + " " + this.searchCloth.toLowerCase())
-                            if(this.cloths[i].clothName.substr(ii,this.searchCloth.length).toLowerCase() == this.searchCloth.toLowerCase()){
-                                if(!found){
-                                    this.clothsSearch.push(this.cloths[i])
-                                    found = true;
-                                }
-                            }
-                        }
-                    }
-                }
+            /** Suche filtert live (visibleGroups); Enter bleibt ohne eigene Wirkung erhalten */
+            checkSearchString: function () {
+                this.resetVariants()
             },
             buyCloth: function () {
                 mp.trigger('clothShop_buy', JSON.stringify(this.selectedCloth))
                 this.close()
             },
             setCloth: function (component, accessoire, title) {
-                this.searched = false
                 this.searchCloth = ""
+                this.resetVariants()
                 mp.trigger('clothShop_requestClothItem', component, accessoire)
                 this.title = title
             },
             setClothItems: function (data) {
                 this.cloths = JSON.parse(data) //Ohne JSON.parse
+                this.resetVariants()
             },
             onKeyPress: function (event) {
                 switch (event.keyCode) {

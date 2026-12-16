@@ -5088,6 +5088,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "75. Charakter-Editor, Kleidungsladen und Umkleide (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "mq3s2c",
+       "text": "Neuer Mann im Editor: Männerfrisuren, unter Behaarung gibt es den Bart, Bart und Bartfarbe wirken am Charakter",
+       "done": false
+      },
+      {
+       "id": "1shnj16",
+       "text": "Neue Frau im Editor: Frauenfrisuren, kein Bart",
+       "done": false
+      },
+      {
+       "id": "y77kwh",
+       "text": "Eltern: Ähnlichkeit und Hautton stehen auf 50 % und wirken sofort",
+       "done": false
+      },
+      {
+       "id": "rz6xj",
+       "text": "Farbauswahl (alt und neu): Farbe/Zweitfarbe umschalten, Pfeile, „Wie Farbe“, Farben stimmen mit dem Spiel überein",
+       "done": false
+      },
+      {
+       "id": "4b8klp",
+       "text": "Kleidungsladen: jedes Teil steht einmal da, Klick zeigt die Farben und eine Vorschau am Charakter, Kauf nur aus der Auswahl",
+       "done": false
+      },
+      {
+       "id": "3ptakp",
+       "text": "Warenkorb: „−“ entfernt genau dieses Teil, dasselbe Teil geht nicht doppelt hinein",
+       "done": false
+      },
+      {
+       "id": "vk72pl",
+       "text": "Umkleide: gleiche Darstellung, „Anziehen“ zieht die gewählte Farbe an, Outfits 1–8 laufen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

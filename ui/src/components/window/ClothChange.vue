@@ -48,34 +48,26 @@
                             <input class="inv_shop_search_input" type="text" id="text" v-model="searchCloth" v-on:keyup.enter="checkSearchString()" placeholder="Suche...">
                         </div>
                     </div>
-                    <div class="d-flex flex-column inv_inner_changecloth" v-if="!searched">
-                        <!-- Vue-3-Migration Schritt 0: v-for vor v-if wie in Vue 2 – Filter je Eintrag innerhalb der Schleife -->
-                        <template v-for="cloth in cloths">
-                            <div v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
-                                <div class="col-md-9 d-flex flex-column">
-                                    <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                    <!-- KLEIDUNGVARIANTEN 16.12.2026: ein Eintrag je Kleidungsstück, Farben nach Klick, erst dort anziehen -->
+                    <div class="d-flex flex-column inv_inner_changecloth">
+                        <div v-if="visibleGroups.length == 0" class="cv_empty">Keine Kleidung in dieser Kategorie.</div>
+                        <template v-for="g in visibleGroups">
+                            <div :key="g.key" class="d-flex inv_item cv_row" :class="{ cv_open: openGroup == g.key }" @click="toggleGroup(g)">
+                                <div class="col-md-8 d-flex flex-column">
+                                    <div class="d-flex inv_item_name">{{ g.name }}</div>
                                 </div>
-                                <div class="col-auto d-flex p-0">
-                                    <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                                </div>
-                                <div class="col-md-1 d-flex p-0">
-                                    <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
+                                <div class="col-md-4 d-flex p-0 cv_count">
+                                    <span>{{ g.items.length == 1 ? '1 Farbe' : g.items.length + ' Farben' }}</span>
+                                    <i class="fas" :class="openGroup == g.key ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                                 </div>
                             </div>
-                        </template>
-                    </div>
-                    <div class="d-flex flex-column inv_inner_changecloth" v-if="searched">
-                        <!-- Vue-3-Migration Schritt 0: v-for vor v-if wie in Vue 2 – Filter je Eintrag innerhalb der Schleife -->
-                        <template v-for="cloth in clothsSearch">
-                            <div v-if="cloth.component == components[selectedComponent].id && cloth.accessoire == components[selectedComponent].accessoire" class="d-flex inv_item">
-                                <div class="col-md-9 d-flex flex-column">
-                                    <div class="d-flex inv_item_name">{{ cloth.clothName }}</div>
+                            <div v-if="openGroup == g.key" :key="g.key + '_v'" class="cv_panel">
+                                <div class="cv_chips">
+                                    <button v-for="(c, i) in g.items" :key="c.id + '_' + c.texture" type="button" class="cv_chip" :class="{ cv_on: activeOf(g) === c }" :title="c.clothName" @click="chooseVariant(c)">{{ g.labels[i] }}</button>
                                 </div>
-                                <div class="col-auto d-flex p-0">
-                                    <button class="inv_btn_throwaway" @click="showCloth(cloth)">Vorschau</button>
-                                </div>
-                                <div class="col-md-1 d-flex p-0">
-                                    <button class="inv_btn_shop_plus" @click="selectCloth(cloth)">+</button>
+                                <div class="d-flex cv_actions">
+                                    <span class="cv_sel">{{ activeOf(g).clothName }}</span>
+                                    <button type="button" class="inv_btn_shop_plus cv_btn" @click="selectCloth(activeOf(g))">Anziehen</button>
                                 </div>
                             </div>
                         </template>
@@ -336,16 +328,17 @@
 
 <script>
     import Windows from "../windows.js"
+    import { clothVariantsMixin, filterGroups, groupCloths } from "./cloth-variants.js"
 
     export default Windows.register({
         name: "ClothChange",
+        mixins: [clothVariantsMixin],
         props: {
             data: String
         },
         data() {
             return {
                 cloths: [],
-                clothsSearch: [],
                 components: [{
                         name: "Masken",
                         id: 1,
@@ -435,15 +428,40 @@
                         name: "",
                         set: false
                     },
+                    // KLEIDUNGVARIANTEN 16.12.2026 behoben: Vorlage nutzt outfit1–8 (Server liefert 8), Standard hatte nur 1–4
                     outfit4: {
+                        name: "",
+                        set: false
+                    },
+                    outfit5: {
+                        name: "",
+                        set: false
+                    },
+                    outfit6: {
+                        name: "",
+                        set: false
+                    },
+                    outfit7: {
+                        name: "",
+                        set: false
+                    },
+                    outfit8: {
                         name: "",
                         set: false
                     }
                 },
                 selectedComponent: 0,
-                searched: false,
                 searchCloth: "",
             }
+        },
+        computed: {
+            groups: function () {
+                const sel = this.components[this.selectedComponent]
+                return groupCloths(this.cloths.filter((c) => c.component == sel.id && c.accessoire == sel.accessoire))
+            },
+            visibleGroups: function () {
+                return filterGroups(this.groups, this.searchCloth)
+            },
         },
         methods: {
             close: function () {
@@ -453,32 +471,17 @@
                 this.dismiss()
             },
             setCategory: function (val) {
-                this.searchCloth == ""
+                this.searchCloth = ""
+                this.resetVariants()
                 this.selectedComponent = val;
                 mp.trigger('clothChange_requestData', this.components[this.selectedComponent].id, this.components[this.selectedComponent].accessoire)
             },
             setOutfit: function (outfitID) {
                 mp.trigger('clothChange_setOutfit', outfitID)
             },
-            checkSearchString(){
-                this.clothsSearch = []
-                if(this.searchCloth == ""){
-                    this.searched = false
-                } else {
-                    this.searched = true
-                    for(var i = 0; i < this.cloths.length; i++){
-                        var found =  false;
-                        for(var ii = 0; ii < (this.cloths[i].clothName.length - (this.searchCloth.length-1)); ii++){
-                            console.log(this.cloths[i].clothName.substr(ii,this.searchCloth.length).toLowerCase() + " " + this.searchCloth.toLowerCase())
-                            if(this.cloths[i].clothName.substr(ii,this.searchCloth.length).toLowerCase() == this.searchCloth.toLowerCase()){
-                                if(!found){
-                                    this.clothsSearch.push(this.cloths[i])
-                                    found = true;
-                                }
-                            }
-                        }
-                    }
-                }
+            /** Suche filtert live (visibleGroups); Enter bleibt ohne eigene Wirkung erhalten */
+            checkSearchString: function () {
+                this.resetVariants()
             },
             saveOutfit: function (outfitID) {
                 if (outfitID == 1) {
@@ -570,6 +573,9 @@
                 else
                     mp.trigger('clothChange_wearCloth', cloth.component, cloth.drawable, cloth.texture)
             },
+            previewCloth: function (cloth) {
+                this.showCloth(cloth)
+            },
             showCloth: function (cloth) {
                 if (cloth.accessoire)
                     mp.trigger('clothChange_showClothAccessiore', cloth.component, cloth.drawable, cloth
@@ -579,7 +585,7 @@
             },
             setClothData: function (data) {
                 this.cloths = JSON.parse(data)
-                this.searched = false
+                this.resetVariants()
             },
             setOutfits: function (data) {
                 this.outfits = JSON.parse(data)

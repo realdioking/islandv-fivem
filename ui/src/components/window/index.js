@@ -1,4 +1,5 @@
 import Windows from "../windows.js"
+import ColorPicker from "./creator/ColorPicker.vue"
 
 /**
  * Phase 3 – Creator-Funktionen (ROADMAP „Charakter-Creator – Funktion“): Kamera-Bereiche, Ziehen zum Drehen und
@@ -58,8 +59,14 @@ const rnd = (n) => Math.floor(Math.random() * n)
 const between = (a, b) => a + rnd(b - a + 1)
 const chance = (p) => Math.random() < p
 
+/** CREATORBART 16.12.2026: Server-Geschlecht (1 = Mann, 0 = Frau) → Listenindex des Editors (0 = Mann, 1 = Frau) */
+export function editorGender(serverGender) {
+    return Number(serverGender) == 1 ? 0 : 1
+}
+
 export default Windows.register({
     name: "CreateChar",
+    components: { ColorPicker },
     props: {
         data: String,
     },
@@ -834,6 +841,18 @@ export default Windows.register({
             const c = this.palettes[palette] && this.palettes[palette][i]
             return c ? "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")" : "hsl(0,0%," + (20 + (i % 8) * 8) + "%)"
         },
+        /** CREATORFARBE 16.12.2026: Palette als CSS-Farben für die Farbauswahl */
+        paletteCss: function (palette) {
+            return Array.from({ length: 64 }, (_, i) => this.swatch(palette, i))
+        },
+        pickHairColor: function (which, i) {
+            this.setHairColorIndex(which ? "secondaryColor" : "primaryColor", i)
+        },
+        /** altes Design: Farbe eines Overlays (Augenbrauen, Bart, Makeup, Lippenstift) */
+        pickOldOverlay: function (key, which, i) {
+            const o = OVERLAYS[key]
+            this.setOverlayColor(o, which ? "secondary" : "primary", i)
+        },
         setPalettes: function (json) {
             try {
                 const p = JSON.parse(json)
@@ -1328,7 +1347,7 @@ export default Windows.register({
             var temp = JSON.parse(value)
             this.recreate = true
             this.beautifyCharakter = false
-            this.gender = temp.gender == 1 ? 1 : 0
+            this.gender = editorGender(temp.gender)
             this.appearance = Object.assign({}, this.appearance, temp.appearance)
             this.face = Object.assign({}, this.face, temp.facefeatures)
             this.parents = Object.assign({}, this.parents, temp.parents)
@@ -1344,16 +1363,14 @@ export default Windows.register({
             this.$nextTick(() => this.resetHistory())
         },
         setGender: function (gender) {
-            this.gender = gender
+            // CREATORBART 16.12.2026: Server schickt 1 = Mann (characters.gender), die Listen des Editors sind [0] = Mann,
+            // [1] = Frau. Der Fix OPEN-07/BUG-15 hatte 1 direkt übernommen → Männer bekamen Frauenfrisuren und keinen Bart.
+            this.gender = editorGender(gender)
             if(!this.beautifyCharakter && !this.recreate){
-                if (gender == 1) {
-                    // OPEN-07/BUG-15 behoben: Bestand setzte hier 0 → Frauen bekamen die Männerlisten
-                    this.gender = 1;
-                    mp.trigger("createChar_setCloth", 8, 15, 0)
-                } else {
-                    this.gender = 0;
-                    mp.trigger("createChar_setCloth", 8, 14, 0)
-                }
+                // Unterhemd „keins“: Mann 15, Frau 14 (Bestand)
+                mp.trigger("createChar_setCloth", 8, this.gender == 0 ? 15 : 14, 0)
+                // CREATORELTERN 16.12.2026: Ähnlichkeit/Hautton 50/50 gleich auf den Ped (sonst erst nach dem ersten Regler)
+                this.setParents()
 
                 this.setCloth(6, this.output.shoes[this.gender][this.cloth.shoeSelected].id)
                 this.setCloth(2, this.output.hairList[this.gender][this.appearance.hairListSelected].ID)

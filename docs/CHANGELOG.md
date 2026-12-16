@@ -11,6 +11,16 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Charakter-Editor, Kleidungsladen und Umkleide
+
+- Behoben: Im Charakter-Editor bekamen Männer die Frauen-Frisurenliste und keinen Bart (Geschlecht vertauscht). Der Bart steht jetzt wieder unter Behaarung.
+- Geändert: Neue Farbauswahl im Charakter-Editor für Haare, Augenbrauen, Bart, Makeup und Lippenstift, in beiden Designs: Umschalter Farbe/Zweitfarbe, große Vorschau mit Nummer und Pfeilen, „Wie Farbe“, größere Farbfelder. Im alten Design ersetzt sie die Schieberegler 0–63.
+- Geändert: Ähnlichkeit und Hautton der Eltern stehen bei neuen Charakteren auf 50/50 statt 0/0 und werden sofort auf den Charakter angewendet.
+- Geändert: Kleidungsladen und Umkleide zeigen jedes Kleidungsstück nur einmal. Ein Klick auf das Teil öffnet seine Farben (Texturen) mit Vorschau. Erst dort legst du es in den Warenkorb bzw. ziehst es an. Die Suche filtert sofort beim Tippen.
+- Behoben: Im Kleidungsladen nahm „−“ im Warenkorb immer das letzte Teil heraus, und dasselbe Teil ließ sich mehrfach hineinlegen.
+- Behoben: Die Umkleide konnte vor dem Laden der Outfits abstürzen (Standard kannte nur Outfit 1–4).
+- Geändert: Asset-Vorlage – hineinkopierte Packs (Fahrzeuge, Maps) werden von git ausgeschlossen. Nur die Vorlagendateien sind versioniert.
+
 ## 16.12.2026 – Kleidung per Befehl eintragen
 
 - Neu: Team-Befehl /addcloth trägt Kleidung (auch aus eigenen Packs) ein und ordnet sie einer Ladenkategorie, einem Laden oder einer Fraktion zu. Er prüft im Spiel, ob es das Kleidungsstück und die Texturen gibt, und legt je Textur ein Teil an. Läden zeigen es sofort. Höchstpreis in /settings (Läden).

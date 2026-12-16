@@ -158,28 +158,7 @@
 
 
                             <div class="cc_content_title">Haarfarbe</div>
-                            <div class="row">
-                                <div class="col-lg-3 cc_side_desc">
-                                    Primär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ appearance.primaryColor / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHairColor(appearance.primaryColor,appearance.secondaryColor)" v-model="appearance.primaryColor" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Sekundär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ appearance.secondaryColor / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHairColor(appearance.primaryColor,appearance.secondaryColor)" v-model="appearance.secondaryColor" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                            </div>
+                            <color-picker variant="old" :colors="paletteCss('hair')" :values="[appearance.primaryColor, appearance.secondaryColor]" :labels="['Grundfarbe', 'Strähnen']" @pick="(k, i) => pickHairColor(k, i)"></color-picker>
 
                         </div>
                     </div>
@@ -504,29 +483,7 @@
 
                             <div class="cc_content_title">Augenbrauenfarbe</div>
 
-                            <div class="row">
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Primär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ hairy.eyebrowsPrimary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(2, hairy.eyebrowsSelected, hairy.eyebrowsPrimary, hairy.eyebrowsSecondary, hairy.eyebrowsTransparency)" v-model="hairy.eyebrowsPrimary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Sekundär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ hairy.eyebrowsSecondary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(2, hairy.eyebrowsSelected, hairy.eyebrowsPrimary, hairy.eyebrowsSecondary, hairy.eyebrowsTransparency)" v-model="hairy.eyebrowsSecondary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                            </div>
+                            <color-picker variant="old" :colors="paletteCss('hair')" :values="[hairy.eyebrowsPrimary, hairy.eyebrowsSecondary]" :labels="['Farbe', 'Zweitfarbe']" @pick="(k, i) => pickOldOverlay('eyebrows', k, i)"></color-picker>
 
                             <div v-if="gender == 0" class="cc_content_title">Bart</div>
                             <div v-if="gender == 0" class="row cc_selection">
@@ -556,29 +513,7 @@
 
                             <div v-if="gender == 0" class="cc_content_title">Bartfarbe</div>
 
-                            <div v-if="gender == 0" class="row">
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Primär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ hairy.beardPrimary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(1,hairy.beardSelected,hairy.beardPrimary,hairy.beardSecondary,hairy.beardTransparency)" v-model="hairy.beardPrimary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Sekundär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ hairy.beardSecondary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(1,hairy.beardSelected,hairy.beardPrimary,hairy.beardSecondary,hairy.beardTransparency)" v-model="hairy.beardSecondary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                            </div>
+                            <color-picker v-if="gender == 0" variant="old" :colors="paletteCss('hair')" :values="[hairy.beardPrimary, hairy.beardSecondary]" :labels="['Farbe', 'Zweitfarbe']" @pick="(k, i) => pickOldOverlay('beard', k, i)"></color-picker>
                         </div>
                     </div>
                 </div>
@@ -618,29 +553,7 @@
 
                             <div class="cc_content_title">Farbe</div>
 
-                            <div class="row">
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Primär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ makeup.makeupPrimary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(4, makeup.makeupSelected, makeup.makeupPrimary, makeup.makeupSecondary, makeup.makeupTransparency)" v-model="makeup.makeupPrimary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Sekundär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ makeup.makeupSecondary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(4, makeup.makeupSelected, makeup.makeupPrimary, makeup.makeupSecondary, makeup.makeupTransparency)" v-model="makeup.makeupSecondary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                            </div>
+                            <color-picker variant="old" :colors="paletteCss('makeup')" :values="[makeup.makeupPrimary, makeup.makeupSecondary]" :labels="['Farbe', 'Zweitfarbe']" @pick="(k, i) => pickOldOverlay('makeup', k, i)"></color-picker>
 
 
                             <div class="cc_content_title">Lippenstift</div>
@@ -672,29 +585,7 @@
 
                             <div class="cc_content_title">Farbe</div>
 
-                            <div class="row">
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Primär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ makeup.lipstickPrimary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(8, makeup.lipstickSelected, makeup.lipstickPrimary, makeup.lipstickSecondary, makeup.lipstickTransparency)" v-model="makeup.lipstickPrimary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                                <div class="col-lg-3 cc_side_desc">
-                                    Sekundär
-                                </div>
-                                <div class="col-lg-2 cc_side_value">
-                                    {{ makeup.lipstickSecondary / 100 }}
-                                </div>
-                                <div class="col-lg-7">
-                                    <input @click="setHeadOverlay(8, makeup.lipstickSelected, makeup.lipstickPrimary, makeup.lipstickSecondary, makeup.lipstickTransparency)" v-model="makeup.lipstickSecondary" type="range" class="morphologie" min="0" max="63">
-                                </div>
-
-                            </div>
+                            <color-picker variant="old" :colors="paletteCss('makeup')" :values="[makeup.lipstickPrimary, makeup.lipstickSecondary]" :labels="['Farbe', 'Zweitfarbe']" @pick="(k, i) => pickOldOverlay('lipstick', k, i)"></color-picker>
                         </div>
                     </div>
                 </div>
@@ -948,13 +839,7 @@
                         </div>
                     </template>
                     <div class="ccn-label">Haarfarbe</div>
-                    <div class="ccn-palette">
-                        <button v-for="i in 64" :key="'hp' + i" type="button" :class="{ on: appearance.primaryColor == i - 1 }" :style="{ background: swatch('hair', i - 1) }" :title="'Farbe ' + (i - 1)" @click="setHairColorIndex('primaryColor', i - 1)"></button>
-                    </div>
-                    <div class="ccn-label">Strähnen</div>
-                    <div class="ccn-palette">
-                        <button v-for="i in 64" :key="'hs' + i" type="button" :class="{ on: appearance.secondaryColor == i - 1 }" :style="{ background: swatch('hair', i - 1) }" :title="'Farbe ' + (i - 1)" @click="setHairColorIndex('secondaryColor', i - 1)"></button>
-                    </div>
+                    <color-picker :colors="paletteCss('hair')" :values="[appearance.primaryColor, appearance.secondaryColor]" :labels="['Grundfarbe', 'Strähnen']" @pick="pickHairColor"></color-picker>
                 </template>
 
                 <template v-else-if="window == 'face'">
@@ -989,13 +874,7 @@
                         </div>
                         <template v-if="o.palette">
                             <div class="ccn-sublabel">Farbe</div>
-                            <div class="ccn-palette">
-                                <button v-for="i in 64" :key="o.key + 'p' + i" type="button" :class="{ on: $data[o.group][o.primary] == i - 1 }" :style="{ background: swatch(o.palette, i - 1) }" @click="setOverlayColor(o, 'primary', i - 1)"></button>
-                            </div>
-                            <div class="ccn-sublabel">Zweitfarbe</div>
-                            <div class="ccn-palette">
-                                <button v-for="i in 64" :key="o.key + 's' + i" type="button" :class="{ on: $data[o.group][o.secondary] == i - 1 }" :style="{ background: swatch(o.palette, i - 1) }" @click="setOverlayColor(o, 'secondary', i - 1)"></button>
-                            </div>
+                            <color-picker :colors="paletteCss(o.palette)" :values="[$data[o.group][o.primary], $data[o.group][o.secondary]]" :labels="['Farbe', 'Zweitfarbe']" @pick="(k, i) => setOverlayColor(o, k ? 'secondary' : 'primary', i)"></color-picker>
                         </template>
                     </div>
                 </template>
@@ -1083,8 +962,5 @@
 .ccn-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; max-height: 210px; overflow: auto; }
 .ccn-list button { border-radius: var(--iv-radius-s); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 10px; }
 .ccn-list-short { max-height: 130px; }
-.ccn-palette { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
-.ccn-palette button { aspect-ratio: 1; padding: 0; border: 1px solid rgba(0, 0, 0, 0.35); border-radius: 4px; cursor: pointer; }
-.ccn-palette button.on { outline: 2px solid #fff; outline-offset: 1px; transform: scale(1.15); }
 .ccn-note { font-size: 11px; color: var(--iv-muted); margin-top: 10px; }
 </style>

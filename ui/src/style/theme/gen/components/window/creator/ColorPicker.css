@@ -1,0 +1,12 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/creator/ColorPicker.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
+body.theme-new .ivcp-old .ivcp-tabs button.on {
+  background: rgba(var(--iv-accent-rgb), 0.9);
+  border-color: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .ivcp-old .ivcp-step:hover,
+body.theme-new .ivcp-old .ivcp-same:hover:not(:disabled) {
+  border-color: rgba(var(--iv-accent-rgb), 0.8);
+}
+body.theme-new .ivcp-old .ivcp-name b {
+  color: rgb(var(--iv-accent-rgb));
+}

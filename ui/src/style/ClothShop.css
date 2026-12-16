@@ -697,3 +697,98 @@
     font-size: 1.8vh;
     color: #2980b9;
 }
+/* KLEIDUNGVARIANTEN 16.12.2026: ein Eintrag je Kleidungsstück, Farben (Texturen) aufklappbar – Laden und Umkleide */
+.cv_row {
+    cursor: pointer;
+    transition: 0.2s background ease;
+}
+
+.cv_row:hover,
+.cv_row.cv_open {
+    background: rgba(79, 108, 130, 0.35);
+}
+
+.cv_count {
+    color: rgba(162, 193, 216, 0.7);
+    font-size: 1vh;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6vh;
+    padding-right: 1vh !important;
+}
+
+.cv_panel {
+    background: rgba(0, 0, 0, 0.45);
+    border-left: 0.3vh solid rgba(79, 108, 130, 0.9);
+    padding: 0.8vh 1vh;
+    margin-bottom: 0.4vh;
+}
+
+.cv_chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5vh;
+    margin-bottom: 0.8vh;
+}
+
+.cv_chip {
+    min-width: 6.5vh;
+    height: 2.6vh;
+    padding: 0 0.9vh;
+    background: rgba(79, 108, 130, 0.35);
+    border: 0.1vh solid rgba(162, 193, 216, 0.25);
+    border-radius: 0.4vh;
+    color: #afc2d0;
+    font-size: 1vh;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s all ease;
+}
+
+.cv_chip:hover {
+    border-color: rgba(162, 193, 216, 0.7);
+}
+
+.cv_chip.cv_on {
+    background: rgba(79, 108, 130, 0.95);
+    border-color: #a2c1d8;
+    color: #ffffff;
+}
+
+.cv_chip.cv_incart {
+    box-shadow: inset 0 -0.3vh 0 rgba(79, 130, 111, 0.9);
+}
+
+.cv_actions {
+    align-items: center;
+    gap: 1vh;
+}
+
+.cv_sel {
+    flex: 1;
+    color: #afc2d0;
+    font-size: 1.05vh;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.cv_btn {
+    width: auto;
+    font-size: 1.1vh;
+    padding: 0 1.6vh;
+    border-radius: 0.4vh;
+}
+
+.cv_btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.cv_empty {
+    color: rgba(175, 194, 208, 0.6);
+    font-size: 1.1vh;
+    text-align: center;
+    padding: 2vh 0;
+}

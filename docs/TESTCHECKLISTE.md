@@ -1035,6 +1035,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Gleicher Befehl erneut: „schon vorhanden“, keine doppelten Teile
 - [ ] /addcloth w p0 <Drawable> 0 0 f2 Mütze: nach erneutem Einloggen in der SAPD-Umkleide
 
+## 75. Charakter-Editor, Kleidungsladen und Umkleide (16.12.2026)
+
+- [ ] Neuer Mann im Editor: Männerfrisuren, unter Behaarung gibt es den Bart, Bart und Bartfarbe wirken am Charakter
+- [ ] Neue Frau im Editor: Frauenfrisuren, kein Bart
+- [ ] Eltern: Ähnlichkeit und Hautton stehen auf 50 % und wirken sofort
+- [ ] Farbauswahl (alt und neu): Farbe/Zweitfarbe umschalten, Pfeile, „Wie Farbe“, Farben stimmen mit dem Spiel überein
+- [ ] Kleidungsladen: jedes Teil steht einmal da, Klick zeigt die Farben und eine Vorschau am Charakter, Kauf nur aus der Auswahl
+- [ ] Warenkorb: „−“ entfernt genau dieses Teil, dasselbe Teil geht nicht doppelt hinein
+- [ ] Umkleide: gleiche Darstellung, „Anziehen“ zieht die gewählte Farbe an, Outfits 1–8 laufen
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -35,8 +35,25 @@ ui/public/sounds/
 .vitest/
 update.ps1
 # ASSETS 16.12.2026: eigene Inhalte (Fahrzeuge, Kleidung, Maps) liegen auf dem VPS, nicht im Repository (docs/ASSETS.md).
-# Aus der Vorlage werden nur fxmanifest.lua und die leeren Platzhalter versioniert.
-deploy/assets-template/[[]assets]/**/stream/**
-deploy/assets-template/[[]assets]/**/data/**
-!deploy/assets-template/[[]assets]/**/stream/.gitkeep
-!deploy/assets-template/[[]assets]/**/data/.gitkeep
+# Aus der Vorlage werden nur die drei Vorlagen-fxmanifest.lua und die leeren Platzhalter versioniert – alles andere
+# (z. B. hineinkopierte Packs) bleibt lokal.
+deploy/assets-template/**
+!deploy/assets-template/
+!deploy/assets-template/[[]assets]/
+!deploy/assets-template/[[]assets]/[[]cars]/
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/fxmanifest.lua
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/stream/
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/stream/.gitkeep
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/data/
+!deploy/assets-template/[[]assets]/[[]cars]/islandv_cars/data/.gitkeep
+!deploy/assets-template/[[]assets]/[[]clothes]/
+!deploy/assets-template/[[]assets]/[[]clothes]/islandv_clothes_01/
+!deploy/assets-template/[[]assets]/[[]clothes]/islandv_clothes_01/fxmanifest.lua
+!deploy/assets-template/[[]assets]/[[]clothes]/islandv_clothes_01/stream/
+!deploy/assets-template/[[]assets]/[[]clothes]/islandv_clothes_01/stream/.gitkeep
+!deploy/assets-template/[[]assets]/[[]maps]/
+!deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/
+!deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/fxmanifest.lua
+!deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/stream/
+!deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/stream/.gitkeep

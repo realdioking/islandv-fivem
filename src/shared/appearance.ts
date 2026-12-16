@@ -65,8 +65,8 @@ export function defaultAppearance(gender = true): Appearance {
     gender,
     mother: 0,
     father: 0,
-    shape: 0,
-    skin: 0,
+    shape: 0.5, // CREATORELTERN 16.12.2026: Ähnlichkeit/Hautton Standard 50/50 (Bestand 0)
+    skin: 0.5,
     hairPrimary: 0,
     hairSecondary: 0,
     eyeColor: 0,
