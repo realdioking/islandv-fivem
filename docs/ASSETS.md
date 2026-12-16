@@ -37,6 +37,11 @@ txAdmin. Auf dem Server wird nie etwas gelöscht.
 - `-List` zeigt nur an, was lokal und auf dem Server liegt.
 - `-Pack <Ordnername>` lädt ein bestimmtes Pack erneut hoch (z. B. nach einer Änderung).
 - `-All` lädt alles.
+- `-Sync` (16.12.2026) gleicht den Server an den lokalen Ordner an: fehlende Packs hoch, **lokal gelöschte Packs**
+  wandern auf dem VPS nach `~/fivem/resources-backup/<Zeit>/` (nicht gelöscht, FiveM lädt sie nicht mehr). Das Skript
+  zeigt vorher die Liste und fragt nach (`-Yes` ohne Nachfrage). **Kleidungs-Packs werden nie entfernt** (Nummern
+  würden sich verschieben) – nur bewusst mit `-AllowClothes`. Ein Pack entfernen = lokalen Ordner löschen, dann:
+  `powershell -ExecutionPolicy Bypass -File .\deploy\assets-upload.ps1 -Sync`, danach Neustart in txAdmin.
 - Server einmalig merken: `$env:ISLANDV_VPS = 'ubuntu@<VPS-IP>'` (gilt für dieses PowerShell-Fenster), dann ohne `-Server`.
 
 Lokale Packs bleiben außerhalb von git (`.gitignore`). `~/fivem/data/resources/[islandv]` ist der Code und wird

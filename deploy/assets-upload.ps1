@@ -9,23 +9,35 @@
 
   Standard: nur Packs, die auf dem Server noch fehlen (Ordner mit fxmanifest.lua). Bereits vorhandene bleiben
   unberührt. Auf dem Server wird nie etwas gelöscht.
+  Mit -Sync (ASSETSYNC2 16.12.2026) wird der Server an den lokalen Ordner angeglichen: fehlende Packs hoch, und Packs,
+  die lokal gelöscht wurden, wandern auf dem Server nach ~/fivem/resources-backup/<Zeit>/ (nicht gelöscht, außerhalb
+  von resources – FiveM lädt sie nicht mehr). Vorher zeigt das Skript die Liste und fragt nach (-Yes: ohne Nachfrage).
+  Kleidungs-Packs werden dabei nie entfernt (Kleidungsnummern würden sich verschieben), außer mit -AllowClothes.
   Danach den Server in txAdmin neu starten.
 
 .PARAMETER Server   ubuntu@<VPS-IP>. Alternativ einmalig: $env:ISLANDV_VPS = 'ubuntu@<VPS-IP>'
 .PARAMETER Pack     Nur diese Packs (Ordnername), auch wenn sie schon auf dem Server sind – z. B. nach einer Änderung.
 .PARAMETER All      Alle lokalen Packs hochladen.
 .PARAMETER List     Nur anzeigen, was lokal und auf dem Server liegt; nichts hochladen.
+.PARAMETER Sync     Zusätzlich lokal gelöschte Packs auf dem Server in den Sicherungsordner verschieben.
+.PARAMETER Yes      Bei -Sync nicht nachfragen.
+.PARAMETER AllowClothes  Bei -Sync auch Kleidungs-Packs entfernen (verschiebt Kleidungsnummern – nur bewusst!).
 
 .EXAMPLE
   .\deploy\assets-upload.ps1 -Server ubuntu@1.2.3.4
 .EXAMPLE
   .\deploy\assets-upload.ps1 -Pack onx-evp-c-pack2
+.EXAMPLE
+  .\deploy\assets-upload.ps1 -Sync
 #>
 param(
     [string]$Server = $env:ISLANDV_VPS,
     [string[]]$Pack = @(),
     [switch]$All,
-    [switch]$List
+    [switch]$List,
+    [switch]$Sync,
+    [switch]$Yes,
+    [switch]$AllowClothes
 )
 $ErrorActionPreference = 'Stop'
 # -File übergibt eine Komma-Liste als einen Text – aufteilen
@@ -74,6 +86,45 @@ if ($List) {
     exit 0
 }
 
+# ---------- -Sync: lokal gelöschte Packs auf dem Server in den Sicherungsordner ----------
+$removed = 0
+if ($Sync) {
+    $gone = @($remote | Where-Object { $local -notcontains $_ })
+    # nur harmlose Pfade an die Shell (keine Anführungszeichen, kein ..)
+    $bad = @($gone | Where-Object { $_ -notmatch '^\[assets\]/[A-Za-z0-9_.\-\[\]/ ]+$' -or $_ -match '\.\.' })
+    if ($bad.Count) { throw "Ungewöhnliche Pfade auf dem Server, nichts verschoben: $($bad -join ', ')" }
+    $clothes = @($gone | Where-Object { $_ -like '[[]assets]/[[]clothes]/*' })
+    if ($clothes.Count -and -not $AllowClothes) {
+        Write-Host 'Kleidungs-Packs bleiben auf dem Server (sonst verschieben sich die Kleidungsnummern, siehe docs/ASSETS.md):' -ForegroundColor Yellow
+        $clothes | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+        $gone = @($gone | Where-Object { $clothes -notcontains $_ })
+    }
+    if ($gone.Count) {
+        $stamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
+        Write-Host "Lokal gelöscht – auf dem Server nach ~/fivem/resources-backup/$stamp verschieben ($($gone.Count)):" -ForegroundColor Cyan
+        $gone | ForEach-Object { Write-Host "  $_" }
+        $ok = $Yes
+        if (-not $ok) { $ok = (Read-Host 'Verschieben? (j/n)') -match '^[jJyY]' }
+        if ($ok) {
+            $cmds = @('set -e', "cd $remoteBase", "B=~/fivem/resources-backup/$stamp")
+            foreach ($p in $gone) {
+                $parent = ($p -split '/')[0..(($p -split '/').Count - 2)] -join '/'
+                $cmds += "mkdir -p `"`$B/$parent`""
+                $cmds += "mv '$p' `"`$B/$p`""
+                # leer gewordene Unterordner (z. B. [maps]/[paket]) aufräumen – nie die Kategorie selbst
+                $parts = $p -split '/'
+                for ($i = $parts.Count - 2; $i -ge 2; $i--) { $cmds += "rmdir '$(($parts[0..$i]) -join '/')' 2>/dev/null || true" }
+            }
+            & ssh $Server ($cmds -join '; ')
+            if ($LASTEXITCODE -ne 0) { throw "Verschieben auf dem Server fehlgeschlagen (ssh Exitcode $LASTEXITCODE)." }
+            $removed = $gone.Count
+            Write-Host "Verschoben: $removed Pack(s) nach ~/fivem/resources-backup/$stamp" -ForegroundColor Green
+        } else {
+            Write-Host 'Nichts verschoben.'
+        }
+    }
+}
+
 if ($All) {
     $selected = $local
 } elseif ($Pack.Count -gt 0) {
@@ -86,6 +137,7 @@ if ($All) {
 
 if ($selected.Count -eq 0) {
     Write-Host 'Nichts hochzuladen – alle Packs sind schon auf dem Server.' -ForegroundColor Green
+    if ($removed) { Write-Host 'Jetzt den Server in txAdmin neu starten.' -ForegroundColor Green }
     exit 0
 }
 

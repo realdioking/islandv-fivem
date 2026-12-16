@@ -11,6 +11,11 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Asset-Packs abgleichen, Legion-Map entfernt
+
+- Neu: `deploy/assets-upload.ps1 -Sync` – lokal gelöschte Packs werden auf dem VPS in `~/fivem/resources-backup/<Zeit>/` verschoben (nicht gelöscht), fehlende hochgeladen; Liste und Nachfrage vorher, Kleidungs-Packs geschützt (`-AllowClothes`).
+- Entfernt: Map-Pack `cfx-nteam-legion2` (mit `cfx-nteam-mapdata`) auf Wunsch des Betreibers – Clients blieben damit bei „Preloading collisions“ hängen (per `stop` in der txAdmin-Konsole eingegrenzt). Gesichert lokal unter `deploy/assets-template/_backup_2026-12-16/legion2-entfernt` und auf dem VPS unter `~/fivem/resources-backup/2026-12-16_16-59-26`.
+
 ## 16.12.2026 – Update-Hinweis liest im eigenen Ressourcenordner
 
 - Behoben: Der Update-Hinweis konnte seine Dateien nicht lesen („laufender Stand unbekannt“) und erzeugte alle 15 s eine Logzeile „Filesystem permission check … no device found“ – die FiveM-Sandbox blockiert Node-Lesezugriffe außerhalb der Ressourcen-Ordner. `update.sh` schreibt den Zustand jetzt als `update-status.txt` in den Ressourcenordner `islandv` des aktiven Release und legt in jedes Release `release-commit.txt`; der Server liest beides mit `LoadResourceFile`.
