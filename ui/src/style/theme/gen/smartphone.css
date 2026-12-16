@@ -1,53 +1,53 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/smartphone.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .sp_phone_bg_sub {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/smartphone.css – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone .sp_phone_bg_sub {
   background: rgba(var(--iv-surface-rgb), 0.9);
 }
-body.theme-new .sp_phone_sub_cat {
+body.theme-new-phone .sp_phone_sub_cat {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_cat2 {
+body.theme-new-phone .sp_phone_sub_cat2 {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_cat3 {
+body.theme-new-phone .sp_phone_sub_cat3 {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_add_c {
+body.theme-new-phone .sp_phone_add_c {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_line_c {
+body.theme-new-phone .sp_phone_sub_line_c {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_cat_alphabetic {
+body.theme-new-phone .sp_phone_sub_cat_alphabetic {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_cat_nav_l {
+body.theme-new-phone .sp_phone_sub_cat_nav_l {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_sub_cat_nav_r {
+body.theme-new-phone .sp_phone_sub_cat_nav_r {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_contact_input_edit {
+body.theme-new-phone .sp_phone_contact_input_edit {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_call_number_input {
+body.theme-new-phone .sp_phone_call_number_input {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_call_circle {
+body.theme-new-phone .sp_phone_call_circle {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_in_call_number {
+body.theme-new-phone .sp_phone_in_call_number {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_in_call_time {
+body.theme-new-phone .sp_phone_in_call_time {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .sp_phone_msg_emojibtn {
+body.theme-new-phone .sp_phone_msg_emojibtn {
   background-color: rgb(var(--iv-accent-rgb));
   background-color: rgba(var(--iv-accent-rgb), 0.16);
   background-image: none;
   border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
-body.theme-new .sp_phone_btn_confirm {
+body.theme-new-phone .sp_phone_btn_confirm {
   background: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.18);
   background-image: none;
@@ -56,14 +56,14 @@ body.theme-new .sp_phone_btn_confirm {
   text-shadow: none;
   border-radius: 0.72vh;
 }
-body.theme-new .sp_phone_btn_confirm:hover {
+body.theme-new-phone .sp_phone_btn_confirm:hover {
   background: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .smartphone_emoji_list {
+body.theme-new-phone .smartphone_emoji_list {
   background: rgb(var(--iv-accent-rgb));
   border: rgba(var(--iv-surface-rgb), 0.9) solid 2px;
 }

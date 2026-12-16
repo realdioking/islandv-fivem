@@ -1,8 +1,8 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/StaffRecords.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .sr_modal_body {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/StaffRecords.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .sr_modal_body {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.6);
 }
-body.theme-new .sr_title {
+body.theme-new-tablet .sr_title {
   color: rgb(var(--iv-accent-rgb));
 }

@@ -11,6 +11,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 16.12.2026 – Design je Bereich
+
+- Neu: /settings → Oberfläche: Smartphone, Tablet, Funkgerät und HUD lassen sich einzeln auf das alte oder neue Design stellen („Wie Gesamtdesign“, „Alt“, „Neu“). Standard bleibt „Wie Gesamtdesign“, es ändert sich also nichts, bis du umstellst. Die Umstellung gilt sofort für alle Spieler.
+
 ## 16.12.2026 – Handy: „Wo ist?“, Nummern blockieren, Klingeltöne
 
 - Neu: Handy-App „Wo ist?“ – Karte mit den Personen, die ihren Standort mit dir teilen (Umschalter Spiel/Sat/Print, Zoomen und Verschieben, Personenleiste unten), Reiter „Personen“ (Anfragen annehmen/ablehnen, Personen entfernen) und „Teilen“ (wem du deinen Standort freigibst, Freigabe entziehen, neue Freigabe per Nummer oder aus den Kontakten).

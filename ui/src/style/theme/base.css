@@ -1,14 +1,46 @@
 /* Phase 4 – neues Design: gemeinsame Grundlagen (nur mit body.theme-new aktiv) */
-body.theme-new {
+/*
+ * UIAREA 16.12.2026: Smartphone (.sp_pos, .pi_wrap), Tablet (.lap_pos) und Funkgerät (.radio_pos) folgen ihrer eigenen
+ * Design-Einstellung (body.theme-new-<bereich>, ui/src/theme-areas.mjs). Die Grundlagen gelten deshalb dort nur mit der
+ * Bereichsklasse; mit Gesamtdesign „Neu“ und Bereich „Alt“ bleibt der Bereich bei Schrift und Feldern des alten Designs.
+ */
+body.theme-new,
+body.theme-new-phone :is(.sp_pos, .pi_wrap),
+body.theme-new-tablet .lap_pos,
+body.theme-new-radio .radio_pos {
   font-family: var(--iv-font);
   -webkit-font-smoothing: antialiased;
 }
-body.theme-new ::-webkit-scrollbar { width: 6px; height: 6px; }
-body.theme-new ::-webkit-scrollbar-track { background: transparent; }
-body.theme-new ::-webkit-scrollbar-thumb { background: var(--iv-border-strong); border-radius: 3px; }
-body.theme-new input:not([type='range']):not([type='checkbox']),
-body.theme-new select,
-body.theme-new textarea {
+body.theme-new:not(.theme-new-phone) :is(.sp_pos, .pi_wrap),
+body.theme-new:not(.theme-new-tablet) .lap_pos,
+body.theme-new:not(.theme-new-radio) .radio_pos {
+  font-family: 'Open Sans', Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: auto;
+}
+body.theme-new :where(:not(.sp_pos *, .lap_pos *, .radio_pos *))::-webkit-scrollbar,
+body.theme-new-phone :where(.sp_pos) ::-webkit-scrollbar,
+body.theme-new-tablet :where(.lap_pos) ::-webkit-scrollbar,
+body.theme-new-radio :where(.radio_pos) ::-webkit-scrollbar { width: 6px; height: 6px; }
+body.theme-new :where(:not(.sp_pos *, .lap_pos *, .radio_pos *))::-webkit-scrollbar-track,
+body.theme-new-phone :where(.sp_pos) ::-webkit-scrollbar-track,
+body.theme-new-tablet :where(.lap_pos) ::-webkit-scrollbar-track,
+body.theme-new-radio :where(.radio_pos) ::-webkit-scrollbar-track { background: transparent; }
+body.theme-new :where(:not(.sp_pos *, .lap_pos *, .radio_pos *))::-webkit-scrollbar-thumb,
+body.theme-new-phone :where(.sp_pos) ::-webkit-scrollbar-thumb,
+body.theme-new-tablet :where(.lap_pos) ::-webkit-scrollbar-thumb,
+body.theme-new-radio :where(.radio_pos) ::-webkit-scrollbar-thumb { background: var(--iv-border-strong); border-radius: 3px; }
+body.theme-new input:not([type='range']):not([type='checkbox']):where(:not(.sp_pos *, .lap_pos *, .radio_pos *)),
+body.theme-new select:where(:not(.sp_pos *, .lap_pos *, .radio_pos *)),
+body.theme-new textarea:where(:not(.sp_pos *, .lap_pos *, .radio_pos *)),
+body.theme-new-phone :where(.sp_pos) input:not([type='range']):not([type='checkbox']),
+body.theme-new-phone :where(.sp_pos) select,
+body.theme-new-phone :where(.sp_pos) textarea,
+body.theme-new-tablet :where(.lap_pos) input:not([type='range']):not([type='checkbox']),
+body.theme-new-tablet :where(.lap_pos) select,
+body.theme-new-tablet :where(.lap_pos) textarea,
+body.theme-new-radio :where(.radio_pos) input:not([type='range']):not([type='checkbox']),
+body.theme-new-radio :where(.radio_pos) select,
+body.theme-new-radio :where(.radio_pos) textarea {
   background: var(--iv-surface-2);
   border: 1px solid var(--iv-border);
   border-radius: var(--iv-radius-s);
@@ -16,7 +48,19 @@ body.theme-new textarea {
   outline: none;
   transition: border-color 0.15s ease;
 }
-body.theme-new input:not([type='range']):not([type='checkbox']):focus,
-body.theme-new select:focus,
-body.theme-new textarea:focus { border-color: var(--iv-accent); }
-body.theme-new input[type='range'] { accent-color: var(--iv-accent); }
+body.theme-new input:not([type='range']):not([type='checkbox']):where(:not(.sp_pos *, .lap_pos *, .radio_pos *)):focus,
+body.theme-new select:where(:not(.sp_pos *, .lap_pos *, .radio_pos *)):focus,
+body.theme-new textarea:where(:not(.sp_pos *, .lap_pos *, .radio_pos *)):focus,
+body.theme-new-phone :where(.sp_pos) input:not([type='range']):not([type='checkbox']):focus,
+body.theme-new-phone :where(.sp_pos) select:focus,
+body.theme-new-phone :where(.sp_pos) textarea:focus,
+body.theme-new-tablet :where(.lap_pos) input:not([type='range']):not([type='checkbox']):focus,
+body.theme-new-tablet :where(.lap_pos) select:focus,
+body.theme-new-tablet :where(.lap_pos) textarea:focus,
+body.theme-new-radio :where(.radio_pos) input:not([type='range']):not([type='checkbox']):focus,
+body.theme-new-radio :where(.radio_pos) select:focus,
+body.theme-new-radio :where(.radio_pos) textarea:focus { border-color: var(--iv-accent); }
+body.theme-new input[type='range']:where(:not(.sp_pos *, .lap_pos *, .radio_pos *)),
+body.theme-new-phone :where(.sp_pos) input[type='range'],
+body.theme-new-tablet :where(.lap_pos) input[type='range'],
+body.theme-new-radio :where(.radio_pos) input[type='range'] { accent-color: var(--iv-accent); }

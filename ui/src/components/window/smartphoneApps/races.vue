@@ -256,12 +256,12 @@
 .rc_chip_on { background: #c0303f; color: #fff; }
 .rc_amount { color: #f5c542; font-size: 0.85vh; }
 /* Design „Neu“: Akzent aus den Theme-Tokens statt Rennrot */
-body.theme-new .rc_intro, body.theme-new .rc_head { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
-body.theme-new .rc_item { background: var(--iv-surface-2); border-left-color: var(--iv-accent); }
-body.theme-new .rc_btn, body.theme-new .rc_tab_on { background: var(--iv-accent); }
-body.theme-new .rc_row { background: var(--iv-surface-2); }
-body.theme-new .rc_head_season { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
-body.theme-new .rc_own, body.theme-new .rc_hint_box { background: var(--iv-surface-2); }
-body.theme-new .rc_chip { background: var(--iv-surface-2); }
-body.theme-new .rc_chip_on { background: var(--iv-accent); }
+body.theme-new-phone .rc_intro, body.theme-new-phone .rc_head { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
+body.theme-new-phone .rc_item { background: var(--iv-surface-2); border-left-color: var(--iv-accent); }
+body.theme-new-phone .rc_btn, body.theme-new-phone .rc_tab_on { background: var(--iv-accent); }
+body.theme-new-phone .rc_row { background: var(--iv-surface-2); }
+body.theme-new-phone .rc_head_season { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
+body.theme-new-phone .rc_own, body.theme-new-phone .rc_hint_box { background: var(--iv-surface-2); }
+body.theme-new-phone .rc_chip { background: var(--iv-surface-2); }
+body.theme-new-phone .rc_chip_on { background: var(--iv-accent); }
 </style>

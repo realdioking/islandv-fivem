@@ -1,19 +1,19 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/settings.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .st_tone_on {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/settings.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone .st_tone_on {
   background: rgba(var(--iv-accent-rgb), 0.35);
 }
-body.theme-new .st_tone_play {
+body.theme-new-phone .st_tone_play {
   background: rgba(var(--iv-accent-rgb), 0.85);
 }
-body.theme-new .st_tone_check {
+body.theme-new-phone .st_tone_check {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .st_empty {
+body.theme-new-phone .st_empty {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .st_block_nr {
+body.theme-new-phone .st_block_nr {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .st_unblock {
+body.theme-new-phone .st_unblock {
   background: rgba(var(--iv-danger-rgb), 0.8);
 }

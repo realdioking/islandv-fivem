@@ -1,5 +1,5 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_streifen.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .streifen_add_btn {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_streifen.css – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .streifen_add_btn {
   background: rgba(var(--iv-success-rgb), 0.4);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.6);
   color: rgb(var(--iv-success-rgb));
@@ -10,7 +10,7 @@ body.theme-new .streifen_add_btn {
   text-shadow: none;
   border-radius: 0.96vh;
 }
-body.theme-new .streifen_add_btn:hover {
+body.theme-new-tablet .streifen_add_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.6);
   border-color: rgba(var(--iv-success-rgb), 0.8);
   background: rgba(var(--iv-success-rgb), 0.3);
@@ -18,10 +18,10 @@ body.theme-new .streifen_add_btn:hover {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .streifen_list_header {
+body.theme-new-tablet .streifen_list_header {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .streifen_status_indicator.streifen_status_available {
+body.theme-new-tablet .streifen_status_indicator.streifen_status_available {
   background: rgba(var(--iv-success-rgb), 0.8);
   color: rgb(var(--iv-success-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-success-rgb), 0.6);
@@ -31,7 +31,7 @@ body.theme-new .streifen_status_indicator.streifen_status_available {
   color: var(--iv-success-light);
   text-shadow: none;
 }
-body.theme-new .streifen_status_indicator.streifen_status_unavailable {
+body.theme-new-tablet .streifen_status_indicator.streifen_status_unavailable {
   background: rgba(var(--iv-danger-rgb), 0.8);
   color: rgb(var(--iv-danger-rgb));
   box-shadow: 0 0 0.5vh rgba(var(--iv-danger-rgb), 0.6);
@@ -41,10 +41,10 @@ body.theme-new .streifen_status_indicator.streifen_status_unavailable {
   color: var(--iv-danger-light);
   text-shadow: none;
 }
-body.theme-new .streifen_btn_icon {
+body.theme-new-tablet .streifen_btn_icon {
   border-radius: 0.72vh;
 }
-body.theme-new .streifen_btn_icon_danger {
+body.theme-new-tablet .streifen_btn_icon_danger {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border-color: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
@@ -54,7 +54,7 @@ body.theme-new .streifen_btn_icon_danger {
   color: var(--iv-danger-light);
   text-shadow: none;
 }
-body.theme-new .streifen_btn_icon_danger:hover {
+body.theme-new-tablet .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
   background: rgba(var(--iv-danger-rgb), 0.3);
@@ -62,10 +62,10 @@ body.theme-new .streifen_btn_icon_danger:hover {
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_edit_btn {
+body.theme-new-tablet .streifen_edit_btn {
   border-radius: 0.72vh;
 }
-body.theme-new .streifen_btn {
+body.theme-new-tablet .streifen_btn {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-success-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
@@ -76,7 +76,7 @@ body.theme-new .streifen_btn {
   text-shadow: none;
   border-radius: 0.96vh;
 }
-body.theme-new .streifen_btn:hover {
+body.theme-new-tablet .streifen_btn:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
   border-color: rgba(var(--iv-success-rgb), 0.8);
   background: rgba(var(--iv-success-rgb), 0.3);
@@ -84,7 +84,7 @@ body.theme-new .streifen_btn:hover {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .streifen_btn_danger {
+body.theme-new-tablet .streifen_btn_danger {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border-color: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
@@ -94,7 +94,7 @@ body.theme-new .streifen_btn_danger {
   color: var(--iv-danger-light);
   text-shadow: none;
 }
-body.theme-new .streifen_btn_danger:hover {
+body.theme-new-tablet .streifen_btn_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
   background: rgba(var(--iv-danger-rgb), 0.3);
@@ -102,7 +102,7 @@ body.theme-new .streifen_btn_danger:hover {
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_btn_icon {
+body.theme-new-tablet .streifen_btn_icon {
   background: rgba(var(--iv-accent-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.5);
   color: rgb(var(--iv-text-rgb));
@@ -113,14 +113,14 @@ body.theme-new .streifen_btn_icon {
   text-shadow: none;
   border-radius: 0.72vh;
 }
-body.theme-new .streifen_btn_icon:hover {
+body.theme-new-tablet .streifen_btn_icon:hover {
   background: rgba(var(--iv-accent-rgb), 0.5);
   background: rgba(var(--iv-accent-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
   color: var(--iv-accent-light);
 }
-body.theme-new .streifen_btn_icon_danger {
+body.theme-new-tablet .streifen_btn_icon_danger {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border-color: rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
@@ -130,21 +130,21 @@ body.theme-new .streifen_btn_icon_danger {
   color: var(--iv-danger-light);
   text-shadow: none;
 }
-body.theme-new .streifen_btn_icon_danger:hover {
+body.theme-new-tablet .streifen_btn_icon_danger:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
   background: rgba(var(--iv-danger-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_status_btn {
+body.theme-new-tablet .streifen_status_btn {
   border-radius: 0.96vh;
 }
-body.theme-new .streifen_status_btn_green {
+body.theme-new-tablet .streifen_status_btn_green {
   border-color: rgba(var(--iv-success-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .streifen_status_btn_green:hover {
+body.theme-new-tablet .streifen_status_btn_green:hover {
   background: rgba(var(--iv-success-rgb), 0.2);
   border-color: rgba(var(--iv-success-rgb), 0.8);
   background: rgba(var(--iv-success-rgb), 0.3);
@@ -152,7 +152,7 @@ body.theme-new .streifen_status_btn_green:hover {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .streifen_status_btn_green.active {
+body.theme-new-tablet .streifen_status_btn_green.active {
   background: rgba(var(--iv-success-rgb), 0.4);
   border-color: rgba(var(--iv-success-rgb), 0.8);
   color: rgb(var(--iv-success-rgb));
@@ -162,11 +162,11 @@ body.theme-new .streifen_status_btn_green.active {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .streifen_status_btn_red {
+body.theme-new-tablet .streifen_status_btn_red {
   border-color: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .streifen_status_btn_red:hover {
+body.theme-new-tablet .streifen_status_btn_red:hover {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
   background: rgba(var(--iv-danger-rgb), 0.3);
@@ -174,7 +174,7 @@ body.theme-new .streifen_status_btn_red:hover {
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_status_btn_red.active {
+body.theme-new-tablet .streifen_status_btn_red.active {
   background: rgba(var(--iv-danger-rgb), 0.4);
   border-color: rgba(var(--iv-danger-rgb), 0.8);
   color: rgb(var(--iv-danger-rgb));
@@ -184,16 +184,16 @@ body.theme-new .streifen_status_btn_red.active {
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_member_header {
+body.theme-new-tablet .streifen_member_header {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .streifen_member_header i {
+body.theme-new-tablet .streifen_member_header i {
   color: rgba(var(--iv-accent-rgb), 0.8);
 }
-body.theme-new .streifen_member_name i {
+body.theme-new-tablet .streifen_member_name i {
   color: rgba(var(--iv-accent-rgb), 0.8);
 }
-body.theme-new .streifen_modal_close {
+body.theme-new-tablet .streifen_modal_close {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border: 0.15vh solid rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
@@ -204,51 +204,51 @@ body.theme-new .streifen_modal_close {
   text-shadow: none;
   border-radius: 0.72vh;
 }
-body.theme-new .streifen_modal_close:hover {
+body.theme-new-tablet .streifen_modal_close:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
   background: rgba(var(--iv-danger-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .streifen_modal_input_group label i {
+body.theme-new-tablet .streifen_modal_input_group label i {
   color: rgba(var(--iv-accent-rgb), 0.8);
 }
-body.theme-new .streifen_modal_input_group input {
+body.theme-new-tablet .streifen_modal_input_group input {
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
 }
-body.theme-new .streifen_modal_input_group input:focus {
+body.theme-new-tablet .streifen_modal_input_group input:focus {
   border-color: rgba(var(--iv-accent-rgb), 0.6);
 }
-body.theme-new .streifen_vehicle_select {
+body.theme-new-tablet .streifen_vehicle_select {
   border: 0.15vh solid rgba(var(--iv-accent-rgb), 0.3);
 }
-body.theme-new .streifen_vehicle_select:hover {
+body.theme-new-tablet .streifen_vehicle_select:hover {
   border-color: rgba(var(--iv-accent-rgb), 0.5);
 }
-body.theme-new .streifen_vehicle_select:focus {
+body.theme-new-tablet .streifen_vehicle_select:focus {
   border-color: rgba(var(--iv-accent-rgb), 0.8);
   box-shadow: 0 0 0.5vh rgba(var(--iv-accent-rgb), 0.3);
 }
-body.theme-new .streifen_list_scroll::-webkit-scrollbar-thumb,
-body.theme-new .streifen_detail_content::-webkit-scrollbar-thumb,
-body.theme-new .streifen_members_list::-webkit-scrollbar-thumb,
-body.theme-new .streifen_modal_body::-webkit-scrollbar-thumb {
+body.theme-new-tablet .streifen_list_scroll::-webkit-scrollbar-thumb,
+body.theme-new-tablet .streifen_detail_content::-webkit-scrollbar-thumb,
+body.theme-new-tablet .streifen_members_list::-webkit-scrollbar-thumb,
+body.theme-new-tablet .streifen_modal_body::-webkit-scrollbar-thumb {
   background: rgba(var(--iv-accent-rgb), 0.5);
 }
-body.theme-new .streifen_list_scroll::-webkit-scrollbar-thumb:hover,
-body.theme-new .streifen_detail_content::-webkit-scrollbar-thumb:hover,
-body.theme-new .streifen_members_list::-webkit-scrollbar-thumb:hover,
-body.theme-new .streifen_modal_body::-webkit-scrollbar-thumb:hover {
+body.theme-new-tablet .streifen_list_scroll::-webkit-scrollbar-thumb:hover,
+body.theme-new-tablet .streifen_detail_content::-webkit-scrollbar-thumb:hover,
+body.theme-new-tablet .streifen_members_list::-webkit-scrollbar-thumb:hover,
+body.theme-new-tablet .streifen_modal_body::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .streifen_member_rank {
+body.theme-new-tablet .streifen_member_rank {
   background: rgba(var(--iv-accent-rgb), 0.35);
 }
-body.theme-new .streifen_fraction_2 {
+body.theme-new-tablet .streifen_fraction_2 {
   background: rgba(var(--iv-accent-rgb), 0.9);
   border: 0.1vh solid rgb(var(--iv-accent-rgb));
 }
-body.theme-new .streifen_fraction_edge_2 {
+body.theme-new-tablet .streifen_fraction_edge_2 {
   box-shadow: inset 0.4vh 0 0 rgb(var(--iv-accent-rgb));
 }

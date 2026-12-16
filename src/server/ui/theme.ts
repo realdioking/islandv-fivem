@@ -4,7 +4,7 @@ import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
 import { players, type IvPlayer } from '../core/player';
-import { defineSetting, onSettingChange } from '../core/server-settings';
+import { defineSetting, onSettingChange, type ServerSetting } from '../core/server-settings';
 import { arg } from '../../shared/validation';
 
 /**
@@ -17,7 +17,11 @@ import { arg } from '../../shared/validation';
  *   Gespeicherte Spielerwahlen (`account_setting` `ui.theme`) bleiben unangetastet in der DB und werden weiter geladen
  *   (nur Speicher, keine Schreibzugriffe), damit sie beim Wiedereinschalten von `ui.playerChoice` sofort wieder gelten –
  *   Löschen wäre eine nicht rückgängig zu machende Datenänderung ohne Nutzen.
- * - Client: Event ui_setTheme(theme, preference, choice) → Klasse `theme-new` am <body> (ui/src/main.js uiTheme);
+ * - UIAREA 16.12.2026 (Betreiberwunsch): Smartphone, Tablet, Funkgerät und HUD lassen sich in /settings einzeln auf Alt
+ *   oder Neu stellen (`ui.theme.phone|tablet|radio|hud`). „Wie Gesamtdesign“ (Standard) folgt dem wirksamen Design des
+ *   Spielers (Server-Design oder seine Wahl); Alt/Neu gilt fest für alle. Der Client setzt je Bereich die Klasse
+ *   `theme-new-<bereich>` am <body>; die Styles dieser Bereiche hängen nur an dieser Klasse (scripts/gen-ui-theme.mjs).
+ * - Client: Event ui_setTheme(theme, preference, choice, areas) → Klasse `theme-new` am <body> (ui/src/main.js uiTheme);
  *   `choice` blendet die Design-Wahl im Handy ein/aus. Jede Änderung in /settings wird sofort an alle gesendet.
  */
 export type Theme = 'old' | 'new';
@@ -47,6 +51,29 @@ export const UI_PLAYER_CHOICE = defineSetting({
   default: false,
 });
 
+/** UIAREA: Bereiche mit eigener Design-Einstellung (Reihenfolge = Anzeige in /settings) */
+export const THEME_AREAS = ['phone', 'tablet', 'radio', 'hud'] as const;
+export type ThemeArea = (typeof THEME_AREAS)[number];
+const AREA_LABEL: Record<ThemeArea, string> = { phone: 'Smartphone', tablet: 'Tablet', radio: 'Funkgerät', hud: 'HUD' };
+export const UI_AREA_THEME = Object.fromEntries(
+  THEME_AREAS.map((a) => [
+    a,
+    defineSetting({
+      key: `ui.theme.${a}`,
+      label: `Oberfläche: Design ${AREA_LABEL[a]}`,
+      category: 'Oberfläche',
+      hint: `Gilt für alle Spieler (sofort). „Wie Gesamtdesign“ folgt dem Design oben bzw. der Spielerwahl; Alt/Neu stellt nur ${AREA_LABEL[a] === 'HUD' ? 'das HUD' : `das ${AREA_LABEL[a]}`} fest ein.`,
+      type: 'choice',
+      default: 'default',
+      choices: [
+        ['default', 'Wie Gesamtdesign'],
+        ['old', 'Alt'],
+        ['new', 'Neu'],
+      ],
+    }),
+  ]),
+) as Record<ThemeArea, ServerSetting<string>>;
+
 /** gespeicherte Wahl je Account (nur Online-Accounts im Speicher) */
 const prefs = new Map<number, ThemePreference>();
 
@@ -60,8 +87,19 @@ export function themeFor(accountId: number | null): Theme {
   return pref === 'default' ? (UI_DEFAULT_THEME.get() as Theme) : pref;
 }
 
+/** UIAREA: wirksames Design je Bereich (Einstellung Alt/Neu oder – bei „Wie Gesamtdesign“ – das Design des Spielers) */
+export function areaThemesFor(accountId: number | null): Record<ThemeArea, Theme> {
+  const base = themeFor(accountId);
+  const out = {} as Record<ThemeArea, Theme>;
+  for (const a of THEME_AREAS) {
+    const v = UI_AREA_THEME[a].get();
+    out[a] = v === 'old' || v === 'new' ? v : base;
+  }
+  return out;
+}
+
 function send(p: IvPlayer): void {
-  p.triggerEvent('ui_setTheme', themeFor(p.accountId), preferenceOf(p.accountId), playerChoiceAllowed());
+  p.triggerEvent('ui_setTheme', themeFor(p.accountId), preferenceOf(p.accountId), playerChoiceAllowed(), areaThemesFor(p.accountId));
 }
 
 export async function loadPreference(accountId: number): Promise<ThemePreference> {
@@ -110,6 +148,7 @@ export function registerUiTheme(): void {
   };
   onSettingChange(UI_DEFAULT_THEME.spec.key, sendAll);
   onSettingChange(UI_PLAYER_CHOICE.spec.key, sendAll);
+  for (const a of THEME_AREAS) onSettingChange(UI_AREA_THEME[a].spec.key, sendAll);
 
   onClient('ui_requestTheme', [], (p) => send(p));
   onClient('ui_setThemePreference', [arg.str(8, 1)] as const, async (p, value) => {

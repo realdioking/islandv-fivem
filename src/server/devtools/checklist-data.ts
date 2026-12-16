@@ -5423,6 +5423,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "81. Design je Bereich: Smartphone, Tablet, Funkgerät, HUD (16.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "hesrfz",
+       "text": "/settings → Oberfläche: vier neue Einträge „Design Smartphone/Tablet/Funkgerät/HUD“, alle auf „Wie Gesamtdesign“; ohne Änderung sieht alles aus wie vorher",
+       "done": false
+      },
+      {
+       "id": "mbkrtv",
+       "text": "Gesamtdesign Alt, Smartphone auf Neu → Handy im neuen Design (Island, Uhr-Widget, Apps), Tablet/Funk/HUD/Inventar bleiben alt; sofort ohne Relog",
+       "done": false
+      },
+      {
+       "id": "juwyoy",
+       "text": "Gesamtdesign Neu, Tablet auf Alt → Tablet im alten Design (Rahmen, Kacheln, Apps wie Akte/Streifen), Rest neu; Ein-/Ausfahren passt zum jeweiligen Design",
+       "done": false
+      },
+      {
+       "id": "1286w16",
+       "text": "Funkgerät einzeln Alt/Neu umstellen → nur das Funkgerät ändert sich",
+       "done": false
+      },
+      {
+       "id": "t4qkl0",
+       "text": "HUD einzeln Alt/Neu → HUD oben rechts (Geld, Funk, Uhrzeit, Essen/Trinken) wechselt, Benachrichtigungen folgen weiter dem Gesamtdesign",
+       "done": false
+      },
+      {
+       "id": "1iwr7fa",
+       "text": "Mit „Spieler dürfen Design wählen“ an: Spielerwahl wirkt nur auf Bereiche mit „Wie Gesamtdesign“",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

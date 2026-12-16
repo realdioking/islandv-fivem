@@ -1,5 +1,5 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/MemberStaffButtons.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .msb_btn {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/MemberStaffButtons.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .msb_btn {
   border: 1px solid rgba(var(--iv-accent-rgb), 0.6);
   background: rgba(var(--iv-accent-rgb), 0.25);
   background: rgba(var(--iv-accent-rgb), 0.18);
@@ -9,7 +9,7 @@ body.theme-new .msb_btn {
   text-shadow: none;
   border-radius: 0.96vh;
 }
-body.theme-new .msb_btn:hover {
+body.theme-new-tablet .msb_btn:hover {
   background: rgba(var(--iv-accent-rgb), 0.45);
   background: rgba(var(--iv-accent-rgb), 0.3);
   background-image: none;

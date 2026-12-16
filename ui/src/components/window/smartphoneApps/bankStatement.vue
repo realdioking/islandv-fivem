@@ -138,16 +138,16 @@ export default {
 .bst_phone .bst_amount.minus { color: #ff6b6b; }
 
 /* Design „Neu“ */
-body.theme-new .bst { gap: 0.6vh; font-size: 1.05vh; color: #fff; }
-body.theme-new .bst_chip { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.8vh; padding: 0.4vh 0.8vh; font-size: 1vh; color: rgba(255, 255, 255, 0.8); transition: background 0.15s ease; }
-body.theme-new .bst_chip.active { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.6); color: var(--iv-accent-light); }
-body.theme-new .bst_info { color: rgba(255, 255, 255, 0.5); font-size: 0.95vh; text-transform: uppercase; letter-spacing: 0.12vh; }
-body.theme-new .bst_empty { color: rgba(255, 255, 255, 0.5); padding: 2vh 0; }
-body.theme-new .bst_row { padding: 0.8vh 1vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: rgba(255, 255, 255, 0.03); }
-body.theme-new .bst_text { font-weight: 500; font-size: 1.1vh; }
-body.theme-new .bst_date { color: rgba(255, 255, 255, 0.45); font-size: 0.9vh; }
-body.theme-new .bst_amount { font-weight: 600; font-variant-numeric: tabular-nums; }
-body.theme-new .bst_amount.plus { color: var(--iv-success-light); }
-body.theme-new .bst_amount.minus { color: var(--iv-danger-light); }
-body.theme-new .bst_more { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: 0.9vh; padding: 0.7vh; color: var(--iv-text); }
+body.theme-new-phone .bst { gap: 0.6vh; font-size: 1.05vh; color: #fff; }
+body.theme-new-phone .bst_chip { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.8vh; padding: 0.4vh 0.8vh; font-size: 1vh; color: rgba(255, 255, 255, 0.8); transition: background 0.15s ease; }
+body.theme-new-phone .bst_chip.active { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.6); color: var(--iv-accent-light); }
+body.theme-new-phone .bst_info { color: rgba(255, 255, 255, 0.5); font-size: 0.95vh; text-transform: uppercase; letter-spacing: 0.12vh; }
+body.theme-new-phone .bst_empty { color: rgba(255, 255, 255, 0.5); padding: 2vh 0; }
+body.theme-new-phone .bst_row { padding: 0.8vh 1vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: rgba(255, 255, 255, 0.03); }
+body.theme-new-phone .bst_text { font-weight: 500; font-size: 1.1vh; }
+body.theme-new-phone .bst_date { color: rgba(255, 255, 255, 0.45); font-size: 0.9vh; }
+body.theme-new-phone .bst_amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+body.theme-new-phone .bst_amount.plus { color: var(--iv-success-light); }
+body.theme-new-phone .bst_amount.minus { color: var(--iv-danger-light); }
+body.theme-new-phone .bst_more { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: 0.9vh; padding: 0.7vh; color: var(--iv-text); }
 </style>

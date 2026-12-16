@@ -73,7 +73,7 @@
 
 /* Design „Neu“: gewählter Reiter (theme/laptop-apps.css setzt Reiter sonst durchsichtig). Ohne Bestandsfarbe – der
    Theme-Generator übernimmt die Regel nicht noch einmal. */
-body.theme-new #laptop .dapp_comp_nav_item.dapp_nav_active {
+body.theme-new-tablet #laptop .dapp_comp_nav_item.dapp_nav_active {
     color: #fff;
     background: rgba(255, 255, 255, 0.06);
     border-bottom-color: rgb(var(--iv-accent-rgb));

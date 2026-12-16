@@ -206,7 +206,7 @@
 .cmp_amount { color: #ffb340; font-size: 0.85vh; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/competitions.css"></style>
-<!-- SEASON 14.12.2026: Design „Neu“ für die neuen Elemente (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<!-- SEASON 14.12.2026: Design „Neu“ für die neuen Elemente (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
-body.theme-new .cmp_card_last { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
+body.theme-new-phone .cmp_card_last { background: linear-gradient(135deg, var(--iv-accent) 0%, var(--iv-surface-3) 100%); }
 </style>

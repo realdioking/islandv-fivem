@@ -13,17 +13,22 @@
  *
  * Spezifität: `body.theme-new .x[data-v-…]` schlägt `.x[data-v-…]` immer. `!important` wird übernommen.
  *
+ * UIAREA 16.12.2026: Smartphone, Tablet, Funkgerät und HUD haben eine eigene Design-Einstellung (ui/src/theme-areas.mjs).
+ * Regeln aus Stylesheets, die nur Komponenten eines Bereichs einbinden, und aus den Blöcken dieser Komponenten hängen
+ * an `body.theme-new-<bereich>` statt an `body.theme-new`.
+ *
  * Aufruf: node scripts/gen-ui-theme.mjs        → schreibt gen/ und ergänzt die <style>-Zeilen in den Komponenten
  *         node scripts/gen-ui-theme.mjs --check → Exit 1, wenn etwas veraltet ist (Test)
  */
 import { createRequire } from 'node:module';
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(join(root, 'ui', 'package.json'));
 const postcss = require('postcss');
+const { areaOfComponent, THEME_AREA_STYLES } = await import(pathToFileURL(join(root, 'ui', 'src', 'theme-areas.mjs')).href);
 
 const STYLE_DIR = join(root, 'ui', 'src', 'style');
 const GEN_DIR = join(STYLE_DIR, 'theme', 'gen');
@@ -69,11 +74,14 @@ export function mapValue(value) {
   return hit ? out : null;
 }
 
-function prefix(selector) {
+/** Body-Klasse des neuen Designs: Gesamtdesign oder ein Bereich (UIAREA) */
+export const themeClass = (area) => (area ? `theme-new-${area}` : 'theme-new');
+
+function prefix(selector, cls = 'theme-new') {
   const s = selector.trim();
   if (/^(html|:root)\b/.test(s)) return null;
-  if (/^body\b/.test(s)) return s.replace(/^body/, 'body.theme-new');
-  return `body.theme-new ${s}`;
+  if (/^body\b/.test(s)) return s.replace(/^body/, `body.${cls}`);
+  return `body.${cls} ${s}`;
 }
 
 function cssFiles(dir) {
@@ -194,7 +202,7 @@ function tinted(fam, alpha) {
 }
 
 /** Theme-CSS für eine alte Datei (leer = keine Palettenfarbe darin) */
-export function themeFor(source) {
+export function themeFor(source, cls = 'theme-new') {
   const ast = postcss.parse(source);
   const chunk = [];
   // Bestand: Fläche und Schrift oft in derselben Farbfamilie (Grün auf Grün) – im neuen Design unlesbar und grell.
@@ -228,7 +236,7 @@ export function themeFor(source) {
     const roles = roleDecls(rule, tintedSet);
     if (roles.length && (decls.length || roles.some((r) => r.includes('border-radius')))) decls.push(...roles);
     if (!decls.length) return;
-    const sels = rule.selectors.map(prefix).filter(Boolean);
+    const sels = rule.selectors.map((s) => prefix(s, cls)).filter(Boolean);
     if (!sels.length) return;
     let css = `${sels.join(',\n')} {\n${decls.join('\n')}\n}`;
     for (const m of media) css = `${m} {\n${css}\n}`;
@@ -237,7 +245,7 @@ export function themeFor(source) {
   return chunk;
 }
 
-const HEADER = (rel) => `/* Generiert von scripts/gen-ui-theme.mjs aus style/${rel} – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */\n`;
+const HEADER = (rel, cls = 'theme-new') => `/* Generiert von scripts/gen-ui-theme.mjs aus style/${rel} – nicht von Hand bearbeiten. Nur mit body.${cls} aktiv. */\n`;
 
 function vueFiles(dir) {
   const out = [];
@@ -274,18 +282,35 @@ export function injectThemeStyles(text, themed) {
 }
 
 /** Alle Ausgaben berechnen: Map Pfad → Inhalt (gen/-Dateien und geänderte Komponenten) */
+/** UIAREA: Stylesheet (relativ zu style/) → Bereich, wenn es ausschließlich Komponenten eines Bereichs einbinden, sonst null */
+export function styleAreas() {
+  const users = new Map();
+  for (const vue of vueFiles(COMPONENT_DIR)) {
+    const area = areaOfComponent(relative(COMPONENT_DIR, vue).replace(/\\/g, '/'));
+    for (const m of readFileSync(vue, 'utf8').matchAll(/style\/([^"'\s]+\.css)/g)) {
+      if (!users.has(m[1])) users.set(m[1], new Set());
+      users.get(m[1]).add(area);
+    }
+  }
+  const out = new Map(Object.entries(THEME_AREA_STYLES));
+  for (const [rel, set] of users) if (!out.has(rel)) out.set(rel, set.size === 1 ? [...set][0] : null);
+  return out;
+}
+
 export function generate() {
   const files = new Map();
   const themed = new Map();
+  const areas = styleAreas();
   let rules = 0;
   for (const file of cssFiles(STYLE_DIR)) {
     const rel = relative(STYLE_DIR, file).replace(/\\/g, '/');
-    const chunk = themeFor(readFileSync(file, 'utf8'));
+    const cls = themeClass(areas.get(rel) ?? null);
+    const chunk = themeFor(readFileSync(file, 'utf8'), cls);
     const list = [];
     if (chunk.length) {
       list.push(`theme/gen/${rel}`);
       rules += chunk.length;
-      files.set(join(GEN_DIR, rel), HEADER(rel) + chunk.join('\n') + '\n');
+      files.set(join(GEN_DIR, rel), HEADER(rel, cls) + chunk.join('\n') + '\n');
     }
     if (existsSync(join(HAND_DIR, rel))) list.push(`theme/windows/${rel}`);
     if (list.length) themed.set(rel, list);
@@ -298,13 +323,14 @@ export function generate() {
     const relVue = relative(COMPONENT_DIR, vue).replace(/\\/g, '/');
     // Blöcke, die selbst schon Theme-Regeln sind (body.theme-new …), gehören zum neuen Design – nicht erneut umsetzen
     const inline = [...next.matchAll(INLINE_STYLE)].filter((m) => !m[2].includes('body.theme-new'));
-    const chunks = inline.map((m) => themeFor(m[2]));
+    const cls = themeClass(areaOfComponent(relVue));
+    const chunks = inline.map((m) => themeFor(m[2], cls));
     if (chunks.some((c) => c.length)) {
       const rel = `components/${relVue.replace(/\.vue$/, '.css')}`;
       const target = join(GEN_DIR, rel);
       const all = chunks.flat();
       rules += all.length;
-      files.set(target, HEADER(`../components/${relVue}`) + all.join('\n') + '\n');
+      files.set(target, HEADER(`../components/${relVue}`, cls) + all.join('\n') + '\n');
       const src = relative(dirname(vue), target).replace(/\\/g, '/');
       // hinter dem letzten Block mit Treffern; Attribute (scoped …) wie dort
       const last = inline[chunks.map((c) => c.length > 0).lastIndexOf(true)];

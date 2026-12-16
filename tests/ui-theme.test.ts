@@ -109,20 +109,20 @@ describe('Design Neu/Alt', () => {
   it('Server-Standard ist „alt“; Spieler ohne Wahl folgen dem Standard, auch wenn er geändert wird', async () => {
     await hooks.characterLoaded.run(players.get(1));
     await new Promise((r) => setTimeout(r, 0));
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['old', 'default', false]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
     emitted.length = 0;
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'default', false]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'default', false]);
     await S.setSetting(fakeDb, 'ui.defaultTheme', null, 1);
   });
   it('/design speichert je Account (nur mit Freigabe ui.playerChoice); eigene Wahl bleibt bei geändertem Standard', async () => {
     await S.setSetting(fakeDb, 'ui.playerChoice', 'true', 1);
     await run(2, '/design neu');
     expect(accountSetting.get('20|ui.theme')).toBe('new');
-    expect(to(2, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'new', true]);
+    expect(to(2, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'new', true]);
     emitted.length = 0;
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'old', 1);
-    expect(to(2, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'new', true]);
+    expect(to(2, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'new', true]);
     T.resetThemePrefs();
     expect(await T.loadPreference(20)).toBe('new');
     await run(2, '/design standard');
@@ -156,7 +156,7 @@ describe('Design serverweit über /settings (UI-ALT 15.12.2026)', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(T.storedPreferenceOf(10)).toBe('new');
     expect(T.preferenceOf(10)).toBe('default');
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['old', 'default', false]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
     expect(accountSetting.get('10|ui.theme')).toBe('new');
   });
   it('Umstellen in /settings schaltet alle verbundenen Clients sofort um – auch mit abweichender Spielerwahl', async () => {
@@ -164,22 +164,109 @@ describe('Design serverweit über /settings (UI-ALT 15.12.2026)', () => {
     await T.loadPreference(10);
     emitted.length = 0;
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'default', false]);
-    expect(to(2, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'default', false]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'default', false]);
+    expect(to(2, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'default', false]);
     // Freigabe an → gespeicherte Wahl gilt sofort wieder
     await S.setSetting(fakeDb, 'ui.playerChoice', 'true', 1);
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['old', 'old', true]);
-    expect(to(2, 'ui_setTheme').at(-1)!.args).toEqual(['new', 'default', true]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'old', true]);
+    expect(to(2, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['new', 'default', true]);
   });
   it('ohne Freigabe: Handy-Event und /design schreiben nichts', async () => {
     const h = handlers.get('ui_setThemePreference')![0]!;
     (globalThis as Record<string, unknown>).source = 1;
     await h('neu');
     expect(accountSetting.has('10|ui.theme')).toBe(false);
-    expect(to(1, 'ui_setTheme').at(-1)!.args).toEqual(['old', 'default', false]);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
     await run(2, '/design neu');
     expect(accountSetting.has('20|ui.theme')).toBe(false);
     expect(T.themeFor(20)).toBe('old');
+  });
+});
+
+describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, HUD)', () => {
+  const areas = (src: number) => to(src, 'ui_setTheme').at(-1)!.args[3];
+  const ui = (p: string) => readFileSync(new URL('../ui/src/' + p, import.meta.url), 'utf8');
+  it('vier Einstellungen in „Oberfläche“, Standard „Wie Gesamtdesign“', () => {
+    for (const a of ['phone', 'tablet', 'radio', 'hud']) {
+      const spec = S.settingSpec(`ui.theme.${a}`)!;
+      expect(spec.category).toBe('Oberfläche');
+      expect(spec.default).toBe('default');
+      expect(S.currentValue(`ui.theme.${a}`)).toBe('default');
+    }
+    expect(S.settingSpec('ui.theme.radio')!.label).toBe('Oberfläche: Design Funkgerät');
+  });
+  it('„Wie Gesamtdesign“ folgt dem wirksamen Design; Alt/Neu je Bereich gilt fest und wird sofort an alle gesendet', async () => {
+    await S.setSetting(fakeDb, 'ui.playerChoice', null, 1);
+    await S.setSetting(fakeDb, 'ui.defaultTheme', 'old', 1);
+    expect(areas(1)).toEqual({ phone: 'old', tablet: 'old', radio: 'old', hud: 'old' });
+    emitted.length = 0;
+    await S.setSetting(fakeDb, 'ui.theme.phone', 'new', 1);
+    expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
+    expect(areas(2)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
+    await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
+    await S.setSetting(fakeDb, 'ui.theme.hud', 'old', 1);
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'new', radio: 'new', hud: 'old' });
+    // Spielerwahl (mit Freigabe) gilt für „Wie Gesamtdesign“, nicht für fest eingestellte Bereiche
+    await S.setSetting(fakeDb, 'ui.playerChoice', 'true', 1);
+    accountSetting.set('10|ui.theme', 'old');
+    await T.loadPreference(10);
+    expect(T.areaThemesFor(10)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old' });
+    expect(await S.setSetting(fakeDb, 'ui.theme.tablet', 'bunt', 1)).toHaveProperty('error');
+    expect(S.currentValue('ui.theme.tablet')).toBe('default');
+    for (const k of ['ui.theme.phone', 'ui.theme.hud', 'ui.defaultTheme', 'ui.playerChoice']) await S.setSetting(fakeDb, k, null, 1);
+    accountSetting.delete('10|ui.theme');
+    await T.loadPreference(10);
+  });
+  it('UI: main.js setzt theme-new-<bereich>, Bereichs-Komponenten und -Styles hängen nur an ihrer Klasse', async () => {
+    const main = ui('main.js');
+    expect(main).toContain("document.body.classList.toggle('theme-new-' + a, v === 'new')");
+    expect(main).toContain("import { THEME_AREAS } from './theme-areas.mjs'");
+    const { areaOfComponent } = await import('../ui/src/theme-areas.mjs');
+    expect(areaOfComponent('window/smartphoneApps/contact.vue')).toBe('phone');
+    expect(areaOfComponent('window/laptopApps/AKTE.vue')).toBe('tablet');
+    expect(areaOfComponent('window/Funk.vue')).toBe('radio');
+    expect(areaOfComponent('hud/Stats.vue')).toBe('hud');
+    expect(areaOfComponent('window/Inventory.vue')).toBeNull();
+    const { readdirSync, statSync } = await import('node:fs');
+    const { join, relative } = await import('node:path');
+    const base = new URL('../ui/src/components/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+    let checked = 0;
+    for (const f of walk(base).filter((p) => p.endsWith('.vue'))) {
+      const rel = relative(base, f).replace(/\\/g, '/');
+      const area = areaOfComponent(rel);
+      if (!area) continue;
+      const src = readFileSync(f, 'utf8');
+      expect(src, rel).not.toMatch(/\.theme-new(?![-\w])/);
+      expect(src, rel).not.toContain('$theme.current');
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(40);
+    const { styleAreas } = await import('../scripts/gen-ui-theme.mjs');
+    const sa = styleAreas();
+    expect(sa.get('smartphone.css')).toBe('phone');
+    expect(sa.get('radio.css')).toBe('radio');
+    expect(sa.get('hud.css')).toBe('hud');
+    expect(sa.get('laptop_akte.css')).toBe('tablet');
+    expect(sa.get('inventory.css')).toBeNull();
+    for (const [rel, area] of sa) {
+      if (!area || rel.startsWith('theme/gen/')) continue;
+      let css = '';
+      try { css = ui('style/' + rel); } catch { continue; }
+      expect(css, rel).not.toMatch(/\.theme-new(?![-\w])/);
+    }
+    expect(ui('style/theme/gen/smartphone.css')).toContain('body.theme-new-phone ');
+    expect(ui('style/theme/gen/smartphone.css')).not.toMatch(/body\.theme-new /);
+    expect(ui('components/window/Window.vue')).toContain('document.body.classList.contains("theme-new-" + slide.dataset.slide)');
+    // Grundlagen: Bereiche ausgenommen, eigene Regeln je Bereich (Spezifität wie zuvor über :where)
+    const base2 = ui('style/theme/base.css');
+    expect(base2).toContain("body.theme-new select:where(:not(.sp_pos *, .lap_pos *, .radio_pos *))");
+    expect(base2).toContain('body.theme-new-phone :where(.sp_pos) select');
+  });
+  it('Client reicht die Bereiche an die UI weiter', () => {
+    const nui = readFileSync(new URL('../src/client/core/nui.ts', import.meta.url), 'utf8');
+    expect(nui).toContain("callComponent('uiTheme', 'set', [String(theme), String(preference), choice === true, areas && typeof areas === 'object' ? areas : {}], true)");
   });
 });
 
@@ -310,7 +397,8 @@ describe('Design „Alt“ für Fenster ohne Bestandsvorbild (UI-ALT 15.12.2026)
       let rules = 0;
       root.walkRules((r) => {
         rules++;
-        for (const sel of r.selectors) expect(sel.trim(), css).toMatch(/^body:not\(\.theme-new\) /);
+        // UIAREA: Alt-Stylesheets der Bereiche (Handy) hängen an der Bereichsklasse
+        for (const sel of r.selectors) expect(sel.trim(), css).toMatch(/^body:not\(\.theme-new(-phone|-tablet|-radio|-hud)?\) /);
       });
       expect(rules, css).toBeGreaterThan(0);
     }

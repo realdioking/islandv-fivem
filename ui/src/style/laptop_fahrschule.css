@@ -544,6 +544,6 @@
     padding-bottom: 1vh;
 }
 /* Neues Design: höhere Kopfleiste (5vh) und Reiter (3,8vh) */
-body.theme-new #laptop .fs_givelic_view {
+body.theme-new-tablet #laptop .fs_givelic_view {
     height: calc(66vh - 5vh - 3.8vh - 4vh);
 }

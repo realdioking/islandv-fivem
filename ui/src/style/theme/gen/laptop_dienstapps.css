@@ -1,41 +1,41 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_dienstapps.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .dapp_comp_top_bar {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_dienstapps.css – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .dapp_comp_top_bar {
   background: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_comp_title {
+body.theme-new-tablet .dapp_comp_title {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_comp_nav_item.dapp_nav_active {
+body.theme-new-tablet .dapp_comp_nav_item.dapp_nav_active {
   box-shadow: inset 0 -0.25vh 0 rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_islandv .dapp_comp_content_home {
+body.theme-new-tablet .dapp_islandv .dapp_comp_content_home {
   background-color: rgb(var(--iv-surface-rgb));
 }
-body.theme-new .dapp_islandv .dapp_comp_top_bar {
+body.theme-new-tablet .dapp_islandv .dapp_comp_top_bar {
   background-color: rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .dapp_islandv .dapp_comp_sub_bar {
+body.theme-new-tablet .dapp_islandv .dapp_comp_sub_bar {
   background: rgba(var(--iv-accent-rgb), 0.7);
   background-color: rgba(var(--iv-accent-rgb), 0.16);
   background-image: none;
   border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
-body.theme-new .dapp_islandv .dapp_comp_nav_item.dapp_nav_active {
+body.theme-new-tablet .dapp_islandv .dapp_comp_nav_item.dapp_nav_active {
   box-shadow: inset 0 -0.25vh 0 rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_islandv .dapp_comp_nav_item_i {
+body.theme-new-tablet .dapp_islandv .dapp_comp_nav_item_i {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .dapp_f2 .dapp_comp_top_bar {
+body.theme-new-tablet .dapp_f2 .dapp_comp_top_bar {
   background-color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_f2 .dapp_comp_title {
+body.theme-new-tablet .dapp_f2 .dapp_comp_title {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_f3 .dapp_comp_title {
+body.theme-new-tablet .dapp_f3 .dapp_comp_title {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_f2 {
+body.theme-new-tablet .dapp_f2 {
   --streifen-primary-color: rgb(var(--iv-accent-rgb));
   --streifen-primary-rgba: rgba(var(--iv-accent-rgb), 0.7);
   --streifen-primary-light: rgba(var(--iv-accent-rgb), 0.3);
@@ -47,7 +47,7 @@ body.theme-new .dapp_f2 {
   --akte-primary-border: rgba(var(--iv-accent-rgb), 0.5);
   --akte-primary-text: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dapp_f3 {
+body.theme-new-tablet .dapp_f3 {
   --streifen-primary-text: rgb(var(--iv-accent-rgb));
   --akte-primary-text: rgb(var(--iv-accent-rgb));
 }

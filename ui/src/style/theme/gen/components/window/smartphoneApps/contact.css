@@ -1,37 +1,37 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/contact.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .ct_fav_mark {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/contact.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone .ct_fav_mark {
   color: rgb(var(--iv-warn-rgb));
 }
-body.theme-new .ct_avatar {
+body.theme-new-phone .ct_avatar {
   background: rgba(var(--iv-accent-rgb), 0.85);
 }
-body.theme-new .ct_number {
+body.theme-new-phone .ct_number {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .ct_tile_icon {
+body.theme-new-phone .ct_tile_icon {
   color: rgb(var(--iv-text-rgb));
   background: rgba(var(--iv-accent-rgb), 0.45);
 }
-body.theme-new .ct_tile_on .ct_tile_icon {
+body.theme-new-phone .ct_tile_on .ct_tile_icon {
   color: rgb(var(--iv-warn-rgb));
 }
-body.theme-new .ct_row_icon {
+body.theme-new-phone .ct_row_icon {
   color: rgb(var(--iv-text-rgb));
   background: rgba(var(--iv-accent-rgb), 0.45);
 }
-body.theme-new .ct_row_icon_muted {
+body.theme-new-phone .ct_row_icon_muted {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .ct_row_sub {
+body.theme-new-phone .ct_row_sub {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .ct_row_arrow {
+body.theme-new-phone .ct_row_arrow {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .ct_danger .ct_row_title {
+body.theme-new-phone .ct_danger .ct_row_title {
   color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .ct_danger .ct_row_icon {
+body.theme-new-phone .ct_danger .ct_row_icon {
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.35);
   background: rgba(var(--iv-danger-rgb), 0.18);

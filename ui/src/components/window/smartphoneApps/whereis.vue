@@ -356,28 +356,28 @@
 .wi_badge { display: inline-block; min-width: 1.4vh; margin-left: 0.3vh; padding: 0 0.3vh; border-radius: 0.7vh; font-size: 0.8vh; line-height: 1.4vh; text-align: center; color: #fff; background: #c73232; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/whereis.css"></style>
-<!-- Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<!-- Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
-body.theme-new .sp_phone_content_sub.wi_list { bottom: 5.9vh; -webkit-mask-image: none; }
-body.theme-new .wi_map { background: var(--iv-bg); }
-body.theme-new .wi_styles { border-radius: 1.4vh; background: rgba(var(--iv-surface-rgb), 0.85); }
-body.theme-new .wi_style { border-radius: 1.2vh; color: var(--iv-muted); }
-body.theme-new .wi_style_on { background: var(--iv-accent); color: #fff; }
-body.theme-new .wi_zoom_btn { border-radius: 0.9vh; background: rgba(var(--iv-surface-rgb), 0.85); }
-body.theme-new .wi_pin_sel .wi_pin_avatar, body.theme-new .wi_chip_sel { border-color: var(--iv-accent); }
-body.theme-new .wi_self { background: var(--iv-accent); box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3); }
-body.theme-new .wi_chips { background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent); }
-body.theme-new .wi_chip { border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.9); }
-body.theme-new .wi_chip_state, body.theme-new .wi_row_sub, body.theme-new .wi_chips_empty, body.theme-new .wi_section, body.theme-new .wi_empty { color: var(--iv-muted); }
-body.theme-new .wi_state_on { color: var(--iv-success-light); }
-body.theme-new .wi_state_nosignal { color: var(--iv-warn-light); }
-body.theme-new .wi_row { border-radius: 1.2vh; border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
-body.theme-new .wi_btn { border-radius: 0.9vh; background: rgba(var(--iv-text-rgb), 0.12); }
-body.theme-new .wi_btn_ok { background: var(--iv-accent); }
-body.theme-new .wi_btn_no { background: rgba(var(--iv-danger-rgb), 0.85); }
-body.theme-new .wi_input { border-radius: 0.9vh; border-color: var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
-body.theme-new .wi_tabs { border-top-color: var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.92); }
-body.theme-new .wi_tab { color: var(--iv-muted); }
-body.theme-new .wi_tab_on, body.theme-new .wi_tab_on i { color: var(--iv-accent); }
-body.theme-new .wi_badge { background: var(--iv-danger); }
+body.theme-new-phone .sp_phone_content_sub.wi_list { bottom: 5.9vh; -webkit-mask-image: none; }
+body.theme-new-phone .wi_map { background: var(--iv-bg); }
+body.theme-new-phone .wi_styles { border-radius: 1.4vh; background: rgba(var(--iv-surface-rgb), 0.85); }
+body.theme-new-phone .wi_style { border-radius: 1.2vh; color: var(--iv-muted); }
+body.theme-new-phone .wi_style_on { background: var(--iv-accent); color: #fff; }
+body.theme-new-phone .wi_zoom_btn { border-radius: 0.9vh; background: rgba(var(--iv-surface-rgb), 0.85); }
+body.theme-new-phone .wi_pin_sel .wi_pin_avatar, body.theme-new-phone .wi_chip_sel { border-color: var(--iv-accent); }
+body.theme-new-phone .wi_self { background: var(--iv-accent); box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3); }
+body.theme-new-phone .wi_chips { background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent); }
+body.theme-new-phone .wi_chip { border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.9); }
+body.theme-new-phone .wi_chip_state, body.theme-new-phone .wi_row_sub, body.theme-new-phone .wi_chips_empty, body.theme-new-phone .wi_section, body.theme-new-phone .wi_empty { color: var(--iv-muted); }
+body.theme-new-phone .wi_state_on { color: var(--iv-success-light); }
+body.theme-new-phone .wi_state_nosignal { color: var(--iv-warn-light); }
+body.theme-new-phone .wi_row { border-radius: 1.2vh; border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
+body.theme-new-phone .wi_btn { border-radius: 0.9vh; background: rgba(var(--iv-text-rgb), 0.12); }
+body.theme-new-phone .wi_btn_ok { background: var(--iv-accent); }
+body.theme-new-phone .wi_btn_no { background: rgba(var(--iv-danger-rgb), 0.85); }
+body.theme-new-phone .wi_input { border-radius: 0.9vh; border-color: var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
+body.theme-new-phone .wi_tabs { border-top-color: var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.92); }
+body.theme-new-phone .wi_tab { color: var(--iv-muted); }
+body.theme-new-phone .wi_tab_on, body.theme-new-phone .wi_tab_on i { color: var(--iv-accent); }
+body.theme-new-phone .wi_badge { background: var(--iv-danger); }
 </style>

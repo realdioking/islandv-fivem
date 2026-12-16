@@ -373,22 +373,22 @@
 	.so_refresh { background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.8); border: 0; border-radius: 0.3vh; padding: 0.6vh 1.2vh; font-size: 1.15vh; cursor: pointer; }
 	.so_refresh:hover { background: rgba(0, 0, 0, 0.5); color: #fff; }
 	/* Design „Neu“: Flächen und Akzent aus den Theme-Variablen */
-	body.theme-new .so_card, body.theme-new .so_table { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
-	body.theme-new .so_card { border-left-width: 4px; }
-	body.theme-new .so_row_head { background: var(--iv-surface-2); color: var(--iv-muted); }
-	body.theme-new .so_row { border-bottom: 1px solid var(--iv-border); }
-	body.theme-new .so_card_head, body.theme-new .so_card_sub, body.theme-new .so_foot, body.theme-new .so_ls_num { color: var(--iv-muted); }
-	body.theme-new .so_refresh { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
-	body.theme-new .so_refresh:hover { border-color: rgb(var(--iv-accent-rgb)); }
-	body.theme-new .so_btn, body.theme-new .so_lvl { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
-	body.theme-new .so_btn:hover, body.theme-new .so_lvl:hover:not(:disabled) { border-color: rgb(var(--iv-accent-rgb)); }
-	body.theme-new .so_btn_on { background: rgba(79, 130, 111, 0.85); color: #fff; }
-	body.theme-new .so_btn_off { background: rgba(130, 79, 79, 0.85); color: #fff; }
-	body.theme-new .so_lvl_active { color: #fff; border-color: transparent; }
-	body.theme-new .so_lvl_active.so_lvl1 { background: #c0392b; } body.theme-new .so_lvl_active.so_lvl2 { background: #d35400; } body.theme-new .so_lvl_active.so_lvl3 { background: #b99c2c; }
-	body.theme-new .so_lvl_active.so_lvl4 { background: #2f6f93; } body.theme-new .so_lvl_active.so_lvl5 { background: #4f826f; }
-	body.theme-new .so_modal_box { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
-	body.theme-new .so_modal_text { color: var(--iv-muted); }
+	body.theme-new-tablet .so_card, body.theme-new-tablet .so_table { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
+	body.theme-new-tablet .so_card { border-left-width: 4px; }
+	body.theme-new-tablet .so_row_head { background: var(--iv-surface-2); color: var(--iv-muted); }
+	body.theme-new-tablet .so_row { border-bottom: 1px solid var(--iv-border); }
+	body.theme-new-tablet .so_card_head, body.theme-new-tablet .so_card_sub, body.theme-new-tablet .so_foot, body.theme-new-tablet .so_ls_num { color: var(--iv-muted); }
+	body.theme-new-tablet .so_refresh { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
+	body.theme-new-tablet .so_refresh:hover { border-color: rgb(var(--iv-accent-rgb)); }
+	body.theme-new-tablet .so_btn, body.theme-new-tablet .so_lvl { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
+	body.theme-new-tablet .so_btn:hover, body.theme-new-tablet .so_lvl:hover:not(:disabled) { border-color: rgb(var(--iv-accent-rgb)); }
+	body.theme-new-tablet .so_btn_on { background: rgba(79, 130, 111, 0.85); color: #fff; }
+	body.theme-new-tablet .so_btn_off { background: rgba(130, 79, 79, 0.85); color: #fff; }
+	body.theme-new-tablet .so_lvl_active { color: #fff; border-color: transparent; }
+	body.theme-new-tablet .so_lvl_active.so_lvl1 { background: #c0392b; } body.theme-new-tablet .so_lvl_active.so_lvl2 { background: #d35400; } body.theme-new-tablet .so_lvl_active.so_lvl3 { background: #b99c2c; }
+	body.theme-new-tablet .so_lvl_active.so_lvl4 { background: #2f6f93; } body.theme-new-tablet .so_lvl_active.so_lvl5 { background: #4f826f; }
+	body.theme-new-tablet .so_modal_box { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
+	body.theme-new-tablet .so_modal_text { color: var(--iv-muted); }
 	.dapp_fspecial {
 		--streifen-primary-color: #151515;
 		--streifen-primary-rgba: rgba(21, 21, 21, 0.7);

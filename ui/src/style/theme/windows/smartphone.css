@@ -1,77 +1,77 @@
 /*
  * Phase 4 – Design „Neu“ für alle Handy-Apps (handgestaltet, ergänzt theme/gen/smartphone.css).
  * Gemeinsame Bausteine aus style/smartphone.css: App-Hintergrund, Kopfzeile, Listenzeilen, Wähltasten,
- * Eingabefelder, Chat-Blasen. Maße/Positionen bleiben, nur Optik ändert sich. Nur mit body.theme-new aktiv.
+ * Eingabefelder, Chat-Blasen. Maße/Positionen bleiben, nur Optik ändert sich. Nur mit body.theme-new-phone aktiv.
  */
 
 /* App-Hintergrund: ruhiges Dunkel statt Grau, passend zum Gehäuse */
-body.theme-new .sp_phone_bg_sub {
+body.theme-new-phone .sp_phone_bg_sub {
   background: linear-gradient(180deg, #111728 0%, #0b0f1a 100%);
   border-radius: 3.6vh;
 }
 
 /* Kopfzeile: große Überschrift ohne Balken, feine Linie darunter */
-body.theme-new .sp_phone_content_head {
+body.theme-new-phone .sp_phone_content_head {
   background: transparent;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   margin-top: 2.45vh;
 }
-body.theme-new .sp_phone_sub_cat {
+body.theme-new-phone .sp_phone_sub_cat {
   color: #fff;
   font-size: 1.55vh;
   font-weight: 700;
   letter-spacing: 0.02vh;
   padding: 0.9vh 0 0.9vh 1.4vh;
 }
-body.theme-new .sp_phone_sub_cat2,
-body.theme-new .sp_phone_sub_cat3,
-body.theme-new .sp_phone_sub_cat_nav_l,
-body.theme-new .sp_phone_sub_cat_nav_r {
+body.theme-new-phone .sp_phone_sub_cat2,
+body.theme-new-phone .sp_phone_sub_cat3,
+body.theme-new-phone .sp_phone_sub_cat_nav_l,
+body.theme-new-phone .sp_phone_sub_cat_nav_r {
   color: #fff;
 }
-body.theme-new .sp_phone_sub_cat_alphabetic {
+body.theme-new-phone .sp_phone_sub_cat_alphabetic {
   color: var(--iv-accent-light);
 }
 /* Marken-Kopfzeilen (Lifeinvader, Taxi, Banking) behalten ihre Farbe, wirken aber wie Karten */
-body.theme-new .sp_phone_content_head_li,
-body.theme-new .sp_phone_content_head_taxi,
-body.theme-new .sp_phone_content_head_banking {
+body.theme-new-phone .sp_phone_content_head_li,
+body.theme-new-phone .sp_phone_content_head_taxi,
+body.theme-new-phone .sp_phone_content_head_banking {
   border-radius: 1vh;
   box-shadow: 0 0.6vh 1.6vh rgba(0, 0, 0, 0.35);
 }
 
 /* Listenzeilen als weiche Karten */
-body.theme-new .sp_phone_sub_line_b {
+body.theme-new-phone .sp_phone_sub_line_b {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.04);
   border-radius: 1vh;
   margin: 0.55vh 0.3vh 0 0.3vh;
   transition: background 0.12s ease, transform 0.12s ease;
 }
-body.theme-new .sp_phone_sub_line_b:hover {
+body.theme-new-phone .sp_phone_sub_line_b:hover {
   background: rgba(255, 255, 255, 0.09);
 }
-body.theme-new .sp_phone_sub_line_b:active {
+body.theme-new-phone .sp_phone_sub_line_b:active {
   transform: scale(0.985);
 }
-body.theme-new .sp_phone_sub_line {
+body.theme-new-phone .sp_phone_sub_line {
   color: rgba(255, 255, 255, 0.88);
   font-size: 1.15vh;
   padding: 0.7vh 1.1vh;
 }
-body.theme-new .sp_phone_sub_line_c {
+body.theme-new-phone .sp_phone_sub_line_c {
   color: rgba(255, 255, 255, 0.9);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
-body.theme-new .sp_phone_add_ar,
-body.theme-new .sp_phone_sub_line_ar i {
+body.theme-new-phone .sp_phone_add_ar,
+body.theme-new-phone .sp_phone_sub_line_ar i {
   color: rgba(255, 255, 255, 0.35);
 }
-body.theme-new .sp_phone_add_i,
-body.theme-new .sp_phone_add_c {
+body.theme-new-phone .sp_phone_add_i,
+body.theme-new-phone .sp_phone_add_c {
   color: var(--iv-accent-light);
 }
-body.theme-new .sp_phone_sub_line_del {
+body.theme-new-phone .sp_phone_sub_line_del {
   background: var(--iv-danger-soft);
   color: var(--iv-danger-light);
   border: 1px solid rgba(var(--iv-danger-rgb), 0.35);
@@ -79,7 +79,7 @@ body.theme-new .sp_phone_sub_line_del {
 }
 
 /* Wähltastatur: runde Glas-Tasten */
-body.theme-new .sp_phone_call_circle {
+body.theme-new-phone .sp_phone_call_circle {
   width: 4.6vh;
   height: 4.6vh;
   border-radius: 50%;
@@ -90,45 +90,45 @@ body.theme-new .sp_phone_call_circle {
   font-weight: 400;
   transition: background 0.12s ease, transform 0.08s ease;
 }
-body.theme-new .sp_phone_btn_null_dial:hover .sp_phone_call_circle,
-body.theme-new .sp_phone_call_circle:hover {
+body.theme-new-phone .sp_phone_btn_null_dial:hover .sp_phone_call_circle,
+body.theme-new-phone .sp_phone_call_circle:hover {
   background: rgba(255, 255, 255, 0.16);
 }
-body.theme-new .sp_phone_btn_null_dial:active .sp_phone_call_circle,
-body.theme-new .sp_phone_call_circle:active {
+body.theme-new-phone .sp_phone_btn_null_dial:active .sp_phone_call_circle,
+body.theme-new-phone .sp_phone_call_circle:active {
   transform: scale(0.92);
   background: rgba(255, 255, 255, 0.24);
 }
 /* Wähltasten etwas enger, damit die Anruf-Taste darunter Platz hat */
-body.theme-new .sp_phone_dialpad .sp_phone_call_circle {
+body.theme-new-phone .sp_phone_dialpad .sp_phone_call_circle {
   margin: 0.7vh 1.2vh;
 }
-body.theme-new .sp_phone_bubble_pos {
+body.theme-new-phone .sp_phone_bubble_pos {
   bottom: 2.6vh;
 }
-body.theme-new .sp_phone_call_bubble_g,
-body.theme-new .sp_phone_call_bubble_r {
+body.theme-new-phone .sp_phone_call_bubble_g,
+body.theme-new-phone .sp_phone_call_bubble_r {
   width: 5vh;
   height: 5vh;
   border: 0;
 }
-body.theme-new .sp_phone_call_bubble_g {
+body.theme-new-phone .sp_phone_call_bubble_g {
   background: var(--iv-success);
   box-shadow: 0 0.6vh 1.6vh rgba(var(--iv-success-rgb), 0.35);
 }
-body.theme-new .sp_phone_call_bubble_r {
+body.theme-new-phone .sp_phone_call_bubble_r {
   background: var(--iv-danger);
   box-shadow: 0 0.6vh 1.6vh rgba(var(--iv-danger-rgb), 0.35);
 }
-body.theme-new .sp_phone_call_bubble_g:hover { background: #2fd36b; }
-body.theme-new .sp_phone_call_bubble_r:hover { background: #f25c5c; }
-body.theme-new .sp_phone_call_bubble_i,
-body.theme-new .sp_phone_call_bubble_i_r {
+body.theme-new-phone .sp_phone_call_bubble_g:hover { background: #2fd36b; }
+body.theme-new-phone .sp_phone_call_bubble_r:hover { background: #f25c5c; }
+body.theme-new-phone .sp_phone_call_bubble_i,
+body.theme-new-phone .sp_phone_call_bubble_i_r {
   color: #fff;
   font-size: 1.7vh;
   padding: 0;
 }
-body.theme-new .sp_phone_call_number_input {
+body.theme-new-phone .sp_phone_call_number_input {
   width: 19vh;
   background: transparent;
   border: 0;
@@ -137,19 +137,19 @@ body.theme-new .sp_phone_call_number_input {
   font-weight: 300;
   letter-spacing: 0.2vh;
 }
-body.theme-new .sp_phone_circle {
+body.theme-new-phone .sp_phone_circle {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
-body.theme-new .sp_phone_in_call_number {
+body.theme-new-phone .sp_phone_in_call_number {
   color: #fff;
   font-weight: 300;
   letter-spacing: 0.15vh;
 }
 
 /* Eingabefelder */
-body.theme-new .sp_phone_contact_input_edit,
-body.theme-new .sp_phone_msg_input {
+body.theme-new-phone .sp_phone_contact_input_edit,
+body.theme-new-phone .sp_phone_msg_input {
   background: rgba(255, 255, 255, 0.07);
   background-image: none;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -157,63 +157,63 @@ body.theme-new .sp_phone_msg_input {
   color: #fff;
   transition: border-color 0.12s ease, background 0.12s ease;
 }
-body.theme-new .sp_phone_contact_input_edit:focus,
-body.theme-new .sp_phone_msg_input:focus {
+body.theme-new-phone .sp_phone_contact_input_edit:focus,
+body.theme-new-phone .sp_phone_msg_input:focus {
   border-color: rgba(var(--iv-accent-rgb), 0.7);
   background: rgba(255, 255, 255, 0.1);
 }
 
 /* Nachrichten: Chat-Blasen */
 /* Achtung Bestandsnamen: _me = empfangene Nachricht (links), _you = eigene (rechts) */
-body.theme-new .sp_phone_msg_dialog_me {
+body.theme-new-phone .sp_phone_msg_dialog_me {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 1.4vh 1.4vh 1.4vh 0.4vh;
   box-shadow: none;
 }
-body.theme-new .sp_phone_msg_dialog_you {
+body.theme-new-phone .sp_phone_msg_dialog_you {
   background: var(--iv-accent);
   border-radius: 1.4vh 1.4vh 0.4vh 1.4vh;
   box-shadow: 0 0.4vh 1.2vh rgba(var(--iv-accent-rgb), 0.25);
 }
-body.theme-new .sp_phone_msg_dialog_me_text,
-body.theme-new .sp_phone_msg_dialog_you_text,
-body.theme-new .sp_phone_msg_dialog_me_name,
-body.theme-new .sp_phone_msg_dialog_you_name {
+body.theme-new-phone .sp_phone_msg_dialog_me_text,
+body.theme-new-phone .sp_phone_msg_dialog_you_text,
+body.theme-new-phone .sp_phone_msg_dialog_me_name,
+body.theme-new-phone .sp_phone_msg_dialog_you_name {
   color: #fff;
 }
-body.theme-new .sp_phone_msg_dialog_me_date,
-body.theme-new .sp_phone_msg_dialog_you_date {
+body.theme-new-phone .sp_phone_msg_dialog_me_date,
+body.theme-new-phone .sp_phone_msg_dialog_you_date {
   color: rgba(255, 255, 255, 0.6);
 }
-body.theme-new .sp_phone_msg_pre_input {
+body.theme-new-phone .sp_phone_msg_pre_input {
   background: rgba(10, 13, 22, 0.85);
   backdrop-filter: blur(1vh);
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 1.2vh;
 }
-body.theme-new .sp_phone_msg_sendbtn {
+body.theme-new-phone .sp_phone_msg_sendbtn {
   background: var(--iv-accent);
   border-radius: 50%;
 }
-body.theme-new .sp_phone_msg_sendbtn:hover {
+body.theme-new-phone .sp_phone_msg_sendbtn:hover {
   background: #6b9fff;
 }
 
 /* Lifeinvader-Beiträge */
-body.theme-new .sp_phone_lifeinvader_dialog {
+body.theme-new-phone .sp_phone_lifeinvader_dialog {
   color: rgba(255, 255, 255, 0.85);
 }
 
 /* Schalter (Einstellungen) */
-body.theme-new .sp_slider {
+body.theme-new-phone .sp_slider {
   background: rgba(255, 255, 255, 0.18);
 }
-body.theme-new input:checked + .sp_slider {
+body.theme-new-phone input:checked + .sp_slider {
   background: var(--iv-success);
 }
 
 /* Nachrichten-Übersicht: Chats als Karten mit rundem Symbol */
-body.theme-new .sp_phone_msg_sub {
+body.theme-new-phone .sp_phone_msg_sub {
   width: calc(100% - 0.6vh);
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.04);
@@ -222,10 +222,10 @@ body.theme-new .sp_phone_msg_sub {
   padding: 0.8vh 1vh;
   transition: background 0.12s ease;
 }
-body.theme-new .sp_phone_msg_sub:hover {
+body.theme-new-phone .sp_phone_msg_sub:hover {
   background: rgba(255, 255, 255, 0.09);
 }
-body.theme-new .sp_phone_msg_i {
+body.theme-new-phone .sp_phone_msg_i {
   width: 2.8vh;
   height: 2.8vh;
   margin-right: 0.9vh;
@@ -235,16 +235,16 @@ body.theme-new .sp_phone_msg_i {
   align-items: center;
   justify-content: center;
 }
-body.theme-new .sp_phone_msg_icon {
+body.theme-new-phone .sp_phone_msg_icon {
   color: var(--iv-accent-light);
   font-size: 1.15vh;
 }
-body.theme-new .sp_phone_msg_name {
+body.theme-new-phone .sp_phone_msg_name {
   color: #fff;
   font-size: 1.15vh;
   font-weight: 600;
 }
-body.theme-new .sp_phone_msg_date {
+body.theme-new-phone .sp_phone_msg_date {
   color: rgba(255, 255, 255, 0.45);
   font-size: 0.9vh;
 }
@@ -254,7 +254,7 @@ body.theme-new .sp_phone_msg_date {
  * Bezugsrahmen der absolut positionierten Inhalte und schneidet ab; die Liste endet über der Home-Leiste und
  * blendet unten weich aus.
  */
-body.theme-new .sp_phone_content_sub {
+body.theme-new-phone .sp_phone_content_sub {
   height: auto;
   max-height: none;
   top: 3vh;
@@ -265,4 +265,4 @@ body.theme-new .sp_phone_content_sub {
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent);
 }
-body.theme-new .sp_phone_content_sub::-webkit-scrollbar { display: none; }
+body.theme-new-phone .sp_phone_content_sub::-webkit-scrollbar { display: none; }

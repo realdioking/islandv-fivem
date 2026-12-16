@@ -333,11 +333,11 @@
     .spc_contact:hover { background: rgba(79, 108, 130, 0.3); }
     .spc_number { color: #4f6c82; font-size: 1.05vh; }
     .spc_empty { color: #4f6c82; font-size: 1.15vh; text-align: center; padding: 1vh; }
-    body.theme-new .spc_member, body.theme-new .spc_contact { color: rgba(255, 255, 255, 0.92); border-bottom-color: rgba(255, 255, 255, 0.1); }
-    body.theme-new .spc_add_input { background: rgba(255, 255, 255, 0.12); }
-    body.theme-new .spc_contact:hover { background: rgba(255, 255, 255, 0.08); }
-    body.theme-new .spc_number, body.theme-new .spc_empty { color: rgba(255, 255, 255, 0.55); }
-    body.theme-new .spc_add_btn { background: #34c759; }
+    body.theme-new-phone .spc_member, body.theme-new-phone .spc_contact { color: rgba(255, 255, 255, 0.92); border-bottom-color: rgba(255, 255, 255, 0.1); }
+    body.theme-new-phone .spc_add_input { background: rgba(255, 255, 255, 0.12); }
+    body.theme-new-phone .spc_contact:hover { background: rgba(255, 255, 255, 0.08); }
+    body.theme-new-phone .spc_number, body.theme-new-phone .spc_empty { color: rgba(255, 255, 255, 0.55); }
+    body.theme-new-phone .spc_add_btn { background: #34c759; }
 </style>
 <style scoped src="../../../style/theme/gen/smartphone.css"></style>
 <style scoped src="../../../style/theme/windows/smartphone.css"></style>

@@ -1,16 +1,16 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/MARKET.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .mk_select {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/MARKET.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .mk_select {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .mk_card {
+body.theme-new-tablet .mk_card {
   background: rgba(var(--iv-surface-rgb), 0.85);
   border-top: 0.3vh solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .mk_card.mk_own {
+body.theme-new-tablet .mk_card.mk_own {
   border-top-color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .mk_cat {
+body.theme-new-tablet .mk_cat {
   background: rgba(var(--iv-accent-rgb), 0.6);
   color: rgb(var(--iv-accent-rgb));
   background: rgba(var(--iv-accent-rgb), 0.18);
@@ -20,10 +20,10 @@ body.theme-new .mk_cat {
   text-shadow: none;
   border-radius: 1.2vh;
 }
-body.theme-new .mk_cat_vehicles {
+body.theme-new-tablet .mk_cat_vehicles {
   background: rgba(var(--iv-accent-rgb), 0.6);
 }
-body.theme-new .mk_cat_realestate {
+body.theme-new-tablet .mk_cat_realestate {
   background: rgba(var(--iv-success-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.18);
@@ -32,7 +32,7 @@ body.theme-new .mk_cat_realestate {
   color: var(--iv-success-light);
   text-shadow: none;
 }
-body.theme-new .mk_cat_items {
+body.theme-new-tablet .mk_cat_items {
   background: rgba(var(--iv-warn-rgb), 0.5);
   color: rgb(var(--iv-warn-rgb));
   background: rgba(var(--iv-warn-rgb), 0.18);
@@ -41,7 +41,7 @@ body.theme-new .mk_cat_items {
   color: var(--iv-warn-light);
   text-shadow: none;
 }
-body.theme-new .mk_cat_services {
+body.theme-new-tablet .mk_cat_services {
   background: rgba(var(--iv-accent-rgb), 0.45);
   color: rgb(var(--iv-accent-rgb));
   background: rgba(var(--iv-accent-rgb), 0.18);
@@ -50,7 +50,7 @@ body.theme-new .mk_cat_services {
   color: var(--iv-accent-light);
   text-shadow: none;
 }
-body.theme-new .mk_cat_wanted {
+body.theme-new-tablet .mk_cat_wanted {
   background: rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
   background: rgba(var(--iv-danger-rgb), 0.18);
@@ -59,20 +59,20 @@ body.theme-new .mk_cat_wanted {
   color: var(--iv-danger-light);
   text-shadow: none;
 }
-body.theme-new .mk_price {
+body.theme-new-tablet .mk_price {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .mk_row {
+body.theme-new-tablet .mk_row {
   background: rgba(var(--iv-surface-rgb), 0.85);
 }
-body.theme-new .mk_textarea {
+body.theme-new-tablet .mk_textarea {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .mk_error {
+body.theme-new-tablet .mk_error {
   color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .support_comp_nav_item.active {
+body.theme-new-tablet .support_comp_nav_item.active {
   background: rgba(var(--iv-success-rgb), 0.2) !important;
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.18);

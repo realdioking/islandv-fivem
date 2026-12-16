@@ -41,15 +41,15 @@
     .sp_tab_active { background: rgba(255, 255, 255, 0.92); color: #111; }
     .sp_tab_active:hover { background: #fff; }
     /* Design „Alt“: Bestandsfarben der alten Handy-Apps */
-    body:not(.theme-new) .sp_tab {
+    body:not(.theme-new-phone) .sp_tab {
         border-radius: 0.3vh;
         background: rgba(0, 0, 0, 0.35);
         border: 0.1vh solid rgba(0, 0, 0, 0.2);
         color: #afc2d0;
         font-weight: bold;
     }
-    body:not(.theme-new) .sp_tab:hover { background: rgba(0, 0, 0, 0.5); }
-    body:not(.theme-new) .sp_tab_active,
-    body:not(.theme-new) .sp_tab_active:hover { background: #4f6c82; color: #fff; }
+    body:not(.theme-new-phone) .sp_tab:hover { background: rgba(0, 0, 0, 0.5); }
+    body:not(.theme-new-phone) .sp_tab_active,
+    body:not(.theme-new-phone) .sp_tab_active:hover { background: #4f6c82; color: #fff; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/PhoneTabs.css"></style>

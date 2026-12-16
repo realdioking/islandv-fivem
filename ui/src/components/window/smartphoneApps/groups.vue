@@ -265,5 +265,5 @@
     .grp_call_on { color: #8ab4f8; font-size: 11px; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/groups.css"></style>
-<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)) – Bestandsfarben der alten Handy-Apps -->
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new-phone)) – Bestandsfarben der alten Handy-Apps -->
 <style scoped src="../../../style/theme/alt/groups.css"></style>

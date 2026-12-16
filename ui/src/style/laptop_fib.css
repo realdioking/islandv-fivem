@@ -654,7 +654,7 @@
 }
 
 /* Neues Design: höhere Kopfleiste (5vh) und Reiter (3,8vh), siehe AKTE.vue */
-body.theme-new #laptop .fib_wanted_view {
+body.theme-new-tablet #laptop .fib_wanted_view {
     height: calc(66vh - 5vh - 3.8vh - 4vh);
 }
 

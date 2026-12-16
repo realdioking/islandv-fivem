@@ -1,4 +1,4 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/SuspendDialog.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .sd_btn {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/SuspendDialog.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .sd_btn {
   border-radius: 5px;
 }

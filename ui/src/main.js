@@ -2,6 +2,7 @@ import './externalJS/mp-shim.js' // FiveM-NUI-Brücke: stellt mp.trigger bereit 
 import Vue from 'vue'
 import App from './App.vue'
 import PhoneLink from './components/PhoneLink.vue'
+import { THEME_AREAS } from './theme-areas.mjs'
 import './style/theme/index.css'
 
 Vue.config.productionTip = false
@@ -45,14 +46,20 @@ Vue.component('phone-link', PhoneLink)
  * Neu = Klasse `theme-new` am <body>; die neuen Styles in style/theme greifen nur dann, die alten bleiben unverändert.
  */
 // UI-ALT 15.12.2026: choice = Spielerwahl in /settings freigegeben (ui.playerChoice); aus → Design-Wahl im Handy ausgeblendet
-const theme = Vue.observable({ current: 'old', preference: 'default', choice: false })
+// UIAREA 16.12.2026: areas = Design je Bereich (Smartphone, Tablet, Funkgerät, HUD; theme-areas.mjs) → Klasse theme-new-<bereich>
+const theme = Vue.observable({ current: 'old', preference: 'default', choice: false, areas: Object.fromEntries(Object.keys(THEME_AREAS).map((a) => [a, 'old'])) })
 Vue.prototype.$theme = theme
 window.uiTheme = {
-  set(current, preference, choice) {
+  set(current, preference, choice, areas) {
     theme.current = current === 'new' ? 'new' : 'old'
     theme.preference = ['new', 'old'].includes(preference) ? preference : 'default'
     theme.choice = choice === true
     document.body.classList.toggle('theme-new', theme.current === 'new')
+    for (const a of Object.keys(THEME_AREAS)) {
+      const v = areas && (areas[a] === 'new' || areas[a] === 'old') ? areas[a] : theme.current
+      theme.areas[a] = v
+      document.body.classList.toggle('theme-new-' + a, v === 'new')
+    }
   },
 }
 

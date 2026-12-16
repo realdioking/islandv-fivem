@@ -81,13 +81,13 @@ export default {
 .btf_btn { border: 0; border-radius: 4px; padding: 5px; background: #2e7d32; color: #fff; font-weight: bold; }
 .btf_btn:disabled { opacity: 0.45; }
 
-body.theme-new .btf { background: rgba(255, 255, 255, 0.05); border-radius: 1.2vh; padding: 1.1vh; gap: 0.7vh; margin: 1.2vh 0 0; font-size: 1.05vh; }
-body.theme-new .btf_head { font-size: 1vh; text-transform: uppercase; letter-spacing: 0.15vh; color: rgba(255, 255, 255, 0.6); font-weight: 600; }
-body.theme-new .btf_input { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.8vh; padding: 0.7vh 0.9vh; font-size: 1.1vh; transition: border-color 0.15s ease; }
-body.theme-new .btf_input:focus { border-color: rgba(var(--iv-accent-rgb), 0.75); }
-body.theme-new .btf_info { color: rgba(255, 255, 255, 0.55); }
-body.theme-new .btf_total { color: #fff; }
-body.theme-new .btf_hint { color: var(--iv-danger-light); }
-body.theme-new .btf_btn { border-radius: 0.9vh; padding: 0.8vh; background: var(--iv-success); font-size: 1.1vh; transition: filter 0.15s ease; }
-body.theme-new .btf_btn:not(:disabled):hover { filter: brightness(1.12); }
+body.theme-new-phone .btf { background: rgba(255, 255, 255, 0.05); border-radius: 1.2vh; padding: 1.1vh; gap: 0.7vh; margin: 1.2vh 0 0; font-size: 1.05vh; }
+body.theme-new-phone .btf_head { font-size: 1vh; text-transform: uppercase; letter-spacing: 0.15vh; color: rgba(255, 255, 255, 0.6); font-weight: 600; }
+body.theme-new-phone .btf_input { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 0.8vh; padding: 0.7vh 0.9vh; font-size: 1.1vh; transition: border-color 0.15s ease; }
+body.theme-new-phone .btf_input:focus { border-color: rgba(var(--iv-accent-rgb), 0.75); }
+body.theme-new-phone .btf_info { color: rgba(255, 255, 255, 0.55); }
+body.theme-new-phone .btf_total { color: #fff; }
+body.theme-new-phone .btf_hint { color: var(--iv-danger-light); }
+body.theme-new-phone .btf_btn { border-radius: 0.9vh; padding: 0.8vh; background: var(--iv-success); font-size: 1.1vh; transition: filter 0.15s ease; }
+body.theme-new-phone .btf_btn:not(:disabled):hover { filter: brightness(1.12); }
 </style>

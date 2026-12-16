@@ -5,9 +5,9 @@
  * Handyrahmens (assets/window/Smartphone/phone.png, gleiche Breite 25vh wie das Handy in style/smartphone.css) mit der
  * Bildschirmfläche der alten Apps (rgba(38,40,47)), darunter eine flache Statuszeile in Bestandsfarben.
  * Maße (4,2vh hoch, rechts 5vh) bleiben, weil das Herausholen des Handys darauf abgestimmt ist (window/Smartphone.vue).
- * Nur `body:not(.theme-new)`; „Neu“ unverändert (Komponente, body.theme-new-Regeln).
+ * Nur `body:not(.theme-new-phone)`; „Neu“ unverändert (Komponente, body.theme-new-Regeln).
  */
-body:not(.theme-new) .pi_phone {
+body:not(.theme-new-phone) .pi_phone {
      background: url(../../../assets/window/Smartphone/phone.png) no-repeat center top / 25vh 51vh, rgba(38, 40, 47, 0.95);
      border: 0;
      border-radius: 3vh 3vh 0 0;
@@ -16,7 +16,7 @@ body:not(.theme-new) .pi_phone {
 /* ISLAND2 15.12.2026 (Betreiber: „die Dynamic Island soll immer schwarz sein“, „etwas zu breit“): auch im Design „Alt“
    schwarze Island (vorher durchsichtig in der Statuszeile, grün beim Klingeln), aktiv 14vh breit wie im Design „Neu“;
    Inhalt/Farben der Symbole kommen aus hud/IslandContent.vue. */
-body:not(.theme-new) .pi_island {
+body:not(.theme-new-phone) .pi_island {
      height: 2.1vh;
      padding: 0 1vh;
      background: #000;
@@ -28,6 +28,6 @@ body:not(.theme-new) .pi_island {
 /* ISLAND2 15.12.2026: Mitte wie das geöffnete alte Handy (style/smartphone.css .sp_pos right 5vh, Bildschirm 24,5vh,
    Gehäuse 25vh ab dessen linker Kante → Mitte 17vh vom rechten Rand) – so liegt das aufgepoppte Oberteil genau dort, wo
    das Handy beim Herausholen startet (vorher 0,5vh daneben) */
-body:not(.theme-new) .pi_wrap {
+body:not(.theme-new-phone) .pi_wrap {
      right: 4.5vh;
 }

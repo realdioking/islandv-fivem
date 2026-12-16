@@ -1,46 +1,46 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_email.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .email_comp_content_home {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_email.css – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .email_comp_content_home {
   background-color: rgb(var(--iv-surface-rgb));
 }
-body.theme-new .email_comp_top_bar {
+body.theme-new-tablet .email_comp_top_bar {
   background: rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .email_badge_top {
+body.theme-new-tablet .email_badge_top {
   background: rgba(var(--iv-danger-rgb), 0.8);
 }
-body.theme-new .email_comp_sub_bar {
+body.theme-new-tablet .email_comp_sub_bar {
   background: rgba(var(--iv-accent-rgb), 0.7);
   background-color: rgba(var(--iv-accent-rgb), 0.16);
   background-image: none;
   border: 1px solid rgba(var(--iv-accent-rgb), 0.4);
 }
-body.theme-new .email_comp_nav_item.active {
+body.theme-new-tablet .email_comp_nav_item.active {
   background: rgba(var(--iv-accent-rgb), 0.5);
 }
-body.theme-new .email_comp_nav_item_i {
+body.theme-new-tablet .email_comp_nav_item_i {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .email_list_header {
+body.theme-new-tablet .email_list_header {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .email_unread_indicator {
+body.theme-new-tablet .email_unread_indicator {
   color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .email_list_item:hover {
+body.theme-new-tablet .email_list_item:hover {
   background: rgba(var(--iv-accent-rgb), 0.2);
 }
-body.theme-new .email_list_item.unread {
+body.theme-new-tablet .email_list_item.unread {
   background: rgba(var(--iv-accent-rgb), 0.15);
   border-left: 0.3vh solid rgba(var(--iv-accent-rgb), 0.8);
 }
-body.theme-new .email_list_item.selected {
+body.theme-new-tablet .email_list_item.selected {
   background: rgba(var(--iv-accent-rgb), 0.3);
   border-left: 0.3vh solid rgb(var(--iv-accent-rgb));
 }
-body.theme-new .email_unread_dot {
+body.theme-new-tablet .email_unread_dot {
   color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .email_list_item_delete {
+body.theme-new-tablet .email_list_item_delete {
   background: rgba(var(--iv-danger-rgb), 0.2);
   border: 1px solid rgba(var(--iv-danger-rgb), 0.4);
   color: rgb(var(--iv-danger-rgb));
@@ -51,20 +51,20 @@ body.theme-new .email_list_item_delete {
   text-shadow: none;
   border-radius: 0.72vh;
 }
-body.theme-new .email_list_item_delete:hover {
+body.theme-new-tablet .email_list_item_delete:hover {
   background: rgba(var(--iv-danger-rgb), 0.4);
   background: rgba(var(--iv-danger-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .email_detail_sender {
+body.theme-new-tablet .email_detail_sender {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new .email_detail_sender i {
+body.theme-new-tablet .email_detail_sender i {
   color: rgba(var(--iv-accent-rgb), 0.8);
 }
-body.theme-new .email_pay_button_inline {
+body.theme-new-tablet .email_pay_button_inline {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.15vh solid rgba(var(--iv-warn-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
@@ -75,7 +75,7 @@ body.theme-new .email_pay_button_inline {
   text-shadow: none;
   border-radius: 0.96vh;
 }
-body.theme-new .email_pay_button_inline:hover {
+body.theme-new-tablet .email_pay_button_inline:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
   border-color: rgba(var(--iv-warn-rgb), 0.8);
   background: rgba(var(--iv-success-rgb), 0.3);
@@ -83,17 +83,17 @@ body.theme-new .email_pay_button_inline:hover {
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .email_detail_fine {
+body.theme-new-tablet .email_detail_fine {
   background: rgba(var(--iv-danger-rgb), 0.1);
   border: 1px solid rgba(var(--iv-danger-rgb), 0.3);
 }
-body.theme-new .email_fine_amount i {
+body.theme-new-tablet .email_fine_amount i {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .email_fine_amount strong {
+body.theme-new-tablet .email_fine_amount strong {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .email_pay_button {
+body.theme-new-tablet .email_pay_button {
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.5);
   color: rgb(var(--iv-success-rgb));
@@ -104,14 +104,14 @@ body.theme-new .email_pay_button {
   text-shadow: none;
   border-radius: 1.2vh;
 }
-body.theme-new .email_pay_button:hover {
+body.theme-new-tablet .email_pay_button:hover {
   background: rgba(var(--iv-success-rgb), 0.5);
   background: rgba(var(--iv-success-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .email_delete_button {
+body.theme-new-tablet .email_delete_button {
   background: rgba(var(--iv-danger-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-danger-rgb), 0.5);
   color: rgb(var(--iv-danger-rgb));
@@ -122,18 +122,18 @@ body.theme-new .email_delete_button {
   text-shadow: none;
   border-radius: 1.2vh;
 }
-body.theme-new .email_delete_button:hover {
+body.theme-new-tablet .email_delete_button:hover {
   background: rgba(var(--iv-danger-rgb), 0.5);
   background: rgba(var(--iv-danger-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-danger-rgb), 0.62);
   color: var(--iv-danger-light);
 }
-body.theme-new .email_list_scroll::-webkit-scrollbar-thumb,
-body.theme-new .email_detail_body_wrapper::-webkit-scrollbar-thumb {
+body.theme-new-tablet .email_list_scroll::-webkit-scrollbar-thumb,
+body.theme-new-tablet .email_detail_body_wrapper::-webkit-scrollbar-thumb {
   background: rgba(var(--iv-accent-rgb), 0.5);
 }
-body.theme-new .email_list_scroll::-webkit-scrollbar-thumb:hover,
-body.theme-new .email_detail_body_wrapper::-webkit-scrollbar-thumb:hover {
+body.theme-new-tablet .email_list_scroll::-webkit-scrollbar-thumb:hover,
+body.theme-new-tablet .email_detail_body_wrapper::-webkit-scrollbar-thumb:hover {
   background: rgba(var(--iv-accent-rgb), 0.7);
 }

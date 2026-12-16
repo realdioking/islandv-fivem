@@ -1178,7 +1178,7 @@ describe('AKTEFALL – Oberfläche und Weiterleitung (statisch)', () => {
     // altes und neues Design: jede neue Fall-Klasse mit Farbe hat eine theme-new-Regel
     for (const cls of ['akte_case_group', 'akte_case_badge_open', 'akte_case_badge_review', 'akte_case_review_info', 'akte_case_input', 'akte_case_btn_warn']) {
       expect(vue).toContain(`.${cls} {`);
-      expect(vue).toMatch(new RegExp(`body\\.theme-new \\.${cls}[ ,{]`));
+      expect(vue).toMatch(new RegExp(`body\\.theme-new-tablet \\.${cls}[ ,{]`));
     }
   });
 });

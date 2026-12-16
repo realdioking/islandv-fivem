@@ -332,17 +332,17 @@
 .ct_danger .ct_row_icon { color: #bd7171; background: rgba(130, 79, 79, 0.35); }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/contact.css"></style>
-<!-- PHONE2: Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<!-- PHONE2: Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
-body.theme-new .ct_avatar { background: var(--iv-surface-3); color: var(--iv-text); box-shadow: 0 0.4vh 1.2vh rgba(0, 0, 0, 0.35); }
-body.theme-new .ct_number { color: var(--iv-muted); }
-body.theme-new .ct_tile, body.theme-new .ct_row { border-radius: 1.2vh; border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
-body.theme-new .ct_tile:hover, body.theme-new .ct_row:hover { background: rgba(var(--iv-surface-rgb), 0.8); border-color: var(--iv-border-strong); }
-body.theme-new .ct_tile_icon, body.theme-new .ct_row_icon { color: var(--iv-accent); background: rgba(var(--iv-accent-rgb), 0.16); }
-body.theme-new .ct_row_icon_muted { color: var(--iv-text); background: rgba(var(--iv-text-rgb), 0.08); }
-body.theme-new .ct_tile_on .ct_tile_icon { color: var(--iv-warn); background: rgba(var(--iv-warn-rgb), 0.18); }
-body.theme-new .ct_row_sub, body.theme-new .ct_row_arrow { color: var(--iv-muted); }
-body.theme-new .ct_danger .ct_row_title { color: var(--iv-danger-light); }
-body.theme-new .ct_danger .ct_row_icon { color: var(--iv-danger-light); background: rgba(var(--iv-danger-rgb), 0.16); }
-body.theme-new .ct_fav_mark { color: var(--iv-warn); }
+body.theme-new-phone .ct_avatar { background: var(--iv-surface-3); color: var(--iv-text); box-shadow: 0 0.4vh 1.2vh rgba(0, 0, 0, 0.35); }
+body.theme-new-phone .ct_number { color: var(--iv-muted); }
+body.theme-new-phone .ct_tile, body.theme-new-phone .ct_row { border-radius: 1.2vh; border: 0.1vh solid var(--iv-border); background: rgba(var(--iv-surface-rgb), 0.55); }
+body.theme-new-phone .ct_tile:hover, body.theme-new-phone .ct_row:hover { background: rgba(var(--iv-surface-rgb), 0.8); border-color: var(--iv-border-strong); }
+body.theme-new-phone .ct_tile_icon, body.theme-new-phone .ct_row_icon { color: var(--iv-accent); background: rgba(var(--iv-accent-rgb), 0.16); }
+body.theme-new-phone .ct_row_icon_muted { color: var(--iv-text); background: rgba(var(--iv-text-rgb), 0.08); }
+body.theme-new-phone .ct_tile_on .ct_tile_icon { color: var(--iv-warn); background: rgba(var(--iv-warn-rgb), 0.18); }
+body.theme-new-phone .ct_row_sub, body.theme-new-phone .ct_row_arrow { color: var(--iv-muted); }
+body.theme-new-phone .ct_danger .ct_row_title { color: var(--iv-danger-light); }
+body.theme-new-phone .ct_danger .ct_row_icon { color: var(--iv-danger-light); background: rgba(var(--iv-danger-rgb), 0.16); }
+body.theme-new-phone .ct_fav_mark { color: var(--iv-warn); }
 </style>

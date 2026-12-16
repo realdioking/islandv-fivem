@@ -1,9 +1,9 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/PhoneTabs.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new:not(.theme-new) .sp_tab {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/PhoneTabs.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone:not(.theme-new-phone) .sp_tab {
   color: rgb(var(--iv-text-rgb));
 }
-body.theme-new:not(.theme-new) .sp_tab_active,
-body.theme-new:not(.theme-new) .sp_tab_active:hover {
+body.theme-new-phone:not(.theme-new-phone) .sp_tab_active,
+body.theme-new-phone:not(.theme-new-phone) .sp_tab_active:hover {
   background: rgb(var(--iv-accent-rgb));
   background-color: rgba(var(--iv-accent-rgb), 0.3);
   background-image: none;

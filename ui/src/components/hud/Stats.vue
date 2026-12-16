@@ -2,7 +2,7 @@
   <div class="fluid-container" v-if="visible">
     <!-- Design „Neu“ (Betreibervorlage 12.12.2026): Geld oben, darunter Funk / Sprachreichweite / Datum+Uhrzeit,
          rechts senkrecht Essen, Trinken, Training – Füllstand als Balken unter dem Symbol. Design „Alt“ unverändert. -->
-    <div class="hud hud_n" v-if="$theme.current === 'new'">
+    <div class="hud hud_n" v-if="$theme.areas.hud === 'new'">
       <div class="hn_money">
         <div class="hn_money_icon"><i class="fas fa-dollar-sign"></i></div>
         <div class="hn_money_amount">{{ formattedMoney }}</div>

@@ -6,7 +6,7 @@
                 <img class="sp_home_i" :src="path('home_button.png')">
             </div>
 
-            <div class="sp_phone"><div class="spn_island" v-if="$theme.current === 'new' && !live"></div></div>
+            <div class="sp_phone"><div class="spn_island" v-if="$theme.areas.phone === 'new' && !live"></div></div>
 
             <!-- ISLAND2 15.12.2026: Dynamic Island im geöffneten Handy (beide Designs) – bei Anruf/Klingeln/Nachricht bleibt sie
                  an der Stelle, an der sie im eingesteckten Handy saß (hud/PhoneIsland.vue), und öffnet per Klick das Anruffenster -->
@@ -38,7 +38,7 @@
 
             <div class="sp_phone_bg" v-if="window == 'homescreen'" :style="wallpaper">
                 <div class="sp_phone_content sp_home_scroll">
-                    <div class="spn_widget" v-if="$theme.current === 'new'">
+                    <div class="spn_widget" v-if="$theme.areas.phone === 'new'">
                         <div class="spn_clock">{{ time }}</div>
                         <div class="spn_date">{{ date }}</div>
                     </div>
@@ -48,7 +48,7 @@
                                 <!-- ICONS-v2 15.12.2026 (Betreiberfreigabe): App-Bilder in beiden Designs aus icons/v2/smartphone (SVG mit eigener
                                      Kachel/Rundung). Fehlt ein Bild: Design „Neu“ die bisherige Symbol-Kachel (APP_ICONS), sonst leere Kachel. -->
                                 <img v-if="!missingIcons[app.image]" class="sp_phone_icon sp_app_svg" :src="appImage(app.image)" alt="" @error="iconMissing(app.image)">
-                                <div v-else-if="$theme.current === 'new' && appIcon(app.window)" class="sp_phone_icon spn_icon" :style="appIcon(app.window).style">
+                                <div v-else-if="$theme.areas.phone === 'new' && appIcon(app.window)" class="sp_phone_icon spn_icon" :style="appIcon(app.window).style">
                                     <i :class="appIcon(app.window).icon"></i>
                                 </div>
                                 <div v-else class="sp_phone_icon sp_icon_empty"></div>
@@ -253,10 +253,10 @@ export default Windows.register({
  * genau in dieser Lage und fährt daraus hoch; beim Wegstecken fährt es bis dorthin zurück, dann übernimmt
  * wieder die Island. Kein Sprung, weil Start-/Endlage und Island deckungsgleich sind.
  */
-body.theme-new [data-slide="phone"] {
+body.theme-new-phone [data-slide="phone"] {
     animation: spn_in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.04);
 }
-body.theme-new [data-slide="phone"].iv-out {
+body.theme-new-phone [data-slide="phone"].iv-out {
     animation: spn_out 0.26s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
     pointer-events: none;
 }
@@ -269,8 +269,8 @@ body.theme-new [data-slide="phone"].iv-out {
     to { transform: translateY(calc(100% - 3.2vh)); }
 }
 /* Island nicht sichtbar (kein Anruf, keine Nachricht): ganz aus dem Bild bzw. ganz von unten */
-body.theme-new [data-slide="phone"].spn_full { animation-name: spn_in_full; }
-body.theme-new [data-slide="phone"].spn_full.iv-out { animation-name: spn_out_full; }
+body.theme-new-phone [data-slide="phone"].spn_full { animation-name: spn_in_full; }
+body.theme-new-phone [data-slide="phone"].spn_full.iv-out { animation-name: spn_out_full; }
 @keyframes spn_in_full {
     from { transform: translateY(calc(100% + 4vh)); }
     to { transform: translateY(0); }
@@ -279,7 +279,7 @@ body.theme-new [data-slide="phone"].spn_full.iv-out { animation-name: spn_out_fu
     from { transform: translateY(0); }
     to { transform: translateY(calc(100% + 4vh)); }
 }
-body.theme-new .sp_phone {
+body.theme-new-phone .sp_phone {
     width: 25vh;
     background: none;
     border: 0.65vh solid #121318;
@@ -288,17 +288,17 @@ body.theme-new .sp_phone {
     pointer-events: none;
 }
 /* Seitentasten */
-body.theme-new .sp_phone::before,
-body.theme-new .sp_phone::after {
+body.theme-new-phone .sp_phone::before,
+body.theme-new-phone .sp_phone::after {
     content: "";
     position: absolute;
     width: 0.35vh;
     border-radius: 0.2vh;
     background: #2c2e35;
 }
-body.theme-new .sp_phone::before { left: -1.25vh; top: 9vh; height: 4.5vh; box-shadow: 0 6vh 0 #2c2e35; }
-body.theme-new .sp_phone::after { right: -1.25vh; top: 12vh; height: 7vh; }
-body.theme-new .spn_island {
+body.theme-new-phone .sp_phone::before { left: -1.25vh; top: 9vh; height: 4.5vh; box-shadow: 0 6vh 0 #2c2e35; }
+body.theme-new-phone .sp_phone::after { right: -1.25vh; top: 12vh; height: 7vh; }
+body.theme-new-phone .spn_island {
     position: absolute;
     top: 0.55vh;
     left: 50%;
@@ -308,7 +308,7 @@ body.theme-new .spn_island {
     border-radius: 1vh;
     background: #000;
 }
-body.theme-new .spn_island::after { /* Kamera */
+body.theme-new-phone .spn_island::after { /* Kamera */
     content: "";
     position: absolute;
     right: 0.6vh;
@@ -318,7 +318,7 @@ body.theme-new .spn_island::after { /* Kamera */
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
 }
-body.theme-new .sp_phone_bg {
+body.theme-new-phone .sp_phone_bg {
     border-radius: 3.6vh;
     overflow: hidden;
     position: relative; /* Bezugsrahmen für App-Inhalte, damit nichts aus dem Bildschirm ragt */
@@ -326,13 +326,13 @@ body.theme-new .sp_phone_bg {
         radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%),
         linear-gradient(170deg, #121a33 0%, #0a0e1a 100%);
 }
-body.theme-new .spn_app { animation: spn_app 0.22s ease-out; }
+body.theme-new-phone .spn_app { animation: spn_app 0.22s ease-out; }
 @keyframes spn_app {
     from { transform: scale(0.94); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
 }
 /* Statusleiste: Uhrzeit links, Symbole rechts, die Insel dazwischen */
-body.theme-new .sp_phone_bar {
+body.theme-new-phone .sp_phone_bar {
     background: transparent;
     margin-top: 0.75vh;
     margin-left: 0.65vh;
@@ -340,17 +340,17 @@ body.theme-new .sp_phone_bar {
     height: 1.7vh;
     align-items: center;
 }
-body.theme-new .spn_brand { display: none; }
-body.theme-new .sp_phone_time { padding: 0 0 0 1.9vh; font-size: 1.1vh; color: #fff; letter-spacing: 0.02vh; }
-body.theme-new .sp_phone_status { padding: 0 1.6vh 0 0; align-items: center; }
-body.theme-new .sp_phone_status i { color: #fff; }
+body.theme-new-phone .spn_brand { display: none; }
+body.theme-new-phone .sp_phone_time { padding: 0 0 0 1.9vh; font-size: 1.1vh; color: #fff; letter-spacing: 0.02vh; }
+body.theme-new-phone .sp_phone_status { padding: 0 1.6vh 0 0; align-items: center; }
+body.theme-new-phone .sp_phone_status i { color: #fff; }
 /* Startbildschirm */
-body.theme-new .spn_widget { text-align: center; color: #fff; margin: 1.6vh 0 2.2vh; }
-body.theme-new .spn_clock { font-size: 5.6vh; font-weight: 200; line-height: 1; letter-spacing: 0.1vh; }
-body.theme-new .spn_date { margin-top: 0.6vh; font-size: 1.15vh; opacity: 0.75; }
-body.theme-new .sp_phone_content > .d-flex.flex-row { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 1.3vh; }
-body.theme-new .sp_phone_content .d-flex.flex-column { align-items: center; min-width: 0; }
-body.theme-new .sp_phone_icon {
+body.theme-new-phone .spn_widget { text-align: center; color: #fff; margin: 1.6vh 0 2.2vh; }
+body.theme-new-phone .spn_clock { font-size: 5.6vh; font-weight: 200; line-height: 1; letter-spacing: 0.1vh; }
+body.theme-new-phone .spn_date { margin-top: 0.6vh; font-size: 1.15vh; opacity: 0.75; }
+body.theme-new-phone .sp_phone_content > .d-flex.flex-row { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 1.3vh; }
+body.theme-new-phone .sp_phone_content .d-flex.flex-column { align-items: center; min-width: 0; }
+body.theme-new-phone .sp_phone_icon {
     width: 4.4vh;
     height: 4.4vh;
     border-radius: 1.1vh;
@@ -360,11 +360,11 @@ body.theme-new .sp_phone_icon {
 /* ICONS-v2 15.12.2026: Die SVG bringt Kachel, Rundung (rx 54/242) und Innenkante mit – keine zweite Rundung, kein
    Kasten-Schatten; im Design „Neu“ nur ein Schatten entlang der Kachelform (drop-shadow). Beide Designs. */
 .sp_phone_icon.sp_app_svg { border-radius: 0; object-fit: contain; display: block; }
-body.theme-new .sp_phone_icon.sp_app_svg { border-radius: 0; box-shadow: none; filter: drop-shadow(0 0.35vh 0.6vh rgba(0, 0, 0, 0.35)); }
+body.theme-new-phone .sp_phone_icon.sp_app_svg { border-radius: 0; box-shadow: none; filter: drop-shadow(0 0.35vh 0.6vh rgba(0, 0, 0, 0.35)); }
 /* Bild fehlt: leere, dezente Kachel statt kaputtem Bild */
 .sp_phone_icon.sp_icon_empty { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 22%; box-sizing: border-box; }
-body.theme-new .sp_phone_icon.sp_icon_empty { border-radius: 22%; box-shadow: none; }
-body.theme-new .spn_icon {
+body.theme-new-phone .sp_phone_icon.sp_icon_empty { border-radius: 22%; box-shadow: none; }
+body.theme-new-phone .spn_icon {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -374,9 +374,9 @@ body.theme-new .spn_icon {
     box-shadow: 0 0.4vh 1vh rgba(0, 0, 0, 0.35), inset 0 0.25vh 0.4vh rgba(255, 255, 255, 0.25);
     text-shadow: 0 0.15vh 0.3vh rgba(0, 0, 0, 0.25);
 }
-body.theme-new .sp_phone_btn_null_apps:hover .sp_phone_icon { transform: scale(1.07); }
-body.theme-new .sp_phone_btn_null_apps:active .sp_phone_icon { transform: scale(0.94); }
-body.theme-new .sp_phone_icon_text {
+body.theme-new-phone .sp_phone_btn_null_apps:hover .sp_phone_icon { transform: scale(1.07); }
+body.theme-new-phone .sp_phone_btn_null_apps:active .sp_phone_icon { transform: scale(0.94); }
+body.theme-new-phone .sp_phone_icon_text {
     margin: 0.45vh 0 0;
     max-width: 5.4vh;
     overflow: hidden;
@@ -399,11 +399,11 @@ body.theme-new .sp_phone_icon_text {
     padding-bottom: 1vh;
 }
 .sp_home_scroll::-webkit-scrollbar { display: none; }
-body.theme-new .sp_home_scroll {
+body.theme-new-phone .sp_home_scroll {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent 100%);
 }
-body.theme-new .sp_home_button {
+body.theme-new-phone .sp_home_button {
     left: 50%;
     bottom: 1.25vh;
     width: 9vh;
@@ -415,7 +415,7 @@ body.theme-new .sp_home_button {
     justify-content: center;
     cursor: pointer;
 }
-body.theme-new .sp_home_button::after {
+body.theme-new-phone .sp_home_button::after {
     content: "";
     width: 8vh;
     height: 0.45vh;
@@ -424,17 +424,17 @@ body.theme-new .sp_home_button::after {
     box-shadow: 0 0 0.4vh rgba(0, 0, 0, 0.4);
     transition: width 0.15s ease;
 }
-body.theme-new .sp_home_button:hover::after { width: 8.8vh; }
-body.theme-new .sp_home_i { display: none; }
+body.theme-new-phone .sp_home_button:hover::after { width: 8.8vh; }
+body.theme-new-phone .sp_home_i { display: none; }
 
 /* ISLAND2 15.12.2026: Das aufgepoppte Oberteil (hud/PhoneIsland.vue) ist das Handy – auch im Design „Alt“ fährt das Handy
    aus dieser Lage hoch (und beim Wegstecken dorthin zurück, wenn die Island danach übernimmt). Ohne sichtbare Island
    (spn_full) bleibt das Design „Alt“ wie im Bestand (sofort da). Das Herausfahren beim Wegstecken braucht im Design
    „Alt“ die Freigabe in Window.vue (leave) – siehe docs/specs/ISLAND2-dynamic-island.md. */
-body:not(.theme-new) [data-slide="phone"]:not(.spn_full) {
+body:not(.theme-new-phone) [data-slide="phone"]:not(.spn_full) {
     animation: spn_in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.04);
 }
-body:not(.theme-new) [data-slide="phone"]:not(.spn_full).iv-out {
+body:not(.theme-new-phone) [data-slide="phone"]:not(.spn_full).iv-out {
     animation: spn_out 0.26s cubic-bezier(0.55, 0, 0.8, 0.4) forwards;
     pointer-events: none;
 }
@@ -464,7 +464,7 @@ body:not(.theme-new) [data-slide="phone"]:not(.spn_full).iv-out {
 .spn_live-enter, .spn_live-enter-from, .spn_live-leave-to { /* -enter (Vue 2) und -enter-from (Vue 3) */ width: 7.6vh; margin-left: -3.8vh; opacity: 0; }
 .spn_live_click { cursor: pointer; }
 .spn_live_click:hover { box-shadow: 0 0 0 0.15vh rgba(61, 220, 132, 0.6); }
-body.theme-new .spn_live {
+body.theme-new-phone .spn_live {
     top: 1.2vh;
     height: 2.5vh;
     border-radius: 1.25vh;

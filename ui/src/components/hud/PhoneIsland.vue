@@ -75,7 +75,7 @@ export default Components.register({
         },
         /** Design Neu und nichts los: leere Island wie im Handy, Uhr/Netz daneben in der Statusleiste */
         slim() {
-            return this.mode == "idle" && this.$theme && this.$theme.current === "new"
+            return this.mode == "idle" && this.$theme && this.$theme.areas.phone === "new"
         },
         mode() {
             if (this.call.state == "ringing" || this.group.state == "ringing") return "ringing"
@@ -223,7 +223,7 @@ export default Components.register({
 
 <style scoped>
 /* Design „Neu“: Oberteil sieht aus wie das neue Smartphone (Gehäuse, Rahmen, Hintergrund) */
-body.theme-new .pi_phone {
+body.theme-new-phone .pi_phone {
     background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 70%), linear-gradient(170deg, #121a33, #0d1325);
     border: 0.65vh solid #121318;
     border-bottom: none;
@@ -234,16 +234,16 @@ body.theme-new .pi_phone {
 /* Handy übernimmt beim Herausholen nahtlos (Smartphone.vue spn_in) – Island verschwindet ohne Wegrutschen,
    beim Wegstecken erscheint sie, wenn das Handy in ihrer Lage angekommen ist */
 /* deckungsgleich mit dem Gehäuse des neuen Handys (Smartphone.vue .sp_phone, 25 vh breit) */
-body.theme-new .pi_wrap { right: 4.54vh; }
+body.theme-new-phone .pi_wrap { right: 4.54vh; }
 /* erscheint (Nachricht/Anruf): von unten hochgleiten; nach dem Wegstecken des Handys nahtlos übernehmen */
-body.theme-new .pi_phone { animation: pi_in 0.3s ease-out; }
-body.theme-new .pi_island {
+body.theme-new-phone .pi_phone { animation: pi_in 0.3s ease-out; }
+body.theme-new-phone .pi_island {
     height: 2.5vh;
     border-radius: 1.25vh;
     transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1), height 0.4s ease, background 0.35s ease;
 }
 /* leere Island – Maße wie Smartphone.vue .spn_island (7,6 × 1,7 vh, Kamera rechts) */
-body.theme-new .pi_island.pi_slim {
+body.theme-new-phone .pi_island.pi_slim {
     position: relative;
     width: 7.6vh;
     height: 1.7vh;
@@ -251,7 +251,7 @@ body.theme-new .pi_island.pi_slim {
     border-radius: 1vh;
     box-shadow: none;
 }
-body.theme-new .pi_island.pi_slim::after {
+body.theme-new-phone .pi_island.pi_slim::after {
     content: "";
     position: absolute;
     right: 0.6vh;
@@ -262,8 +262,8 @@ body.theme-new .pi_island.pi_slim::after {
     background: radial-gradient(circle at 35% 35%, #2b3a5c, #05070c 70%);
 }
 /* Statusleiste – Lage wie Smartphone.vue .sp_phone_bar / .sp_phone_time / .sp_phone_status */
-body.theme-new .pi_phone { position: relative; }
-body.theme-new .pi_bar {
+body.theme-new-phone .pi_phone { position: relative; }
+body.theme-new-phone .pi_bar {
     position: absolute;
     left: 0;
     right: 0;
@@ -275,11 +275,11 @@ body.theme-new .pi_bar {
     color: #fff;
     font-size: 1.1vh;
 }
-body.theme-new .pi_bar_time { padding-left: 1.9vh; letter-spacing: 0.02vh; }
-body.theme-new .pi_bar_status { padding-right: 1.6vh; display: flex; align-items: center; }
-body.theme-new .pi_i1 { font-size: 0.9vh; padding-right: 0.3vh; }
-body.theme-new .pi_i2 { font-size: 1vh; padding-right: 0.3vh; }
-body.theme-new .pi_i3 { font-size: 1vh; }
+body.theme-new-phone .pi_bar_time { padding-left: 1.9vh; letter-spacing: 0.02vh; }
+body.theme-new-phone .pi_bar_status { padding-right: 1.6vh; display: flex; align-items: center; }
+body.theme-new-phone .pi_i1 { font-size: 0.9vh; padding-right: 0.3vh; }
+body.theme-new-phone .pi_i2 { font-size: 1vh; padding-right: 0.3vh; }
+body.theme-new-phone .pi_i3 { font-size: 1vh; }
 </style>
-<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)) – Oberkante des alten Handyrahmens -->
+<!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new-phone)) – Oberkante des alten Handyrahmens -->
 <style scoped src="../../style/theme/alt/phone-island.css"></style>

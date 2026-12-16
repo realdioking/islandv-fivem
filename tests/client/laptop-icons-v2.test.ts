@@ -56,12 +56,12 @@ describe('ICONS-v2 Tablet', () => {
 
   it('kleinere Kacheln: ≈ 60 % in beiden Designs (Alt 8 statt 6 Spalten, Neu 11 statt 9 bei 16:9)', () => {
     const laptop = readFileSync(join(root, 'ui', 'src', 'components', 'window', 'Laptop.vue'), 'utf8');
-    expect(laptop).toMatch(/body\.theme-new \.lap_laptop_icon \{\s*width: 4\.6vh;\s*height: 4\.6vh;/);
+    expect(laptop).toMatch(/body\.theme-new-tablet \.lap_laptop_icon \{\s*width: 4\.6vh;\s*height: 4\.6vh;/);
     const css = readFileSync(join(root, 'ui', 'src', 'style', 'laptop.css'), 'utf8');
     expect(css).toMatch(/\.lap_laptop_icon \{\s*width: 7\.4vh;\s*height: 7\.4vh;/);
     // Design „Neu“: Raster bei 16:9 gemessen 112vh breit (Vorschau 1920×1080); Spalte 8vh, Abstand 2.4vh
     const cols = (inner: number, col: number, gap: number) => Math.floor((inner + gap) / (col + gap));
-    expect(laptop).toMatch(/body\.theme-new \.tab_grid \{ gap: 2\.2vh 2\.4vh; \}/);
+    expect(laptop).toMatch(/body\.theme-new-tablet \.tab_grid \{ gap: 2\.2vh 2\.4vh; \}/);
     expect(cols(112, 8, 2.4)).toBe(11);
     expect(cols(112, 9, 3.4)).toBe(9); // bisher
     // Design „Alt“: 102vh, Spalte 8.4vh + 2 × 2vh Rand

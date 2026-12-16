@@ -66,7 +66,7 @@ describe('Streifen-App – Übersicht', () => {
     const vue = readFileSync('ui/src/components/window/laptopApps/STREIFENAPP.vue', 'utf8');
     expect(vue).toContain('mp.trigger("laptop_streifenapp_overview")');
     expect(vue).toContain('setOverview(json)');
-    expect(vue).toContain('body.theme-new .so_card');
+    expect(vue).toContain('body.theme-new-tablet .so_card');
     expect(vue).toContain('showOverview: true,'); // Startseite
     expect(vue).toContain('dapp_comp_bg dapp_islandv');
     expect(readFileSync('ui/src/components/window/laptopApps/EINSATZAPP.vue', 'utf8')).toContain('dapp_comp_bg dapp_islandv');

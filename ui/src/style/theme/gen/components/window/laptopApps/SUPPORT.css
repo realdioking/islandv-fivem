@@ -1,22 +1,22 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/SUPPORT.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .tk_select {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/SUPPORT.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .tk_select {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .tk_item {
+body.theme-new-tablet .tk_item {
   background: rgba(var(--iv-surface-rgb), 0.85);
   border-left: 0.3vh solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .tk_item:hover {
+body.theme-new-tablet .tk_item:hover {
   background: rgba(var(--iv-accent-rgb), 0.35);
 }
-body.theme-new .tk_item.tk_sel {
+body.theme-new-tablet .tk_item.tk_sel {
   background: rgba(var(--iv-accent-rgb), 0.55);
 }
-body.theme-new .tk_online {
+body.theme-new-tablet .tk_online {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .tk_badge_open {
+body.theme-new-tablet .tk_badge_open {
   background: rgba(var(--iv-warn-rgb), 0.35);
   color: rgb(var(--iv-warn-rgb));
   background: rgba(var(--iv-warn-rgb), 0.18);
@@ -25,7 +25,7 @@ body.theme-new .tk_badge_open {
   color: var(--iv-warn-light);
   text-shadow: none;
 }
-body.theme-new .tk_badge_in_progress {
+body.theme-new-tablet .tk_badge_in_progress {
   background: rgba(var(--iv-accent-rgb), 0.6);
   color: rgb(var(--iv-accent-rgb));
   background: rgba(var(--iv-accent-rgb), 0.18);
@@ -34,7 +34,7 @@ body.theme-new .tk_badge_in_progress {
   color: var(--iv-accent-light);
   text-shadow: none;
 }
-body.theme-new .tk_badge_done {
+body.theme-new-tablet .tk_badge_done {
   background: rgba(var(--iv-success-rgb), 0.45);
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.18);
@@ -43,33 +43,33 @@ body.theme-new .tk_badge_done {
   color: var(--iv-success-light);
   text-shadow: none;
 }
-body.theme-new .tk_detail {
+body.theme-new-tablet .tk_detail {
   background: rgba(var(--iv-surface-rgb), 0.6);
 }
-body.theme-new .tk_msg {
+body.theme-new-tablet .tk_msg {
   background: rgba(var(--iv-surface-rgb), 0.8);
 }
-body.theme-new .tk_msg_player {
+body.theme-new-tablet .tk_msg_player {
   border-left: 0.3vh solid rgb(var(--iv-accent-rgb));
 }
-body.theme-new .tk_msg_support {
+body.theme-new-tablet .tk_msg_support {
   border-left: 0.3vh solid rgb(var(--iv-success-rgb));
 }
-body.theme-new .tk_msg_internal {
+body.theme-new-tablet .tk_msg_internal {
   border-left: 0.3vh solid rgb(var(--iv-warn-rgb));
   background: rgba(var(--iv-warn-rgb), 0.35);
 }
-body.theme-new .tk_textarea {
+body.theme-new-tablet .tk_textarea {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.7);
 }
-body.theme-new .tk_live {
+body.theme-new-tablet .tk_live {
   background: rgba(var(--iv-warn-rgb), 0.35);
   border-left: 0.3vh solid rgb(var(--iv-warn-rgb));
 }
-body.theme-new .mf_in {
+body.theme-new-tablet .mf_in {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .mf_click:hover {
+body.theme-new-tablet .mf_click:hover {
   background: rgba(var(--iv-accent-rgb), 0.35);
 }

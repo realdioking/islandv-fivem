@@ -771,16 +771,16 @@ export default {
 .akte_license_banned {
     color: red;
 }
-body.theme-new .akte_license_banned {
+body.theme-new-tablet .akte_license_banned {
     color: var(--iv-danger-light);
 }
 /* Suche, Detail und „Akte anlegen“ im neuen Design: Kopfleiste 5vh, Reiter 3,8vh und Abschnittsleiste 3,6vh
    (theme/laptop-apps.css) statt 4 + 3 + 3,5vh – sonst rutscht das untere Ende unter die Taskleiste */
-body.theme-new #laptop .akte_case_view,
-body.theme-new #laptop .akte_search_view {
+body.theme-new-tablet #laptop .akte_case_view,
+body.theme-new-tablet #laptop .akte_search_view {
     height: calc(66vh - 5vh - 3.8vh - 4vh);
 }
-body.theme-new #laptop .akte_comp_content_max_detail {
+body.theme-new-tablet #laptop .akte_comp_content_max_detail {
     height: calc(66vh - 5vh - 3.8vh - 3.6vh - 4vh);
 }
 /* Haftbefehl-Hinweis (13.12.2026) */
@@ -792,7 +792,7 @@ body.theme-new #laptop .akte_comp_content_max_detail {
     border-left: 0.4vh solid #b23a3a;
     font-weight: 600;
 }
-body.theme-new .akte_warrant_banner {
+body.theme-new-tablet .akte_warrant_banner {
     border-left-color: var(--iv-danger-light);
 }
 /* AKTEFALL 15.12.2026: Fälle als aufklappbare Gruppen – Alt (Bestandsfarben der Akte) und Neu (Theme-Variablen) */
@@ -945,56 +945,56 @@ body.theme-new .akte_warrant_banner {
     height: 4vh;
     margin-top: 0;
 }
-body.theme-new .akte_case_group {
+body.theme-new-tablet .akte_case_group {
     background: rgba(var(--iv-surface-rgb), 0.55);
     border-left-color: rgb(var(--iv-accent-rgb));
     border-radius: var(--iv-radius-s);
 }
-body.theme-new .akte_case_group_review {
+body.theme-new-tablet .akte_case_group_review {
     border-left-color: rgb(var(--iv-warn-rgb));
 }
-body.theme-new .akte_case_group_head {
+body.theme-new-tablet .akte_case_group_head {
     color: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .akte_case_group_meta,
-body.theme-new .akte_case_counter,
-body.theme-new .akte_case_title_hint {
+body.theme-new-tablet .akte_case_group_meta,
+body.theme-new-tablet .akte_case_counter,
+body.theme-new-tablet .akte_case_title_hint {
     color: var(--iv-muted);
 }
-body.theme-new .akte_case_badge_open {
+body.theme-new-tablet .akte_case_badge_open {
     color: var(--iv-success-light);
     background: rgba(var(--iv-success-rgb), 0.18);
     border-color: rgba(var(--iv-success-rgb), 0.5);
 }
-body.theme-new .akte_case_badge_review,
-body.theme-new .akte_case_btn_warn {
+body.theme-new-tablet .akte_case_badge_review,
+body.theme-new-tablet .akte_case_btn_warn {
     color: var(--iv-warn-light);
     background: rgba(var(--iv-warn-rgb), 0.18);
     border-color: rgba(var(--iv-warn-rgb), 0.5);
 }
-body.theme-new .akte_case_badge_closed {
+body.theme-new-tablet .akte_case_badge_closed {
     color: var(--iv-muted);
     background: rgba(var(--iv-text-rgb), 0.06);
     border-color: var(--iv-border);
 }
-body.theme-new .akte_case_badge_legacy,
-body.theme-new .akte_case_btn_neutral {
+body.theme-new-tablet .akte_case_badge_legacy,
+body.theme-new-tablet .akte_case_btn_neutral {
     color: var(--iv-accent-light);
     background: rgba(var(--iv-accent-rgb), 0.18);
     border-color: rgba(var(--iv-accent-rgb), 0.5);
 }
-body.theme-new .akte_case_review_info,
-body.theme-new .akte_detail_overall_review {
+body.theme-new-tablet .akte_case_review_info,
+body.theme-new-tablet .akte_detail_overall_review {
     color: var(--iv-warn-light);
 }
-body.theme-new .akte_case_review_info {
+body.theme-new-tablet .akte_case_review_info {
     background: rgba(var(--iv-warn-rgb), 0.12);
     border-radius: var(--iv-radius-s);
 }
-body.theme-new .akte_case_confirm_text {
+body.theme-new-tablet .akte_case_confirm_text {
     color: var(--iv-danger-light);
 }
-body.theme-new .akte_case_input {
+body.theme-new-tablet .akte_case_input {
     color: var(--iv-text);
     background: rgba(var(--iv-surface-rgb), 0.8);
     border: 1px solid var(--iv-border);

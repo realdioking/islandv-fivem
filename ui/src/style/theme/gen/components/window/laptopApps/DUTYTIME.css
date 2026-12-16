@@ -1,22 +1,22 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/DUTYTIME.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .dt_tile {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/DUTYTIME.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .dt_tile {
   border-left: 3px solid rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dt_tile.dt_below {
+body.theme-new-tablet .dt_tile.dt_below {
   border-left-color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .dt_red {
+body.theme-new-tablet .dt_red {
   color: rgb(var(--iv-danger-rgb));
 }
-body.theme-new .dt_running {
+body.theme-new-tablet .dt_running {
   color: rgb(var(--iv-success-rgb));
 }
-body.theme-new .dt_dot_duty {
+body.theme-new-tablet .dt_dot_duty {
   background: rgb(var(--iv-success-rgb));
 }
-body.theme-new .dt_dot_online {
+body.theme-new-tablet .dt_dot_online {
   background: rgb(var(--iv-accent-rgb));
 }
-body.theme-new .dt_btn {
+body.theme-new-tablet .dt_btn {
   border-radius: 0.89vh;
 }

@@ -1,4 +1,4 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/calendar.vue – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .cal_btn {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/calendar.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone .cal_btn {
   border-radius: 1.2vh;
 }

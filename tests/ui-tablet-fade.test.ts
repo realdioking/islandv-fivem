@@ -6,8 +6,8 @@ describe('Tablet (Alt): Durchsichtig-Bereich = sichtbares Gerät', () => {
   const src = readFileSync('ui/src/components/window/Laptop.vue', 'utf8');
   it('nur .lap_hit und die Inhalte reagieren auf die Maus, nicht der ganze Bildrahmen', () => {
     expect(src).toContain(`<div class="lap_hit" v-else></div>`);
-    expect(src).toContain('body:not(.theme-new) .lap_laptop { pointer-events: none; }');
-    expect(src).toContain('body:not(.theme-new) .lap_hit { pointer-events: auto; }');
+    expect(src).toContain('body:not(.theme-new-tablet) .lap_laptop { pointer-events: none; }');
+    expect(src).toContain('body:not(.theme-new-tablet) .lap_hit { pointer-events: auto; }');
   });
   it('Maße von .lap_hit passen zum undurchsichtigen Teil von laptop.png (140 vh breit, cover)', () => {
     // gemessen 15.12.2026 (Alpha > 40): Bild 2071 × 1348 px, Gerät x 227–1849, y 0–1081

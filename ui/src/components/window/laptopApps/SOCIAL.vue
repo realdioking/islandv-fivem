@@ -854,8 +854,8 @@
 .sg_comment_meta { display: flex; gap: 1vh; font-size: 1vh; opacity: 0.65; margin-top: 0.2vh; }
 .sg_side_input { display: flex; gap: 0.6vh; padding: 1vh 1.2vh; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 /* Design „Neu“: weichere Flächen passend zum Tablet-Gehäuse; „Alt“ bleibt kantiger */
-body.theme-new .sg_app { background: rgba(10, 12, 20, 0.92); border-radius: 1.6vh 1.6vh 0 0; }
-body.theme-new .sg_nav, body.theme-new .sg_side { background: rgba(255, 255, 255, 0.035); }
-body.theme-new .sg_card { border-radius: 1.4vh; background: rgba(255, 255, 255, 0.05); }
+body.theme-new-tablet .sg_app { background: rgba(10, 12, 20, 0.92); border-radius: 1.6vh 1.6vh 0 0; }
+body.theme-new-tablet .sg_nav, body.theme-new-tablet .sg_side { background: rgba(255, 255, 255, 0.035); }
+body.theme-new-tablet .sg_card { border-radius: 1.4vh; background: rgba(255, 255, 255, 0.05); }
 </style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>

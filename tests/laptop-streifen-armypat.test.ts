@@ -330,6 +330,6 @@ describe('ARMYPAT-Ergänzung: Oberfläche', () => {
     expect(css).toContain('.streifen_fraction_2');
     expect(css).toContain('.streifen_fraction_7');
     const gen = readFileSync('ui/src/style/theme/gen/laptop_streifen.css', 'utf8');
-    expect(gen).toContain('body.theme-new .streifen_fraction_2');
+    expect(gen).toContain('body.theme-new-tablet .streifen_fraction_2');
   });
 });

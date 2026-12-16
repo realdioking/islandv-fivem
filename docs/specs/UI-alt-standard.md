@@ -34,6 +34,37 @@ Ersetzt den Teil „Spieler wählen Neu/Alt selbst“ aus ADR-029 / Phase-2-Ents
   keine Daten ohne Sicherung löschen).
 - Keine Migration nötig (`server_setting` speichert nur Abweichungen; ohne Eintrag gilt der Code-Standard).
 
+### 2a. Design je Bereich (UIAREA, 16.12.2026)
+
+Betreiberwunsch: „bei settings - oberfläche … Smartphone, Tablet und Funkgerät einzeln auf alt und neu design umstellen
+… sowie HUD“.
+
+| Einstellung (/settings, „Oberfläche“) | Auswahl | Standard |
+|---|---|---|
+| `ui.theme.phone` „Oberfläche: Design Smartphone“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+| `ui.theme.tablet` „Oberfläche: Design Tablet“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+| `ui.theme.radio` „Oberfläche: Design Funkgerät“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+| `ui.theme.hud` „Oberfläche: Design HUD“ | Wie Gesamtdesign / Alt / Neu | Wie Gesamtdesign |
+
+- „Wie Gesamtdesign“ folgt dem wirksamen Design des Spielers (`ui.defaultTheme` bzw. – mit `ui.playerChoice` – seiner
+  Wahl). Alt/Neu gilt fest für alle Spieler und geht der Spielerwahl vor. Ohne Änderung in /settings bleibt alles wie bisher.
+- Server `areaThemesFor(accountId)` (ui/theme.ts) → vierter Wert von `ui_setTheme` (`{ phone, tablet, radio, hud }`);
+  jede Änderung wird sofort an alle gesendet.
+- UI: `uiTheme.set(current, preference, choice, areas)` setzt je Bereich `theme-new-<bereich>` am <body> und
+  `$theme.areas.<bereich>`. Fehlt der vierte Wert, folgen alle Bereiche dem Gesamtdesign.
+- Zuordnung Komponente → Bereich: `ui/src/theme-areas.mjs` (Smartphone: Smartphone.vue, smartphoneApps/, PhoneIsland;
+  Tablet: Laptop.vue, laptopApps/, hud/Laptop; Funkgerät: Funk.vue, FunkHud, RadioIcon; HUD: Stats.vue = HUD oben rechts).
+  Benachrichtigungen, Chat und alle anderen Fenster folgen weiter dem Gesamtdesign.
+- Styles: `scripts/gen-ui-theme.mjs` setzt für Stylesheets, die nur Komponenten eines Bereichs einbinden, und für die
+  Blöcke dieser Komponenten `body.theme-new-<bereich>` statt `body.theme-new`; Handdateien (windows/smartphone.css,
+  windows/radio.css, laptop-apps.css, alt/phone-island.css, alt/groups.css, style/laptop_*.css) und die Blöcke in den
+  Komponenten sind entsprechend umgestellt. Gemeinsame Grundlagen (`theme/base.css`: Schrift, Felder, Scrollbalken)
+  nehmen die Bereichs-Wurzeln `.sp_pos/.pi_wrap`, `.lap_pos`, `.radio_pos` aus und gelten dort nur mit der
+  Bereichsklasse (Spezifität über `:where` unverändert).
+- Window.vue: Ein-/Ausfahren von Handy und Tablet richtet sich nach `theme-new-<data-slide>`.
+- Test: `tests/ui-theme.test.ts` (UIAREA): Einstellungen, Weitergabe, keine bloße `.theme-new`-Regel und kein
+  `$theme.current` in Bereichs-Komponenten und -Stylesheets.
+
 ## 3. Inventar: Oberflächen, die im Design „Alt“ neu aussahen
 
 Methode: (a) Vergleich `ui/src/components` (152 .vue) mit `IslandV-Frontend/src/components` (114 .vue) → 38 neue

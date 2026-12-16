@@ -246,7 +246,7 @@ export default Windows.register({
 .sp_vfx_off { opacity: 0.45; }
 .sp_vfx_range { width: 45%; margin: 0 6px; accent-color: #1a73e8; }
 .sp_vfx_val { min-width: 38px; text-align: right; font-size: 12px; }
-body.theme-new .sp_vfx_range { accent-color: var(--iv-accent); }
+body.theme-new-phone .sp_vfx_range { accent-color: var(--iv-accent); }
 .sp_theme_btn { flex: 1; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #e8eaed; border-radius: 8px; padding: 4px 0; font-size: 12px; }
 .sp_theme_btn.selected { background: #1a73e8; border-color: #1a73e8; }
 </style>
@@ -254,13 +254,13 @@ body.theme-new .sp_vfx_range { accent-color: var(--iv-accent); }
 <style scoped>
 /* Hintergrund-Auswahl: Standard-Vorschau je Design; neues Design als Raster */
 .wallpaper-preview:first-child { background: url(../../../assets/window/Smartphone/bg/bg1.webp) center / cover; }
-body.theme-new .wallpaper-preview:first-child { background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%), linear-gradient(170deg, #121a33 0%, #0a0e1a 100%); }
-body.theme-new .sp_phone_wallpapers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6vh; padding: 0.4vh 0.8vh 0.9vh; }
-body.theme-new .wallpaper-preview { width: auto; height: 7vh; border-radius: 0.8vh; border: 2px solid transparent; transition: transform 0.12s ease, border-color 0.12s ease; }
-body.theme-new .wallpaper-preview:hover { transform: scale(1.04); }
-body.theme-new .wallpaper-preview.selected { border-color: var(--iv-accent); box-shadow: 0 0 0 2px rgba(var(--iv-accent-rgb), 0.35); }
-body.theme-new .sp_theme_btn { border-radius: 0.8vh; }
-body.theme-new .sp_theme_btn.selected { background: var(--iv-accent); border-color: var(--iv-accent); }
+body.theme-new-phone .wallpaper-preview:first-child { background: radial-gradient(ellipse at 15% 0%, rgba(79, 108, 130, 0.55), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(150, 95, 210, 0.45), transparent 55%), linear-gradient(170deg, #121a33 0%, #0a0e1a 100%); }
+body.theme-new-phone .sp_phone_wallpapers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6vh; padding: 0.4vh 0.8vh 0.9vh; }
+body.theme-new-phone .wallpaper-preview { width: auto; height: 7vh; border-radius: 0.8vh; border: 2px solid transparent; transition: transform 0.12s ease, border-color 0.12s ease; }
+body.theme-new-phone .wallpaper-preview:hover { transform: scale(1.04); }
+body.theme-new-phone .wallpaper-preview.selected { border-color: var(--iv-accent); box-shadow: 0 0 0 2px rgba(var(--iv-accent-rgb), 0.35); }
+body.theme-new-phone .sp_theme_btn { border-radius: 0.8vh; }
+body.theme-new-phone .sp_theme_btn.selected { background: var(--iv-accent); border-color: var(--iv-accent); }
 </style>
 
 <!-- PHONE2 16.12.2026: Klingelton/SMS-Ton und blockierte Nummern – Design „Alt“ -->
@@ -277,13 +277,13 @@ body.theme-new .sp_theme_btn.selected { background: var(--iv-accent); border-col
 .st_unblock { flex: none; border: 0; border-radius: 0.3vh; padding: 0.3vh 0.8vh; font-size: 0.95vh; color: #fff; background: rgba(130, 79, 79, 0.8); cursor: pointer; outline: none; }
 </style>
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/settings.css"></style>
-<!-- PHONE2: Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new) -->
+<!-- PHONE2: Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
-body.theme-new .st_tone { border-radius: 0.8vh; padding: 0.35vh 0.4vh; }
-body.theme-new .st_tone_on { background: rgba(var(--iv-accent-rgb), 0.16); }
-body.theme-new .st_tone_play { background: var(--iv-accent); }
-body.theme-new .st_tone_check { color: var(--iv-accent); }
-body.theme-new .st_empty, body.theme-new .st_block_nr { color: var(--iv-muted); }
-body.theme-new .st_block { border-bottom-color: var(--iv-border); }
-body.theme-new .st_unblock { border-radius: 0.8vh; background: rgba(var(--iv-danger-rgb), 0.85); }
+body.theme-new-phone .st_tone { border-radius: 0.8vh; padding: 0.35vh 0.4vh; }
+body.theme-new-phone .st_tone_on { background: rgba(var(--iv-accent-rgb), 0.16); }
+body.theme-new-phone .st_tone_play { background: var(--iv-accent); }
+body.theme-new-phone .st_tone_check { color: var(--iv-accent); }
+body.theme-new-phone .st_empty, body.theme-new-phone .st_block_nr { color: var(--iv-muted); }
+body.theme-new-phone .st_block { border-bottom-color: var(--iv-border); }
+body.theme-new-phone .st_unblock { border-radius: 0.8vh; background: rgba(var(--iv-danger-rgb), 0.85); }
 </style>

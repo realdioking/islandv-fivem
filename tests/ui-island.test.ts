@@ -68,28 +68,28 @@ describe('Island: schmaler und immer schwarz (beide Designs)', () => {
     expect(src).not.toContain('.pi_ringing { background');
     expect(src).toContain('<IslandContent v-else :mode="mode" :shown="shown" :msg-key="msgKey" />');
     const alt = ui('style/theme/alt/phone-island.css');
-    expect(between(alt, 'body:not(.theme-new) .pi_island {', '}')).toContain('background: #000;');
+    expect(between(alt, 'body:not(.theme-new-phone) .pi_island {', '}')).toContain('background: #000;');
     expect(alt).not.toMatch(/\.pi_ringing \{[^}]*background/);
     expect(alt).not.toContain('width: 21vh');
-    expect(alt).toMatch(/body:not\(\.theme-new\) \.pi_wrap \{\s*right: 4\.5vh;/);
+    expect(alt).toMatch(/body:not\(\.theme-new-phone\) \.pi_wrap \{\s*right: 4\.5vh;/);
   });
 
   it('Herausholen: Island verschwindet ohne Wegrutschen, erscheint nach dem Wegstecken erst am Ziel (beide Designs)', () => {
     const src = ui('components/hud/PhoneIsland.vue');
     expect(src).toContain('.pi_t-leave-active { transition: opacity 0.08s linear; }');
     expect(src).toContain('.pi_wrap.pi_handover .pi_phone { animation: pi_back 0.3s linear; }');
-    expect(src).not.toContain('body.theme-new .pi_wrap.pi_handover');
+    expect(src).not.toContain('body.theme-new-phone .pi_wrap.pi_handover');
   });
 });
 
 describe('Island im geöffneten Handy', () => {
   const src = ui('components/window/Smartphone.vue');
   it('gleiche Lage/Größe/Farbe, anklickbar bei Anruf/Klingeln, keine zweite Kamera-Island', () => {
-    expect(src).toContain(`<div class="spn_island" v-if="$theme.current === 'new' && !live"></div>`);
+    expect(src).toContain(`<div class="spn_island" v-if="$theme.areas.phone === 'new' && !live"></div>`);
     expect(src).toMatch(/<div v-if="live" class="spn_live"[^>]*@click="openLive\(\)">\s*<IslandContent :mode="live.mode" :shown="live.shown" :msg-key="live.msgKey" \/>/);
     const css = between(src, '\n.spn_live {', '}');
     for (const d of ['top: 1.9vh;', 'left: 12.5vh;', 'width: 14vh;', 'background: #000;', 'pointer-events: auto;']) expect(css).toContain(d);
-    expect(between(src, 'body.theme-new .spn_live {', '}')).toContain('top: 1.2vh;');
+    expect(between(src, 'body.theme-new-phone .spn_live {', '}')).toContain('top: 1.2vh;');
     expect(src).toContain('clickable: pi.mode !== "message"');
     expect(src).toContain('if (!msg) return this.show("phoneCall")'); // GRPWIN 15.12.2026: auch der Gruppenanruf
   });
@@ -100,8 +100,8 @@ describe('Island im geöffneten Handy', () => {
   });
 
   it('Design „Alt“: Handy fährt aus der Lage der Island heraus (nur wenn sie sichtbar war)', () => {
-    expect(src).toMatch(/body:not\(\.theme-new\) \[data-slide="phone"\]:not\(\.spn_full\) \{\s*animation: spn_in/);
-    expect(src).toMatch(/body:not\(\.theme-new\) \[data-slide="phone"\]:not\(\.spn_full\)\.iv-out \{\s*animation: spn_out/);
+    expect(src).toMatch(/body:not\(\.theme-new-phone\) \[data-slide="phone"\]:not\(\.spn_full\) \{\s*animation: spn_in/);
+    expect(src).toMatch(/body:not\(\.theme-new-phone\) \[data-slide="phone"\]:not\(\.spn_full\)\.iv-out \{\s*animation: spn_out/);
   });
 
   it('Startbildschirm: App-Bereich endet über dem Home-Balken', () => {
@@ -200,10 +200,10 @@ describe('ICONS-v2: Handy-App-Bilder', () => {
 
   it('beide Designs zeigen die SVG; Ersatz bei fehlendem Bild; keine zweite Rundung/Kasten-Schatten; kein $set', () => {
     expect(src).toContain('<img v-if="!missingIcons[app.image]" class="sp_phone_icon sp_app_svg" :src="appImage(app.image)" alt="" @error="iconMissing(app.image)">');
-    expect(src).toMatch(/<div v-else-if="\$theme\.current === 'new' && appIcon\(app\.window\)" class="sp_phone_icon spn_icon"/);
+    expect(src).toMatch(/<div v-else-if="\$theme\.areas\.phone === 'new' && appIcon\(app\.window\)" class="sp_phone_icon spn_icon"/);
     expect(src).toContain('<div v-else class="sp_phone_icon sp_icon_empty"></div>');
     expect(src).toContain('.sp_phone_icon.sp_app_svg { border-radius: 0;');
-    expect(between(src, 'body.theme-new .sp_phone_icon.sp_app_svg {', '}')).toMatch(/border-radius: 0; box-shadow: none; filter: drop-shadow/);
+    expect(between(src, 'body.theme-new-phone .sp_phone_icon.sp_app_svg {', '}')).toMatch(/border-radius: 0; box-shadow: none; filter: drop-shadow/);
     expect(src).not.toContain('this.$set(');
     const body = src.match(/iconMissing\(img\) \{ (.*) \},/)![1]!;
     const vm = { missingIcons: { 'a.png': true } as Record<string, boolean> };
@@ -270,7 +270,7 @@ describe('APPMERGE/GRPCALL 15.12.2026: Verlauf in der Anruf-App, Gruppen in der 
     expect(src).toContain('if (this.groupCall) mp.trigger("groups_callSpeaker")');
     expect(src).toContain('if (this.groupCall) return mp.trigger("groups_callAccept", this.groupCall.id)');
     expect(src).toContain('if (g.state == "ringing") mp.trigger("groups_callDecline", g.id)');
-    expect(src).toContain('body.theme-new .spc_member');
+    expect(src).toContain('body.theme-new-phone .spc_member');
   });
   it('Island merkt sich die Gruppen-ID des Gruppenanrufs', () => {
     const src = ui('components/hud/PhoneIsland.vue');

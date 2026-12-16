@@ -324,7 +324,7 @@ describe('UI (statisch)', () => {
     // Knöpfe senden nicht direkt – nur confirmDefcon löst das Server-Event aus
     expect(src.match(/mp\.trigger\("laptop_defcon_set"/g)?.length).toBe(1);
     expect(src).toMatch(/confirmDefcon\(\) \{\s*const level = this\.defconConfirm\s*this\.defconConfirm = 0\s*if \(level && this\.hasMp\(\)\) mp\.trigger\("laptop_defcon_set", level, "STREIFENAPP"\)/);
-    expect(src).toContain('body.theme-new .so_lvl');
+    expect(src).toContain('body.theme-new-tablet .so_lvl');
   });
 
   it('Fraktions-Apps ohne DEFCON-Kachel (entfernt, STREIFENDEFCON 16.12.2026)', () => {

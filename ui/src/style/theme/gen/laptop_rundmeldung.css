@@ -1,8 +1,8 @@
-/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_rundmeldung.css – nicht von Hand bearbeiten. Nur mit body.theme-new aktiv. */
-body.theme-new .rundmeldung_input {
+/* Generiert von scripts/gen-ui-theme.mjs aus style/laptop_rundmeldung.css – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .rundmeldung_input {
   color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
 }
-body.theme-new .rundmeldung_send_btn {
+body.theme-new-tablet .rundmeldung_send_btn {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
@@ -13,21 +13,21 @@ body.theme-new .rundmeldung_send_btn {
   text-shadow: none;
   border-radius: 1.2vh;
 }
-body.theme-new .rundmeldung_send_btn:focus,
-body.theme-new .rundmeldung_send_btn.focus {
+body.theme-new-tablet .rundmeldung_send_btn:focus,
+body.theme-new-tablet .rundmeldung_send_btn.focus {
   background: rgba(var(--iv-warn-rgb), 0.4);
 }
-body.theme-new .rundmeldung_send_btn:hover:not(:disabled) {
+body.theme-new-tablet .rundmeldung_send_btn:hover:not(:disabled) {
   background: rgba(var(--iv-success-rgb), 0.4);
 }
-body.theme-new .rundmeldung_send_btn:disabled {
+body.theme-new-tablet .rundmeldung_send_btn:disabled {
   background: rgba(var(--iv-danger-rgb), 0.2);
   color: rgba(var(--iv-danger-rgb), 0.5);
 }
-body.theme-new .rundmeldung_zone_input {
+body.theme-new-tablet .rundmeldung_zone_input {
   color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
 }
-body.theme-new .rundmeldung_zone_btn_create {
+body.theme-new-tablet .rundmeldung_zone_btn_create {
   color: rgb(var(--iv-success-rgb));
   background: rgba(var(--iv-success-rgb), 0.3);
   border: 0.2vh solid rgba(var(--iv-warn-rgb), 0.2);
@@ -38,16 +38,16 @@ body.theme-new .rundmeldung_zone_btn_create {
   text-shadow: none;
   border-radius: 1.2vh;
 }
-body.theme-new .rundmeldung_zone_btn_create:hover {
+body.theme-new-tablet .rundmeldung_zone_btn_create:hover {
   background: rgba(var(--iv-success-rgb), 0.4);
   background: rgba(var(--iv-success-rgb), 0.3);
   background-image: none;
   border: 1px solid rgba(var(--iv-success-rgb), 0.62);
   color: var(--iv-success-light);
 }
-body.theme-new .rundmeldung_zone_item_name {
+body.theme-new-tablet .rundmeldung_zone_item_name {
   color: var(--notification-primary-text, rgb(var(--iv-accent-rgb)));
 }
-body.theme-new .rundmeldung_zone_btn_cancel {
+body.theme-new-tablet .rundmeldung_zone_btn_cancel {
   border-radius: 1.2vh;
 }

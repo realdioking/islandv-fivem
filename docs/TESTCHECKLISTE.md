@@ -1108,6 +1108,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Einstellungen → Klingelton/SMS-Ton: Vorhören (Play/Stopp) und Auswahl; eingehender Anruf und SMS nutzen den gewählten Ton, auch nach Relog
 - [ ] /settings → Handy: Intervall und Höchstzahlen ändern wirkt sofort
 
+## 81. Design je Bereich: Smartphone, Tablet, Funkgerät, HUD (16.12.2026)
+
+- [ ] /settings → Oberfläche: vier neue Einträge „Design Smartphone/Tablet/Funkgerät/HUD“, alle auf „Wie Gesamtdesign“; ohne Änderung sieht alles aus wie vorher
+- [ ] Gesamtdesign Alt, Smartphone auf Neu → Handy im neuen Design (Island, Uhr-Widget, Apps), Tablet/Funk/HUD/Inventar bleiben alt; sofort ohne Relog
+- [ ] Gesamtdesign Neu, Tablet auf Alt → Tablet im alten Design (Rahmen, Kacheln, Apps wie Akte/Streifen), Rest neu; Ein-/Ausfahren passt zum jeweiligen Design
+- [ ] Funkgerät einzeln Alt/Neu umstellen → nur das Funkgerät ändert sich
+- [ ] HUD einzeln Alt/Neu → HUD oben rechts (Geld, Funk, Uhrzeit, Essen/Trinken) wechselt, Benachrichtigungen folgen weiter dem Gesamtdesign
+- [ ] Mit „Spieler dürfen Design wählen“ an: Spielerwahl wirkt nur auf Bereiche mit „Wie Gesamtdesign“
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

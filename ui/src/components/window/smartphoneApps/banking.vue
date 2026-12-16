@@ -5,7 +5,7 @@
                 <div class="sp_phone_sub_cat_li flex-fill">Online Banking</div>
             </div>
             <!-- Design „Neu“: Kontokarte und Umsatzliste -->
-            <div v-if="$theme.current === 'new'" v-dragscroll="true" class="sp_phone_content_lifeinvader bkn">
+            <div v-if="$theme.areas.phone === 'new'" v-dragscroll="true" class="sp_phone_content_lifeinvader bkn">
                 <div v-if="banking" class="bkn_card">
                     <div class="bkn_label">Kontostand</div>
                     <div class="bkn_balance">$ {{ $money(banking.bankMoney) }}</div>
@@ -125,32 +125,32 @@
 <style scoped src="../../../style/theme/gen/smartphone.css"></style>
 <style scoped src="../../../style/theme/windows/smartphone.css"></style>
 <style scoped>
-body.theme-new .bkn { padding-top: 0.6vh; }
-body.theme-new .bkn_card {
+body.theme-new-phone .bkn { padding-top: 0.6vh; }
+body.theme-new-phone .bkn_card {
     background: linear-gradient(135deg, #1f8f4a 0%, #136b37 60%, #0f4f2a 100%);
     border-radius: 1.4vh;
     padding: 1.6vh 1.6vh 1.8vh;
     color: #fff;
     box-shadow: 0 0.8vh 2vh rgba(0, 0, 0, 0.35);
 }
-body.theme-new .bkn_label { font-size: 1vh; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.15vh; }
-body.theme-new .bkn_balance { font-size: 2.6vh; font-weight: 300; margin-top: 0.4vh; font-variant-numeric: tabular-nums; }
-body.theme-new .bkn_iban { font-size: 0.95vh; opacity: 0.7; margin-top: 0.6vh; letter-spacing: 0.1vh; }
-body.theme-new .bkn_title { color: rgba(255, 255, 255, 0.6); font-size: 1vh; text-transform: uppercase; letter-spacing: 0.15vh; margin: 1.6vh 0 0.6vh 0.4vh; }
-body.theme-new .bkn_list { background: rgba(255, 255, 255, 0.05); border-radius: 1.2vh; overflow: hidden; }
-body.theme-new .bkn_row { display: flex; align-items: center; gap: 0.8vh; padding: 0.9vh 1.1vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-body.theme-new .bkn_row:last-child { border-bottom: 0; }
-body.theme-new .bkn_main { flex: 1; min-width: 0; }
-body.theme-new .bkn_text { color: #fff; font-size: 1.1vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.theme-new .bkn_date { color: rgba(255, 255, 255, 0.45); font-size: 0.9vh; margin-top: 0.2vh; }
-body.theme-new .bkn_amount { color: #fff; font-size: 1.15vh; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-body.theme-new .bkn_amount.plus { color: var(--iv-success-light); }
-body.theme-new .bkn_amount.minus { color: var(--iv-danger-light); }
+body.theme-new-phone .bkn_label { font-size: 1vh; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.15vh; }
+body.theme-new-phone .bkn_balance { font-size: 2.6vh; font-weight: 300; margin-top: 0.4vh; font-variant-numeric: tabular-nums; }
+body.theme-new-phone .bkn_iban { font-size: 0.95vh; opacity: 0.7; margin-top: 0.6vh; letter-spacing: 0.1vh; }
+body.theme-new-phone .bkn_title { color: rgba(255, 255, 255, 0.6); font-size: 1vh; text-transform: uppercase; letter-spacing: 0.15vh; margin: 1.6vh 0 0.6vh 0.4vh; }
+body.theme-new-phone .bkn_list { background: rgba(255, 255, 255, 0.05); border-radius: 1.2vh; overflow: hidden; }
+body.theme-new-phone .bkn_row { display: flex; align-items: center; gap: 0.8vh; padding: 0.9vh 1.1vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+body.theme-new-phone .bkn_row:last-child { border-bottom: 0; }
+body.theme-new-phone .bkn_main { flex: 1; min-width: 0; }
+body.theme-new-phone .bkn_text { color: #fff; font-size: 1.1vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.theme-new-phone .bkn_date { color: rgba(255, 255, 255, 0.45); font-size: 0.9vh; margin-top: 0.2vh; }
+body.theme-new-phone .bkn_amount { color: #fff; font-size: 1.15vh; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.theme-new-phone .bkn_amount.plus { color: var(--iv-success-light); }
+body.theme-new-phone .bkn_amount.minus { color: var(--iv-danger-light); }
 .bko_tabs { display: flex; gap: 4px; margin: 4px 2px; }
 .bko_tab { flex: 1; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.3); color: #ddd; border-radius: 4px; padding: 3px; font-size: 10px; }
 .bko_tab.active { background: #2e7d32; border-color: #2e7d32; color: #fff; }
-body.theme-new .bkn_tabs { display: flex; gap: 0.6vh; margin-bottom: 0.8vh; }
-body.theme-new .bkn_tab { flex: 1; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.75); border-radius: 0.9vh; padding: 0.6vh; font-size: 1vh; }
-body.theme-new .bkn_tab.active { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.6); color: var(--iv-accent-light); }
-body.theme-new .bkn_empty { color: rgba(255, 255, 255, 0.5); text-align: center; font-size: 1.1vh; padding: 3vh 0; }
+body.theme-new-phone .bkn_tabs { display: flex; gap: 0.6vh; margin-bottom: 0.8vh; }
+body.theme-new-phone .bkn_tab { flex: 1; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.75); border-radius: 0.9vh; padding: 0.6vh; font-size: 1vh; }
+body.theme-new-phone .bkn_tab.active { background: var(--iv-accent-soft); border-color: rgba(var(--iv-accent-rgb), 0.6); color: var(--iv-accent-light); }
+body.theme-new-phone .bkn_empty { color: rgba(255, 255, 255, 0.5); text-align: center; font-size: 1.1vh; padding: 3vh 0; }
 </style>
