@@ -13,7 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 17.12.2026 – Discord folgt dem Spiel
 
-- Geändert: Die Website sieht jetzt aus wie das alte IslandV-Forum (Style „IslandV V2“): gerahmtes Layout, blaue Navigationsleiste, großer ISLAND-V-Kopf, blaue Bereichsbalken, Seitenleiste mit Serverstatus und Schnellzugriff.
+- Geändert: Die Website ist jetzt ein Onepager im IslandV-Design (Farben und V-Logo aus dem alten Forum). Er hat einen großen Einstieg mit „Jetzt spielen“ und Serverstatus, dazu „Über uns“ mit echten Zahlen (Accounts, Charaktere, Fraktionen, gerade online), Features, Rollen zum Durchklicken, FAQ, „In vier Schritten auf die Insel“ und Zugänge zu UCP, ACP, Regelwerk und Team. Regelwerk und Team sind eigene Seiten.
 - Neu: Website (erste Fassung, läuft lokal): Startseite mit Über uns, Regelwerk, Unser Team und Guide; Serverstatus mit Spielerzahl. Im UCP meldest du dich mit Discord an und siehst deinen Account, Rang, Verwarnungen und deine Charaktere. Das ACP folgt, das endgültige IslandV-Design ebenfalls.
 - Neu: Der Discord-Bot gibt im Discord dieselben Ränge wie ingame (Supporter bis Projektleiter, Team, Teamverwaltung, Fraktionsverwaltung, Eventverwaltung, Gamedesigner). Fraktionsleitung ab Rang 10 bekommt „Leader“, ehemalige Teammitglieder „Ehrenmitglied“.
 - Neu: Team-Discord und Fraktions-Discord: Wer ins Team bzw. in eine Fraktion kommt, bekommt eine Einladung per Privatnachricht und nach dem Beitritt automatisch seine Rollen. Jede Fraktion hat einen eigenen Bereich mit Fraktions- und Leader-Rolle. Wer nicht mehr dazugehört, wird entfernt (Fraktionsverwaltung und ab Superadministrator bleiben auf dem Fraktions-Discord).

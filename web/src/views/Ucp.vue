@@ -1,6 +1,7 @@
 <template>
-  <div class="layout single">
-    <div>
+  <section class="page">
+    <div class="container">
+      <span class="tag">UCP</span>
       <h1 class="page-title">User Control Panel</h1>
 
       <p v-if="errorText" class="notice error">{{ errorText }}</p>
@@ -8,8 +9,8 @@
       <p v-if="state === 'loading'" class="muted">Lade …</p>
 
       <div v-else-if="state === 'guest'" class="login">
-        <div class="bar section-bar">Anmelden</div>
         <div class="card">
+          <h2>Anmelden</h2>
         <p class="muted">Melde dich mit dem Discord-Konto an, das mit deinem IslandV-Account verknüpft ist. Wir lesen nur deinen Discord-Namen und deine ID.</p>
         <a v-if="site.loginAvailable" href="/auth/discord" class="btn btn-discord">Mit Discord anmelden</a>
         <p v-else class="notice">Der Discord-Login ist auf diesem Server noch nicht eingerichtet.</p>
@@ -31,7 +32,7 @@
           <button class="btn btn-ghost logout" @click="logout">Abmelden</button>
         </div>
 
-        <div class="bar section-bar sub">Charaktere ({{ me.characters.length }} / {{ me.account.maxCharacters }})</div>
+        <h2 class="sub">Charaktere <span class="muted small">({{ me.characters.length }} / {{ me.account.maxCharacters }})</span></h2>
         <p v-if="!me.characters.length" class="notice">Du hast noch keinen Charakter – du erstellst ihn beim ersten Verbinden ingame.</p>
         <div class="grid">
           <article v-for="c in me.characters" :key="c.id" class="card char">
@@ -48,7 +49,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
@@ -96,8 +97,8 @@ onMounted(load);
 </script>
 
 <style scoped>
-.login { max-width: 520px; }
-.login .card p { margin-top: 0; }
+.login { max-width: 560px; }
+.login h2 { font-size: 1.3rem; }
 .head { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: 2rem; }
 .head img { border-radius: 50%; }
 .head h2 { margin: 0; }
@@ -105,7 +106,7 @@ onMounted(load);
 .pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .pill.rank { background: var(--accent); color: var(--on-accent); }
 .pill.warn { background: var(--danger); color: #fff; }
-.sub { margin-bottom: 0.5rem; }
+.sub { font-size: 1.3rem; margin-top: 1rem; }
 .small { font-size: 0.9rem; font-weight: 400; }
 .char h3 { font-size: 1.15rem; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }

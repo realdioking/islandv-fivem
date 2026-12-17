@@ -1200,7 +1200,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 ## 88. Website: Onepager und UCP (17.12.2026)
 
 - [ ] Lokal: `npm run build:web`, dann `npm run web -- --cfg <secrets.cfg>` → http://localhost:8090 öffnet die Startseite
-- [ ] Startseite: Über uns, Regelwerk (gleich wie im Discord, Abschnitte aufklappbar), Unser Team (Ränge mit Farbe, höchste oben, Gamedesigner extra), Guide; Serverstatus zeigt Spielerzahl, wenn der FXServer läuft
+- [ ] Startseite: Hero mit Serverstatus (Spielerzahl, wenn der FXServer läuft), Über uns mit echten Zahlen, Features, Rollen (Reiter klicken), FAQ aufklappbar, Mitmachen, Zugänge
+- [ ] /regelwerk: gleich wie im Discord, Abschnitte aufklappbar; /team: Ränge mit Farbe, höchste oben, Gamedesigner extra
 - [ ] „Jetzt spielen“ und „Discord beitreten“ erscheinen erst, wenn islandv_web_connect / islandv_web_discord_invite gesetzt sind
 - [ ] Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI <öffentliche URL>/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion
 - [ ] Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login

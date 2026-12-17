@@ -576,15 +576,23 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
   apple-touch-icon und die Cover-Textur. Eckenradius und Schatten wie im Forum.
 - **Schrift** wie in dieser Fassung: Helvetica, Verdana. Keine Webfont, nichts von Google.
 - Die Archive selbst liegen nicht im Repository, nur die genutzten Bilder unter web/public.
-- **Layout** nach dem Forum-Screenshot des Betreibers:
-  - Gerahmte Seite (95 %, max. 1400 px) auf dunklem Hintergrund.
-  - Stahlblaue Verlaufsleisten für Navigation, Brotkrumen (mit Serverstatus), Bereichsköpfe und Fußzeile.
-  - Großer Logo-Kopf.
-  - Inhalt als Zeilen wie die Forenliste; Seitenleiste mit Kästen (Jetzt spielen, Serverstatus, Schnellzugriff).
-- **Noch nicht im Original vorhanden:**
-  - Der Schriftzug „ISLAND“ des Forums ist eine Grafik, die in keinem Archiv steckt. Bis dahin ist er mit CSS
-    nachgebaut (Impact mit Silberverlauf) neben dem echten V-Logo.
-  - Das Hintergrundfoto (`/images/core/bg2.jpg`) fehlt ebenfalls; die Variable `--page-image` ist dafür vorbereitet.
+- **Aufbau** (Betreiber: „wie gvmp.de, nur in unserem Design und nicht zu sehr kopiert“). Der Forum-Rahmen aus einem
+  Zwischenstand ist wieder entfallen. Übernommen ist nur die Gliederung eines Onepagers:
+  - Hero mit Willkommen, Logo und Handlungsknöpfen.
+  - Über uns mit Kennzahlen, Features, Rollen als Reiter, FAQ, Mitmachen in Schritten und weitere Zugänge.
+  - Team und Regelwerk als eigene Seiten.
+- **Eigene Inhalte und Gestaltung:**
+  - Texte, eigene Linien-Symbole (`web/src/icons.js`) und IslandV-Farben mit stahlblauen Verläufen.
+  - Die Rollen sind unsere Fraktionen und Systeme.
+  - Die FAQ beschreibt unseren Ablauf: Discord, Regelwerk, Konto ohne Passwort, RageMP-Account verknüpfen.
+- **Zahlen nur echt:** `/api/stats` zählt Accounts, Charaktere, aktive Fraktionen und Team aus der DB, die Spielerzahl
+  kommt aus `dynamic.json`. Keine geschätzten Angaben; ohne DB steht „–“.
+- **Bewusst weggelassen (noch nicht vorhanden):**
+  - Streaming-Partner, Blog und Trailer.
+  - „Kostenlos?“ in der FAQ, weil es dazu keine Betreiberaussage gibt.
+  - Impressum und Datenschutzerklärung: vor der Veröffentlichung Pflicht, Inhalte vom Betreiber.
+- **Noch nicht im Original vorhanden:** Der Schriftzug „ISLAND“ ist mit CSS nachgebaut (Impact mit Silberverlauf) neben
+  dem echten V-Logo. Das Hintergrundfoto fehlt; `--page-image` ist dafür vorbereitet.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.

@@ -27,3 +27,16 @@ export function useServer() {
   start();
   return server;
 }
+
+const stats = reactive({ accounts: 0, characters: 0, factions: 0, team: 0, loaded: false, ok: false });
+let statsStarted = false;
+export function useStats() {
+  if (!statsStarted) {
+    statsStarted = true;
+    getJson('/api/stats')
+      .then((d) => Object.assign(stats, d, { ok: true }))
+      .catch(() => undefined)
+      .finally(() => (stats.loaded = true));
+  }
+  return stats;
+}

@@ -97,6 +97,7 @@ describe('WEBSITE: HTTP-Handler', () => {
       if (sql.includes('WHERE `discordID` = ?')) return (params[0] === '222222222222222222' ? [{ id: 7 }] : []) as never;
       if (sql.includes('FROM `account` WHERE `id` = ?')) return [{ id: 7, username: 'Max', regDate: '2026-12-01 10:00:00', adminLevel: 0, warns: 1, maxCharacters: 2, teamver: 0, frakver: 1 }] as never;
       if (sql.includes('FROM `account_roles` WHERE')) return [{ role: 'eventver' }] as never;
+      if (sql.startsWith('SELECT COUNT(*)')) return [{ n: sql.includes('adminLevel') ? 2 : sql.includes('fraction') ? 13 : sql.includes('characters') ? 40 : 30 }] as never;
       if (sql.includes('FROM `characters` c')) return [{ id: 3, firstname: 'Max', lastname: 'Muster', level: 4, moneyHand: 100, moneyBank: 2000, fracName: 'SAPD', fracRank: 2, createdDate: null, lastLogin: null }] as never;
       return [] as never;
     },
@@ -135,6 +136,7 @@ describe('WEBSITE: HTTP-Handler', () => {
     expect(rules.headers.get('content-security-policy')).toContain("script-src 'self'");
     expect(((await rules.json()) as unknown[]).length).toBeGreaterThan(3);
     expect(await (await get('/api/server')).json()).toEqual({ online: true, players: 3, maxPlayers: 64 });
+    expect(await (await get('/api/stats')).json()).toEqual({ accounts: 30, characters: 40, factions: 13, team: 2 });
     expect((await get('/ucp')).headers.get('content-type')).toContain('text/html');
     const asset = await get('/assets/app-abcdef12.js');
     expect(asset.headers.get('cache-control')).toContain('immutable');

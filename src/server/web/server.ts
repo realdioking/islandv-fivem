@@ -2,7 +2,7 @@ import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Queryable } from '../core/db';
 import { RULES_SECTIONS } from '../auth/rules-text';
-import { accountIdByDiscord, loadTeam, loadUcp, parseDynamic, type ServerStatus, type TeamGroup } from './data';
+import { accountIdByDiscord, loadStats, loadTeam, loadUcp, parseDynamic, type ServerStatus, type SiteStats, type TeamGroup } from './data';
 import {
   authorizeUrl,
   cookie,
@@ -23,7 +23,7 @@ import {
 
 /**
  * WEBSITE 17.12.2026 (ADR-048): HTTP-Handler des Website-Backends.
- * - /api/site, /api/rules, /api/team, /api/server: öffentlich, nur lesend, kurz zwischengespeichert
+ * - /api/site, /api/rules, /api/team, /api/stats, /api/server: öffentlich, nur lesend, kurz zwischengespeichert
  * - /auth/discord → /auth/callback: Discord-Login (OAuth2, nur Scope identify, state gegen CSRF), /auth/logout (POST)
  * - /api/me: UCP-Daten des angemeldeten Accounts
  * - alles andere: gebautes Frontend (web/dist), unbekannte Seiten → index.html (Vue-Router)
@@ -92,6 +92,11 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       if (!d.db) return json(res, 503, { error: 'Datenbank nicht verbunden' });
       const db = d.db;
       return json(res, 200, await cached<TeamGroup[]>('team', () => loadTeam(db)));
+    }
+    if (method === 'GET' && path === '/api/stats') {
+      if (!d.db) return json(res, 503, { error: 'Datenbank nicht verbunden' });
+      const db = d.db;
+      return json(res, 200, await cached<SiteStats>('stats', () => loadStats(db)));
     }
     if (method === 'GET' && path === '/api/server') {
       const status = await cached<ServerStatus>('server', async () => {

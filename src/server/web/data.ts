@@ -153,3 +153,31 @@ export function parseDynamic(json: unknown): ServerStatus {
   const max = Number(j.sv_maxclients);
   return { online: Number.isFinite(players), players: Number.isFinite(players) ? players : 0, maxPlayers: Number.isFinite(max) ? max : 0 };
 }
+
+// ---------- Kennzahlen (Startseite) ----------
+
+export interface SiteStats {
+  accounts: number;
+  characters: number;
+  factions: number;
+  team: number;
+}
+
+/** Echte Zahlen aus der Datenbank (keine geschätzten Werte auf der Seite) */
+export async function loadStats(q: Queryable): Promise<SiteStats> {
+  const count = async (sql: string, fallback?: string): Promise<number> => {
+    try {
+      return Number((await q.query<{ n: number }>(sql))[0]?.n) || 0;
+    } catch (e) {
+      if (fallback && (e as { code?: string })?.code === 'ER_BAD_FIELD_ERROR') return Number((await q.query<{ n: number }>(fallback))[0]?.n) || 0;
+      throw e;
+    }
+  };
+  const [accounts, characters, factions, team] = await Promise.all([
+    count('SELECT COUNT(*) AS `n` FROM `account`'),
+    count('SELECT COUNT(*) AS `n` FROM `characters`'),
+    count('SELECT COUNT(*) AS `n` FROM `fraction` WHERE `archived` = 0', 'SELECT COUNT(*) AS `n` FROM `fraction`'),
+    count('SELECT COUNT(*) AS `n` FROM `account` WHERE `adminLevel` >= 2'),
+  ]);
+  return { accounts, characters, factions, team };
+}

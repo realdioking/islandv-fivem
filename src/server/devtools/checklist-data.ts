@@ -5842,8 +5842,13 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "hgvt70",
-       "text": "Startseite: Über uns, Regelwerk (gleich wie im Discord, Abschnitte aufklappbar), Unser Team (Ränge mit Farbe, höchste oben, Gamedesigner extra), Guide; Serverstatus zeigt Spielerzahl, wenn der FXServer läuft",
+       "id": "amugpm",
+       "text": "Startseite: Hero mit Serverstatus (Spielerzahl, wenn der FXServer läuft), Über uns mit echten Zahlen, Features, Rollen (Reiter klicken), FAQ aufklappbar, Mitmachen, Zugänge",
+       "done": false
+      },
+      {
+       "id": "15z3d8k",
+       "text": "/regelwerk: gleich wie im Discord, Abschnitte aufklappbar; /team: Ränge mit Farbe, höchste oben, Gamedesigner extra",
        "done": false
       },
       {
