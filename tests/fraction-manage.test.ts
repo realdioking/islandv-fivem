@@ -30,3 +30,30 @@ describe('FRAKVERW: Fraktionen anlegen/archivieren (17.12.2026)', () => {
     expect(p.changes[0]?.remove.map((r) => r.name).sort()).toEqual(['Badfraktion', 'The Gentlemans']);
   });
 });
+
+describe('ADMINRANG: eigene Ränge auf dem Discord (17.12.2026)', () => {
+  const ranks = [
+    { id: 3, name: 'Supporter', level: 3, builtin: true },
+    { id: 8, name: 'Projektleiter', level: 8, builtin: true },
+    { id: 9, name: 'Senior Supporter', level: 3, color: 0x72cc72 },
+    { id: 10, name: 'Alter Rang', level: 3, archived: true },
+  ];
+  const roles: GuildRole[] = [
+    { id: 'sup', name: 'Supporter', position: 3 },
+    { id: 'ssup', name: 'Senior Supporter', position: 4 },
+    { id: 'old', name: 'Alter Rang', position: 2 },
+    { id: 'team', name: 'Team', position: 1 },
+  ];
+  const acc = (rankId: number | null) => ({ accountId: 1, discordId: '100000000000000001', adminLevel: 3, extraRoles: new Set<string>(), factions: [], wasTeam: true, rankId });
+  const plan = (rankId: number | null, have: string[]) =>
+    planGuild('main', roles, [{ userId: '100000000000000001', roles: have }], new Map([['100000000000000001', acc(rankId)]]), [], { exemptAdminLevel: 6, ranks, ownerId: '1', botId: '2' });
+  it('eigener Rang statt Grundrang, archivierter Rang wird entzogen', () => {
+    const p = plan(9, ['sup', 'old']);
+    expect(p.changes[0]?.add.map((r) => r.name).sort()).toEqual(['Senior Supporter', 'Team']);
+    expect(p.changes[0]?.remove.map((r) => r.name).sort()).toEqual(['Alter Rang', 'Supporter']);
+  });
+  it('archivierter eigener Rang → Grundrang der Stufe', () => {
+    const p = plan(10, []);
+    expect(p.changes[0]?.add.map((r) => r.name).sort()).toEqual(['Supporter', 'Team']);
+  });
+});

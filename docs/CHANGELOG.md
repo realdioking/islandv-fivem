@@ -20,6 +20,8 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: Team- und Fraktions-Discord sind angebunden. Im Fraktions-Discord gibt es zusätzlich „Staatsfraktion“ bzw. „Badfraktion“ und die allgemeine Rolle „Leader“.
 - Neu: /settings → Fraktionen → „Fraktionen verwalten“ (auch /fraktionadmin): Fraktion anlegen (Typ, Farbe, Name), umbenennen, Farbe ändern, archivieren und wiederherstellen. Der Fraktions-Discord folgt automatisch, neue Rollen bekommen die Fraktionsfarbe.
 - Neu: Archivieren statt Löschen. Alle Mitglieder verlassen die Fraktion (ingame und auf Discord), Gebiete, Läden und Händler werden neutral. Geld, Lager und Fahrzeuge bleiben, und die Fraktion lässt sich wiederherstellen. Die Grundfraktionen 1–7 sind geschützt.
+- Neu: /settings → Adminränge (auch /adminrang, nur Projektleiter): eigene Ränge mit Name und Farbe auf einer Rechte-Stufe 1–7 anlegen (z. B. „Senior Supporter“ mit den Rechten eines Supporters), Ränge umbenennen, umfärben, archivieren und wiederherstellen. Vergabe mit /sa <Name> <Rang-ID>. Im Haupt- und Team-Discord entsteht automatisch eine Rolle in der Rangfarbe.
+- Geändert: Der Grundrang 1 heißt ingame jetzt „Gamedesigner“ wie die Discord-Rolle (bisher „Gamedesign“).
 - Geändert: Der Bot löscht nie Rollen oder Kanäle. Verlieren auf einmal ungewöhnlich viele Mitglieder Rollen, entzieht er zur Sicherheit nichts und meldet es.
 
 ## 17.12.2026 – Closed Alpha, Regelwerk und Startpaket

@@ -31,10 +31,18 @@ export function setFrakVer(p: IvPlayer, state: 0 | 1): void {
   p.setShared('frakVer', state);
 }
 
-/** /sa – GetAdminLevelName */
+/** ADMINRANG 17.12.2026: Namen der Grundränge aus `admin_rank` (umbenennbar, admin/ranks.ts) */
+let builtinNames: ReadonlyMap<number, string> = new Map();
+export function setBuiltinRankNames(names: ReadonlyMap<number, string>): void {
+  builtinNames = names;
+}
+
+/** /sa – GetAdminLevelName (Grundrang der Stufe; eigene Ränge: admin/ranks.ts adminRankName) */
 export function adminLevelName(lv: number): string {
+  const custom = builtinNames.get(lv);
+  if (custom) return custom;
   switch (lv) {
-    case 1: return 'Gamedesign';
+    case 1: return 'Gamedesigner';
     case 2: return 'Einreisebeamter';
     case 3: return 'Supporter';
     case 4: return 'Moderator';

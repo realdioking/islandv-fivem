@@ -1,5 +1,5 @@
 import type { Queryable } from '../core/db';
-import { mergeAccounts, type AccountState, type FactionInfo } from './role-sync';
+import { BUILTIN_RANKS, mergeAccounts, type AccountState, type FactionInfo, type RankInfo } from './role-sync';
 import { rgbOfBlip } from '../../shared/fraction-colors';
 
 /**
@@ -37,6 +37,8 @@ export interface SyncData {
   /** je Discord-ID (zusammengefasst über alle Accounts dieser ID) */
   accounts: Map<string, AccountState>;
   factions: FactionInfo[];
+  /** ADMINRANG: alle Adminränge (ohne V120: Grundränge) */
+  ranks: RankInfo[];
 }
 
 const SNOWFLAKE = /^\d{17,20}$/;
@@ -52,9 +54,20 @@ async function optional<T>(p: Promise<T[]>): Promise<T[]> {
 }
 
 export async function loadSyncData(q: Queryable): Promise<SyncData> {
-  const accounts = await q.query<{ id: number; discord: string; adminLevel: number; teamver: number; frakver: number }>(
-    'SELECT `id` AS `id`, CAST(`discordID` AS CHAR) AS `discord`, `adminLevel` AS `adminLevel`, `teamver` AS `teamver`, `frakver` AS `frakver` FROM `account` WHERE `discordID` > 0',
+  type AccRow = { id: number; discord: string; adminLevel: number; teamver: number; frakver: number; adminRankId?: number | null };
+  const accSql = (extra: string) =>
+    `SELECT \`id\` AS \`id\`, CAST(\`discordID\` AS CHAR) AS \`discord\`, \`adminLevel\` AS \`adminLevel\`, \`teamver\` AS \`teamver\`, \`frakver\` AS \`frakver\`${extra} FROM \`account\` WHERE \`discordID\` > 0`;
+  // ADMINRANG: adminRankId ab V120 – davor ohne
+  const accounts = await q.query<AccRow>(accSql(', `adminRankId` AS `adminRankId`')).catch((e: { code?: string }) => {
+    if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e;
+    return q.query<AccRow>(accSql(''));
+  });
+  const rankRows = await optional(
+    q.query<{ id: number; name: string; level: number; color: number | null; builtin: number; archived: number }>('SELECT `id`, `name`, `level`, `color`, `builtin`, `archived` FROM `admin_rank`'),
   );
+  const ranks: RankInfo[] = rankRows.length
+    ? rankRows.map((r) => ({ id: Number(r.id), name: String(r.name).trim(), level: Number(r.level), color: r.color == null ? undefined : Number(r.color), builtin: Number(r.builtin) === 1, archived: Number(r.archived) === 1 }))
+    : [...BUILTIN_RANKS];
   const roles = await optional(q.query<{ account_id: number; role: string }>('SELECT `account_id`, `role` FROM `account_roles`'));
   const chars = await q.query<{ account_id: number; fractionID: number; fracRank: number }>(
     'SELECT `account_id` AS `account_id`, `fractionID` AS `fractionID`, `fracRank` AS `fracRank` FROM `characters` WHERE `fractionID` > 0',
@@ -82,12 +95,12 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
     const extra = new Set(rolesOf.get(id) ?? []);
     if (Number(a.teamver) === 1) extra.add('teamver');
     if (Number(a.frakver) === 1) extra.add('frakver');
-    const state: AccountState = { accountId: id, discordId, adminLevel: Number(a.adminLevel) || 0, extraRoles: extra, factions: charsOf.get(id) ?? [], wasTeam: was.has(id) };
+    const state: AccountState = { accountId: id, discordId, adminLevel: Number(a.adminLevel) || 0, extraRoles: extra, factions: charsOf.get(id) ?? [], wasTeam: was.has(id), rankId: Number(a.adminRankId) || null };
     byDiscord.set(discordId, [...(byDiscord.get(discordId) ?? []), state]);
   }
   const merged = new Map<string, AccountState>();
   for (const [id, list] of byDiscord) merged.set(id, mergeAccounts(list));
-  return { accounts: merged, factions: factions
+  return { accounts: merged, ranks, factions: factions
       .map((f) => ({ id: Number(f.id), name: String(f.name).trim(), archived: Number(f.archived) === 1, color: rgbOfBlip(Number(f.blipColor)) }))
       .filter((f) => f.name !== ''),
   };

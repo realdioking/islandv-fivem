@@ -1,9 +1,10 @@
 import { type Character } from '../../character/character';
 import { hooks } from '../../core/hooks';
+import { adminRankName, resolveRankArg } from '../ranks';
 import { findPlayer, resolveTargetArgs, selfTarget, takeOnlinePlayer, type TargetRef } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { adminLevel, adminLevelName, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
+import { adminLevel, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
 import { players, type IvPlayer } from '../../core/player';
 import { characterOf } from '../../character/character';
 import { parseDbDate, toDbDateTime } from '../../../shared/datetime';
@@ -48,8 +49,13 @@ export function registerRightsCommands(): void {
     const found = await resolveTargetArgs(check);
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
     const ref = found.target;
-    const newLevel = tryInt(check[1 + ref.used]);
-    if (newLevel === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Level]');
+    const rankArg = tryInt(check[1 + ref.used]);
+    if (rankArg === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Level 0–8 | Rang-ID]');
+    // ADMINRANG 17.12.2026: ab 9 = eigener Rang (Name/Farbe auf einer Stufe 1–7); alle Prüfungen laufen über die Stufe
+    const resolved = resolveRankArg(rankArg);
+    if ('error' in resolved) return notify(p, 'red', 'Fehler', resolved.error);
+    const newLevel = resolved.level;
+    const newRankId = resolved.rankId;
     if (newLevel >= 7 && myLevel < 8) return notify(p, 'red', 'Fehler', 'Nur die Projektleitung kann Level 7+ vergeben.');
     // Audit 12.12.2026: nie negativ und (außer Projektleitung) nur unter den eigenen Rang
     // Gesamtprüfung 13.12.2026: auch nach oben begrenzt (/sa Name 99 setzte einen Rang über der Projektleitung)
@@ -57,12 +63,13 @@ export function registerRightsCommands(): void {
     if (myLevel < 8 && newLevel >= myLevel) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
 
     const isInTeam = newLevel >= 1 ? 1 : 0;
-    const rankName = adminLevelName(newLevel);
+    const rankName = adminRankName(newLevel, newRankId);
     let foundOnline = false;
     const target = playerOfRef(ref);
     if (target) {
       if (adminLevel(target) >= myLevel && myLevel < MAX_RANK) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
       setAdminLevel(target, newLevel);
+      target.data.set('adminRankId', newRankId);
       notify(target, 'blue', 'Team', `Dein Rang wurde von ${p.accountName ?? ''} auf ${rankName} gesetzt.`);
       foundOnline = true;
     }
@@ -70,12 +77,12 @@ export function registerRightsCommands(): void {
     // änderte /sa bei einem Rang-8-Ziel nur den Speicher und meldete Erfolg; ohne Treffer wird das gemeldet
     const pl = myLevel >= MAX_RANK;
     const affected = (
-      await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ? WHERE `id` = ?' + (pl ? '' : ' AND `adminLevel` < ?'), pl ? [newLevel, isInTeam, ref.accountId] : [newLevel, isInTeam, ref.accountId, myLevel])
+      await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ?, `adminRankId` = ? WHERE `id` = ?' + (pl ? '' : ' AND `adminLevel` < ?'), pl ? [newLevel, isInTeam, newRankId, ref.accountId] : [newLevel, isInTeam, newRankId, ref.accountId, myLevel])
     ).affectedRows;
     const label = ref.displayName;
     if (!foundOnline && affected === 0) return notify(p, 'red', 'Team', `${label}: nicht geändert (nicht gefunden, Rang bereits gesetzt oder zu hoher Rang).`);
     notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline'}).`);
-    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel} gesetzt.`, true);
+    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel}${newRankId ? ` (${rankName}, Rang ${newRankId})` : ''} gesetzt.`, true);
   });
 
   // /settv – Team-Verwaltung

@@ -493,3 +493,25 @@ Reihenfolge Fraktionen → Adminränge → Website/UCP → ACP → GOV.
 **Offen:** Adminränge dynamisch (neuer Rang → Rolle in Team- und Haupt-Discord), ACP/Website (ADR folgt). Bei
 Archivierung einer großen Fraktion kann die Massen-Entzug-Sperre (ADR-045) greifen; dann Rollen von Hand entziehen oder
 den Abgleich einmal mit Blick ins Journal laufen lassen.
+
+## ADR-047 · Adminränge verwalten: eigene Ränge auf festen Rechte-Stufen (17.12.2026)
+
+**Anlass (Betreiber):** Adminränge per /settings bzw. ACP bearbeiten, ein neuer Rang bekommt „auch da eine neue Rolle in
+Team und Main Discord“. Löschen von Adminrängen „sollte doch nicht funktionieren … das gesamte System soll sicher sein“.
+Danach: „Ne mach weiter“.
+
+**Entscheidung:**
+- Die Rechte hängen weiter nur an der **Stufe** 0–8 (`account.adminLevel`, rund 280 Mindestrang-Rechte, Vererbung nach
+  oben, ADR „RIGHTS“). Ein Rang zwischen zwei Stufen würde alle Schwellen verschieben, deshalb nicht. Ein eigener Rang ist
+  ein Name und eine Farbe auf einer Stufe 1–7. Die Stufe 8 (Projektleitung) bleibt einmalig, und kein bestehendes Recht
+  ändert sich.
+- V120: `admin_rank` (Grundränge 1–8 mit id = Stufe, eigene ab id 9), `account.adminRankId` (NULL = Grundrang),
+  `discord_rank_map`. Der Grundrang 1 heißt jetzt einheitlich „Gamedesigner“ (wie die Discord-Rolle).
+- Vergabe über /sa: 0–8 = Stufe, ab 9 = eigener Rang. Es gelten dieselben Schutzregeln (nur unter dem eigenen Rang, 7+ nur
+  durch die Projektleitung).
+- Grundränge: umbenennen und umfärben, archivieren nie. Eigene Ränge: archivieren nur ohne Träger, wiederherstellen
+  jederzeit. Gelöscht wird nie. Verwalten darf nur die Projektleitung (`admin.ranks`, fest Rang 8).
+- Discord: Der Bot legt im Haupt- und Team-Discord je Rang eine Rolle an (eigene in ihrer Farbe) oder übernimmt eine
+  vorhandene. Umbenennung und im Spiel geänderte Farbe folgen. Archivierte Ränge werden entzogen, die Rolle bleibt.
+  Einreisebeamter entsteht jetzt über diesen Weg.
+- ACP ruft später dieselben Funktionen (admin/ranks.ts) über den Spielserver auf.

@@ -1184,6 +1184,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Wiederherstellen → Fraktion wieder da (ohne Mitglieder), Geld/Lager unverändert
 - [ ] Ohne Recht (unter Manager, ohne Fraktionsverwaltung) kein Zugriff; Archivieren erst ab Projektleiter
 
+## 87. Adminränge verwalten (17.12.2026)
+
+- [ ] Server startet mit V120 ohne Fehler (`admin_rank` mit 8 Grundrängen, `account.adminRankId`, `discord_rank_map`)
+- [ ] /settings → Server & Betrieb → Adminränge: Liste der 8 Grundränge; „Rang anlegen“ (Stufe 3, Grün, „Senior Supporter“) → Rang-ID 9
+- [ ] /sa <Name> 9 → Meldung „auf Senior Supporter gesetzt“, Rechte wie Supporter (z. B. kein Moderator-Befehl); /sa <Name> 3 → wieder Supporter
+- [ ] Discord (scharf): Rolle „Senior Supporter“ in Grün im Haupt- und Team-Discord angelegt und vergeben, „Supporter“ entzogen
+- [ ] Grundrang umbenennen → ingame-Name und Discord-Rolle folgen; Farbe ändern → Discord-Rollenfarbe folgt
+- [ ] Archivieren: mit Träger abgelehnt; ohne Träger archiviert, Rolle bleibt auf Discord; Grundrang nicht archivierbar
+- [ ] Nur Projektleiter sieht/nutzt „Adminränge“ bzw. /adminrang; /sa mit archiviertem Rang oder Stufe 8 durch Nicht-Projektleiter abgelehnt
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

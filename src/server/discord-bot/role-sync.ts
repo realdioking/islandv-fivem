@@ -48,7 +48,28 @@ export const factionGroupRole = (id: number): string | null => (PUBLIC_SERVICE_F
 export const LEADER_RANK = 10;
 
 /** Rollen, die der Bot auf dem Haupt- bzw. Team-Discord selbst anlegt, wenn sie fehlen (Betreiber 17.12.2026) */
-export const CREATE_IF_MISSING: readonly string[] = ['Einreisebeamter', 'Eventverwaltung'];
+export const CREATE_IF_MISSING: readonly string[] = ['Eventverwaltung'];
+
+/**
+ * ADMINRANG 17.12.2026: Adminränge aus `admin_rank` (V120). Grundränge 1–8 (builtin) plus eigene Ränge mit Name, Farbe und
+ * Rechte-Stufe (level 1–7). Ohne Tabelle gelten die Grundränge (RANK_ROLE_NAMES).
+ */
+export interface RankInfo {
+  id: number;
+  name: string;
+  level: number;
+  color?: number;
+  archived?: boolean;
+  builtin?: boolean;
+}
+export const BUILTIN_RANKS: readonly RankInfo[] = Object.entries(RANK_ROLE_NAMES).map(([l, name]) => ({ id: Number(l), name, level: Number(l), builtin: true }));
+
+/** Rangname eines Accounts: eigener Rang (aktiv) vor Grundrang seiner Stufe */
+export function rankNameOf(a: Pick<AccountState, 'adminLevel' | 'rankId'>, ranks: readonly RankInfo[]): string | undefined {
+  if (a.adminLevel < 1) return undefined;
+  const own = a.rankId ? ranks.find((r) => r.id === a.rankId && !r.archived && r.level === a.adminLevel) : undefined;
+  return (own ?? ranks.find((r) => r.builtin && r.level === a.adminLevel))?.name ?? RANK_ROLE_NAMES[a.adminLevel];
+}
 
 export type GuildKind = 'main' | 'team' | 'faction';
 
@@ -62,6 +83,8 @@ export interface AccountState {
   factions: readonly { id: number; rank: number }[];
   /** war schon einmal Team (discord_team_history) */
   wasTeam: boolean;
+  /** ADMINRANG: eigener Rang (admin_rank.id), sonst Grundrang der Stufe */
+  rankId?: number | null;
 }
 
 export interface FactionInfo {
@@ -88,15 +111,19 @@ export interface GuildMember {
 
 export interface SyncOptions {
   exemptAdminLevel: number;
+  /** ADMINRANG: alle Ränge (auch archivierte – deren Rollen werden verwaltet, aber niemandem gegeben) */
+  ranks?: readonly RankInfo[];
 }
 
 /** Mehrere Accounts mit derselben Discord-ID (Alt-Bestand) zu einem Zustand zusammenfassen */
 export function mergeAccounts(list: readonly AccountState[]): AccountState {
   const first = list[0]!;
+  const top = list.reduce((best, a) => (a.adminLevel > best.adminLevel ? a : best), first);
   return {
     accountId: first.accountId,
     discordId: first.discordId,
-    adminLevel: Math.max(...list.map((a) => a.adminLevel)),
+    adminLevel: top.adminLevel,
+    rankId: top.rankId ?? null,
     extraRoles: new Set(list.flatMap((a) => [...a.extraRoles])),
     factions: list.flatMap((a) => a.factions),
     wasTeam: list.some((a) => a.wasTeam),
@@ -122,8 +149,8 @@ export function roleIndex(roles: readonly GuildRole[]): Map<string, string> {
 export const factionLeaderRoleNames = (name: string): string[] => [`${name} Leader`, `Leader ${name}`, `${name} | Leader`];
 
 /** Namen der Rollen, die der Bot in diesem Discord verwaltet (nur vorhandene zählen) */
-export function managedRoleNames(kind: GuildKind, factions: readonly FactionInfo[]): string[] {
-  const team = [...Object.values(RANK_ROLE_NAMES), ...Object.values(EXTRA_ROLE_NAMES), TEAM_ROLE_NAME];
+export function managedRoleNames(kind: GuildKind, factions: readonly FactionInfo[], ranks: readonly RankInfo[] = BUILTIN_RANKS): string[] {
+  const team = [...Object.values(RANK_ROLE_NAMES), ...ranks.map((r) => r.name), ...Object.values(EXTRA_ROLE_NAMES), TEAM_ROLE_NAME];
   if (kind === 'main') return [...team, LEADER_ROLE_NAME, HONORARY_ROLE_NAME];
   if (kind === 'team') return team;
   // Fraktions-Discord: auch die dort vorhandenen Teamränge (z. B. Projektleiter, Superadministrator, Fraktionsverwaltung)
@@ -131,10 +158,10 @@ export function managedRoleNames(kind: GuildKind, factions: readonly FactionInfo
 }
 
 /** Gewünschte Rollen (Namen) eines verknüpften Accounts in diesem Discord */
-export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: readonly FactionInfo[], index: Map<string, string>): string[] {
+export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: readonly FactionInfo[], index: Map<string, string>, ranks: readonly RankInfo[] = BUILTIN_RANKS): string[] {
   const out: string[] = [];
   if (kind === 'main' || kind === 'team') {
-    const rank = RANK_ROLE_NAMES[a.adminLevel];
+    const rank = rankNameOf(a, ranks);
     if (rank) out.push(rank);
     if (a.adminLevel >= 1) out.push(TEAM_ROLE_NAME);
     for (const r of a.extraRoles) if (EXTRA_ROLE_NAMES[r]) out.push(EXTRA_ROLE_NAMES[r]!);
@@ -145,7 +172,7 @@ export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: rea
     return out;
   }
   // Teamränge nur, soweit es sie auf dem Fraktions-Discord gibt (dort nur die Leitung) – fehlende sind kein Fehler
-  const team = [RANK_ROLE_NAMES[a.adminLevel], ...[...a.extraRoles].map((r) => EXTRA_ROLE_NAMES[r])].filter((n): n is string => Boolean(n) && index.has(norm(n!)));
+  const team = [rankNameOf(a, ranks), ...[...a.extraRoles].map((r) => EXTRA_ROLE_NAMES[r])].filter((n): n is string => Boolean(n) && index.has(norm(n!)));
   out.push(...team);
   const byId = new Map(factions.map((f) => [f.id, f]));
   for (const m of a.factions) {
@@ -205,8 +232,9 @@ export function planGuild(
 ): GuildPlan {
   const index = roleIndex(roles);
   const nameOf = new Map(roles.map((r) => [r.id, r.name]));
-  const managed = new Set(managedRoleNames(kind, factions).map(norm).filter((n) => index.has(n)).map((n) => index.get(n)!));
-  const teamRoleIds = new Set([...Object.values(RANK_ROLE_NAMES), TEAM_ROLE_NAME].map(norm).filter((n) => index.has(n)).map((n) => index.get(n)!));
+  const ranks = opts.ranks ?? BUILTIN_RANKS;
+  const managed = new Set(managedRoleNames(kind, factions, ranks).map(norm).filter((n) => index.has(n)).map((n) => index.get(n)!));
+  const teamRoleIds = new Set([...Object.values(RANK_ROLE_NAMES), ...ranks.filter((r) => !r.archived).map((r) => r.name), TEAM_ROLE_NAME].map(norm).filter((n) => index.has(n)).map((n) => index.get(n)!));
   const plan: GuildPlan = { kind, changes: [], kicks: [], invites: [], seenTeam: [], missingRoles: [], unlinked: 0 };
   const missing = new Set<string>();
   const present = new Set<string>();
@@ -228,7 +256,7 @@ export function planGuild(
     // Wer gerade eine Team-Rolle trägt, gilt als „war Team“ – auch für die Rolle Ehrenmitglied in diesem Durchlauf
     const state = kind === 'main' && !a.wasTeam && m.roles.some((r) => teamRoleIds.has(r)) ? { ...a, wasTeam: true } : a;
     const want = new Set<string>();
-    for (const name of desiredRoleNames(kind, state, factions, index)) {
+    for (const name of desiredRoleNames(kind, state, factions, index, ranks)) {
       const id = index.get(norm(name));
       if (id) want.add(id);
       else missing.add(name);

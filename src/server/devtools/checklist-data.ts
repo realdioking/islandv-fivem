@@ -5773,6 +5773,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "87. Adminränge verwalten (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "u66znk",
+       "text": "Server startet mit V120 ohne Fehler (`admin_rank` mit 8 Grundrängen, `account.adminRankId`, `discord_rank_map`)",
+       "done": false
+      },
+      {
+       "id": "5adb7w",
+       "text": "/settings → Server & Betrieb → Adminränge: Liste der 8 Grundränge; „Rang anlegen“ (Stufe 3, Grün, „Senior Supporter“) → Rang-ID 9",
+       "done": false
+      },
+      {
+       "id": "1vo66yo",
+       "text": "/sa <Name> 9 → Meldung „auf Senior Supporter gesetzt“, Rechte wie Supporter (z. B. kein Moderator-Befehl); /sa <Name> 3 → wieder Supporter",
+       "done": false
+      },
+      {
+       "id": "cyeb77",
+       "text": "Discord (scharf): Rolle „Senior Supporter“ in Grün im Haupt- und Team-Discord angelegt und vergeben, „Supporter“ entzogen",
+       "done": false
+      },
+      {
+       "id": "18e2h3f",
+       "text": "Grundrang umbenennen → ingame-Name und Discord-Rolle folgen; Farbe ändern → Discord-Rollenfarbe folgt",
+       "done": false
+      },
+      {
+       "id": "1q28imy",
+       "text": "Archivieren: mit Träger abgelehnt; ohne Träger archiviert, Rolle bleibt auf Discord; Grundrang nicht archivierbar",
+       "done": false
+      },
+      {
+       "id": "1tm9qz2",
+       "text": "Nur Projektleiter sieht/nutzt „Adminränge“ bzw. /adminrang; /sa mit archiviertem Rang oder Stufe 8 durch Nicht-Projektleiter abgelehnt",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

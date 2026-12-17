@@ -12,6 +12,7 @@ import {
   norm,
   roleIndex,
   type FactionInfo,
+  type RankInfo,
   type GuildKind,
   type GuildPlan,
   type GuildRole,
@@ -108,7 +109,7 @@ export class DiscordSync {
       ).catch((e: unknown) => log.warn(`Team-Historie nicht gespeichert: ${(e as Error).message}`));
       for (const g of this.guilds) {
         try {
-          await this.syncGuild(g, data.accounts, data.factions, settings);
+          await this.syncGuild(g, data.accounts, data.factions, settings, data.ranks);
         } catch (e) {
           log.warn(`Abgleich ${g.kind}-Discord fehlgeschlagen: ${(e as Error).message}`);
         }
@@ -121,15 +122,15 @@ export class DiscordSync {
     return Math.min(Math.max(settings?.['discord.syncSeconds'] ?? 60, 15), 3600);
   }
 
-  private async syncGuild(g: SyncGuild, accounts: Parameters<typeof planGuild>[3], factions: FactionInfo[], s: SyncSettings): Promise<void> {
+  private async syncGuild(g: SyncGuild, accounts: Parameters<typeof planGuild>[3], factions: FactionInfo[], s: SyncSettings, ranks: RankInfo[]): Promise<void> {
     const live = s['discord.syncLive'];
     const guild = await this.api.guild(g.guildId);
     let roles = await this.api.roles(g.guildId);
 
-    if (live) roles = await this.ensureRoles(g, roles, factions);
+    if (live) roles = await this.ensureRoles(g, roles, factions, ranks);
 
     const members = await this.api.members(g.guildId);
-    const plan = planGuild(g.kind, roles, members, accounts, factions, { exemptAdminLevel: s['discord.exemptAdminLevel'], ownerId: guild.owner_id, botId: this.botId });
+    const plan = planGuild(g.kind, roles, members, accounts, factions, { exemptAdminLevel: s['discord.exemptAdminLevel'], ranks, ownerId: guild.owner_id, botId: this.botId });
     if (plan.seenTeam.length) await recordTeam(this.db, plan.seenTeam).catch(() => undefined);
     const linked = members.length - plan.unlinked;
 
@@ -146,10 +147,11 @@ export class DiscordSync {
   }
 
   /** Fehlende Rollen anlegen (Haupt-/Team-Discord: Einreisebeamter, Eventverwaltung) bzw. Fraktionsbereiche pflegen */
-  private async ensureRoles(g: SyncGuild, roles: GuildRole[], factions: FactionInfo[]): Promise<GuildRole[]> {
+  private async ensureRoles(g: SyncGuild, roles: GuildRole[], factions: FactionInfo[], ranks: RankInfo[]): Promise<GuildRole[]> {
     const index = roleIndex(roles);
     let changed = false;
     if (g.kind !== 'faction') {
+      changed = await this.ensureRankRoles(g, roles, ranks);
       for (const name of CREATE_IF_MISSING) {
         if (index.has(name.toLowerCase())) continue;
         await this.api.createRole(g.guildId, name, `${AUDIT} – Rolle fehlte`);
@@ -160,6 +162,55 @@ export class DiscordSync {
       changed = await this.ensureFactionAreas(g.guildId, roles, factions);
     }
     return changed ? this.api.roles(g.guildId) : roles;
+  }
+
+  /**
+   * ADMINRANG 17.12.2026: Rolle je Adminrang im Haupt- und Team-Discord (Betreiber: neuer Rang → „neue Rolle in Team und
+   * Main Discord“). Vorhandene Rollen gleichen Namens werden übernommen; fehlende angelegt (eigene Ränge mit ihrer Farbe).
+   * `discord_rank_map` merkt Rolle, Name und Farbe: Umbenennung und im Spiel geänderte Farbe folgen, von Hand gesetzte
+   * Farben übernommener Rollen bleiben. Archivierte Ränge: nichts anlegen (die Rolle entzieht der Abgleich). Nie löschen.
+   */
+  private async ensureRankRoles(g: SyncGuild, roles: GuildRole[], ranks: RankInfo[]): Promise<boolean> {
+    let rows: { rank_id: number; role_id: string; name: string; color: number | null }[];
+    try {
+      rows = await this.db.query('SELECT \`rank_id\`, \`role_id\`, \`name\`, \`color\` FROM \`discord_rank_map\` WHERE \`guild_id\` = ?', [g.guildId]);
+    } catch {
+      rows = []; // V120 noch nicht ausgeführt – dann nur anlegen, nichts merken
+      if (ranks.some((r) => !r.builtin)) return false;
+    }
+    const map = new Map(rows.map((x) => [Number(x.rank_id), x]));
+    const byId = new Set(roles.map((x) => x.id));
+    const index = roleIndex(roles);
+    let changed = false;
+    for (const rank of ranks) {
+      if (rank.archived) continue;
+      const row = map.get(rank.id);
+      let roleId = row && byId.has(row.role_id) ? row.role_id : index.get(norm(rank.name));
+      const color = rank.color ?? 0;
+      if (!roleId) {
+        roleId = (await this.api.createRole(g.guildId, rank.name, `${AUDIT} – Adminrang`, color ? { color } : {})).id;
+        log.info(`${g.kind}-Discord: Rolle „${rank.name}“ angelegt (Adminrang)`);
+        changed = true;
+      } else if (row) {
+        const patch: Record<string, unknown> = {};
+        if (row.name !== rank.name) patch.name = rank.name;
+        if (row.color !== null && Number(row.color) !== color && color > 0) patch.color = color;
+        if (Object.keys(patch).length) {
+          await this.api.editRole(g.guildId, roleId, patch, `${AUDIT} – Adminrang geändert`);
+          log.info(`${g.kind}-Discord: Rolle „${row.name}“ angepasst (${Object.keys(patch).join(', ')})`);
+          changed = true;
+        }
+      }
+      if (!row || row.role_id !== roleId || row.name !== rank.name || (row.color ?? 0) !== color || row.color === null) {
+        await this.db
+          .execute(
+            'INSERT INTO \`discord_rank_map\` (\`rank_id\`, \`guild_id\`, \`role_id\`, \`name\`, \`color\`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE \`role_id\` = VALUES(\`role_id\`), \`name\` = VALUES(\`name\`), \`color\` = VALUES(\`color\`)',
+            [rank.id, g.guildId, roleId, rank.name, color],
+          )
+          .catch((e: unknown) => log.warn(`Rang-Zuordnung nicht gespeichert: ${(e as Error).message}`));
+      }
+    }
+    return changed;
   }
 
   /**

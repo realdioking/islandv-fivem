@@ -16,6 +16,7 @@ import { createLogger } from '../core/logger';
 import { checkPassword, hashPassword } from '../core/password';
 import { setFrakVer, setTeamVer } from '../core/permissions';
 import { loadRoles } from '../core/rights';
+import { loadPlayerRankId } from '../admin/ranks';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { isConnected, players, type IvPlayer } from '../core/player';
@@ -644,6 +645,7 @@ async function finishLogin(p: IvPlayer, account: AccountRow, testServer: boolean
   setFrakVer(p, Number(account.frakver) === 1 ? 1 : 0);
   // Phase 1c: neue Zusatzrollen (Eventverwaltung, Gamedesign)
   await loadRoles(q, p).catch((e) => log.error('Zusatzrollen konnten nicht geladen werden', e));
+  await loadPlayerRankId(q, p); // ADMINRANG 17.12.2026: eigener Rangname (Rechte bleiben an der Stufe)
   p.setShared('aduty', false);
   p.setShared('spy', false);
 

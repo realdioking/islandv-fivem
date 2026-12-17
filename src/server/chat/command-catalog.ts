@@ -272,6 +272,12 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/hypotheken': { group: 'Team', usage: '/hypotheken [Kredit-ID]', right: 'kredite.hypotheken' },
   '/hypothekverlaengern': { group: 'Team', usage: '/hypothekverlaengern <Kredit-ID> <Tage> <Grund>', right: 'kredite.hypothekverlaengern' },
   '/hehleradmin': { group: 'Team', usage: '/hehleradmin punkt add <Name> | …', right: 'fence.manage' },
+  '/adminrang': {
+    group: 'Team',
+    usage: '/adminrang liste | anlegen <Stufe 1–7> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe> | archivieren|wiederherstellen <ID>',
+    right: 'admin.ranks',
+    desc: 'Adminränge verwalten (auch /settings → Adminränge); vergeben mit /sa <Name> <Rang-ID>',
+  },
   '/fraktionadmin': {
     group: 'Team',
     usage: '/fraktionadmin liste | anlegen <staat|gang|waffengang> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe>',

@@ -73,6 +73,7 @@ import { DISCORD_RULES_MIGRATIONS } from './v116-discord-rules';
 import { STARTER_MIGRATIONS } from './v117-starter-alpha';
 import { DISCORD_SYNC_MIGRATIONS } from './v118-discord-sync';
 import { FRACTION_ARCHIVE_MIGRATIONS } from './v119-fraction-archive';
+import { ADMIN_RANK_MIGRATIONS } from './v120-admin-ranks';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1068,4 +1069,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...STARTER_MIGRATIONS,
   ...DISCORD_SYNC_MIGRATIONS,
   ...FRACTION_ARCHIVE_MIGRATIONS,
+  ...ADMIN_RANK_MIGRATIONS,
 ];

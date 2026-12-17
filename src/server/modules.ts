@@ -194,6 +194,7 @@ import { closeStaleActivitySessions, registerOrgActivity } from './fraction/org-
 import { registerLaptopOrgActivity } from './laptop/org-activity';
 import { loadClothingPacks } from './assets/clothing-packs';
 import { registerFractionManage } from './fraction/manage';
+import { loadAdminRanks, registerAdminRanks } from './admin/ranks';
 
 /**
  * Modul-Manifest des Servers (Architektur-Review 14.12.2026, Schwäche 4 „Modul-Manifest statt Handliste“).
@@ -224,6 +225,7 @@ const log = createLogger('main'); // gleicher Bereich wie bisher in main.ts – 
 /** Ladephase (Bestand: Load-Ordner, *.cs) – nach den Migrationen, vor den Verbindungen; Spieler brauchen die Daten. */
 export const LOAD_STEPS: readonly LoadStep[] = [
   { name: 'rank-rights', load: (db) => loadRankRights(db) },
+  { name: 'admin-ranks-load', optional: true, failMessage: 'Adminränge nicht geladen (Grundränge gelten)', load: async (db) => log.info(`Adminränge: ${await loadAdminRanks(db)} geladen`) }, // ADMINRANG 17.12.2026
   { name: 'member-rights', load: async (db) => log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`) },
   { name: 'fraction-rank-rights', optional: true, failMessage: 'Fraktions-Rangrechte nicht geladen (Vorgaben gelten)', load: async (db) => log.info(`Fraktions-Rangrechte: ${await loadFractionRankRights(db)} abweichende Schwellen`) }, // FRAKRECHTE 16.12.2026
   // DUTY: offene Dienstabschnitte eines Absturzes mit dem letzten Herzschlag schließen (keine Phantomstunden)
@@ -427,6 +429,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'player-states', register: () => registerPlayerStates() },
   { name: 'drug-dealers', register: () => registerDrugDealers() },
   { name: 'fraction-manage', register: () => registerFractionManage() }, // 17.12.2026 FRAKVERW: /fraktionadmin + /settings (anlegen, bearbeiten, archivieren)
+  { name: 'admin-ranks', register: () => registerAdminRanks() }, // ADMINRANG 17.12.2026: /adminrang + /settings → Adminränge
   { name: 'heat', register: () => registerHeat() },
   // F10-Kette (keypress/press-f10.ts): erster Handler mit true gewinnt, Bestand: Tuning vor Dealer-Erpressung/Razzia/Schutzgeld
   { name: 'gangwar', register: () => registerGangwar(), after: ['vehicles'] },

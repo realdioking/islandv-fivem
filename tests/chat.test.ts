@@ -153,7 +153,7 @@ describe('Chat-Kern (PLY-07)', () => {
     await say(1, '/sa max muster 3');
     expect(playerMod.players.find(3)!.data.get('adminlevel')).toBe(3);
     // PLAYERARG 16.12.2026: Update über die Account-ID des gefundenen Ziels (Name oder Accountname)
-    expect(executed.at(-2)!.params).toEqual([3, 1, made.user!.accountId, 7]);
+    expect(executed.at(-2)!.params).toEqual([3, 1, null, made.user!.accountId, 7]); // ADMINRANG: adminRankId NULL = Grundrang
     await say(1, '/sa max muster 7');
     expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Level 7+ vergeben.');
     playerMod.players.find(3)!.data.set('adminlevel', 0);
@@ -165,7 +165,7 @@ describe('Chat-Kern (PLY-07)', () => {
     executeResult = 0;
     try {
       await say(1, '/sa max muster 99');
-      expect(notes(1).at(-1)!.text).toBe('Ungültiges Level (0–8).');
+      expect(notes(1).at(-1)!.text).toBe('Ungültiger Rang (Stufe 0–8 oder Rang-ID eines eigenen Rangs, siehe /adminrang liste).');
       expect(executed.some((e) => e.sql.startsWith('UPDATE `account`'))).toBe(false);
       await say(1, '/sa niemand 2');
     } finally {
