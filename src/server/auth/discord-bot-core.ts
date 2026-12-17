@@ -38,10 +38,11 @@ const EPHEMERAL = 64;
 const PUT_ATTEMPTS = 3;
 /** Feste Kennung des Buttons, den unser Bot postet */
 export const RULES_BUTTON_ID = 'islandv_rules_accept';
-/** Text der Button-Nachricht (unter dem Regelwerk des anderen Bots) */
+/** Text der Button-Nachricht: Abschnitt 6 des Regelwerks (Betreiber 17.12.2026), der Button steht darunter */
 export const RULES_BUTTON_MESSAGE =
-  '**Regelwerk akzeptieren**\nMit einem Klick auf „Akzeptieren“ bestätigst du, dass du das Regelwerk gelesen hast und dich daran hältst. ' +
-  'Danach bekommst du die Regelwerk-Rolle und kannst dir auf dem IslandV-Server einen Account erstellen.';
+  '**6.1.** Doppelaccounts sind verboten.\n' +
+  '**6.2.** Das Serverteam kann jederzeit Regeln ergänzen oder anpassen.\n' +
+  '**6.3.** Wer gegen die Regeln verstößt, muss mit Verwarnungen, Mutes, Kicks oder permanentem Bann rechnen.';
 
 export const RULES_DEFAULTS = {
   channelId: '892457691287527494',

@@ -148,6 +148,7 @@ describe('Regelwerk-Button: Nachricht posten', () => {
     expect(sent[0]!.url).toBe(`https://discord.com/api/v10/channels/${RULES.channelId}/messages`);
     expect(sent[0]!.auth).toBe('Bot TESTTOKEN');
     expect(sent[0]!.body.allowed_mentions).toEqual({ parse: [] });
+    expect(sent[0]!.body.content).toBe('**6.1.** Doppelaccounts sind verboten.\n**6.2.** Das Serverteam kann jederzeit Regeln ergänzen oder anpassen.\n**6.3.** Wer gegen die Regeln verstößt, muss mit Verwarnungen, Mutes, Kicks oder permanentem Bann rechnen.');
     expect(sent[0]!.body.components[0].components[0]).toMatchObject({ type: 2, style: 3, label: 'Akzeptieren', custom_id: RULES_BUTTON_ID });
     const denied = (async () => res(403, {})) as unknown as typeof fetch;
     const r = await postRulesButton(AUTH, RULES, denied);
