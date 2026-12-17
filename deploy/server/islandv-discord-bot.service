@@ -1,0 +1,20 @@
+# DISCORDBOT 17.12.2026: eigenständiger IslandV-Discord-Bot (Regelwerk-Button „Akzeptieren“ → Regelwerk-Rolle).
+# Läuft dauerhaft, unabhängig vom Spielserver. Kopie nach /etc/systemd/system/ (Einrichtung: deploy/server/README.md).
+# Liest server.cfg + secrets.cfg aus ~/fivem/data (Bot-Token, Guild-ID, Regelwerk-IDs, Datenbank).
+[Unit]
+Description=IslandV Discord-Bot (Regelwerk-Button)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/fivem/data
+ExecStart=/usr/bin/env node "/home/ubuntu/fivem/live/[islandv]/islandv/dist/discord-bot.js"
+Restart=always
+RestartSec=5
+# 78 = Konfigurationsfehler (Token ungültig, IDs fehlen): nicht endlos neu starten, siehe journalctl -u islandv-discord-bot
+RestartPreventExitStatus=78
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

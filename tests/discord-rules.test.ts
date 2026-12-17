@@ -27,13 +27,13 @@ function memStore(): RulesStore & { set: Set<string> } {
   return { set, add: async (id) => void set.add(id) };
 }
 
-function discord(put: () => Response = () => res(204, null)) {
+function discord(put: () => Response = () => res(204, null), ack: () => Response = () => res(204, null)) {
   const calls: { method: string; path: string; auth?: string; body?: unknown }[] = [];
   const fetch = (async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
     const path = url.replace('https://discord.com/api/v10', '');
     calls.push({ method: init.method, path, auth: init.headers.Authorization, body: init.body ? JSON.parse(init.body) : undefined });
     if (init.method === 'PUT') return put();
-    if (init.method === 'POST') return res(204, null);
+    if (init.method === 'POST') return ack();
     return res(200, {});
   }) as unknown as typeof globalThis.fetch;
   return { calls, fetch };
@@ -91,6 +91,32 @@ describe('Regelwerk-Button: Klick', () => {
     expect(await createRulesHandler(AUTH, RULES, { fetch: denied.fetch, store, forget: () => undefined })(click())).toBe('failed');
     expect(denied.calls.at(-1)!.body).toEqual({ content: RULES_TEXT.failed });
     expect(store.set.size).toBe(0);
+  });
+
+  it('Klick nicht bestätigt (Discord zeigt „fehlgeschlagen“) → keine Rolle, nicht als angenommen vermerkt', async () => {
+    const d = discord(undefined, () => res(500, null));
+    const store = memStore();
+    expect(await createRulesHandler(AUTH, RULES, { fetch: d.fetch, store, sleep: async () => undefined })(click())).toBe('failed');
+    expect(d.calls.map((c) => c.method)).toEqual(['POST']);
+    expect(store.set.size).toBe(0);
+  });
+
+  it('vorübergehende Störung (429, 5xx, Netz) → bis zu drei Versuche; danach „fehlgeschlagen“ ohne Vermerk', async () => {
+    let n = 0;
+    const waits: number[] = [];
+    const flaky = discord(() => (++n === 1 ? res(429, { retry_after: 0.5 }) : n === 2 ? res(502, null) : res(204, null)));
+    const store = memStore();
+    const handle = createRulesHandler(AUTH, RULES, { fetch: flaky.fetch, store, sleep: async (ms) => void waits.push(ms) });
+    expect(await handle(click())).toBe('granted');
+    expect(flaky.calls.filter((c) => c.method === 'PUT')).toHaveLength(3);
+    expect(waits).toEqual([500, 2000]);
+    expect(store.set.has(USER)).toBe(true);
+    const down = discord(() => res(503, null));
+    const store2 = memStore();
+    expect(await createRulesHandler(AUTH, RULES, { fetch: down.fetch, store: store2, sleep: async () => undefined })(click())).toBe('failed');
+    expect(down.calls.filter((c) => c.method === 'PUT')).toHaveLength(3);
+    expect(down.calls.at(-1)!.body).toEqual({ content: RULES_TEXT.failed });
+    expect(store2.set.size).toBe(0);
   });
 
   it('andere Nachricht, anderer Discord, kein Button-Klick, fehlende Felder → ignoriert, keine Anfrage', async () => {

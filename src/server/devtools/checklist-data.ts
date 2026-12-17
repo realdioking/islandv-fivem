@@ -5564,8 +5564,13 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "193t1ec",
-       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“",
+       "id": "6w4esh",
+       "text": "Server startet mit V116 und V117 ohne Fehler",
+       "done": false
+      },
+      {
+       "id": "12bx96m",
+       "text": "Bot-Dienst eingerichtet (deploy/server/README.md → Discord-Bot); `journalctl -u islandv-discord-bot` zeigt „Discord-Gateway verbunden – Regelwerk-Button aktiv“",
        "done": false
       },
       {
@@ -5594,8 +5599,18 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "qzvlwb",
-       "text": "Server-Neustart in txAdmin: Gateway verbindet neu, Button funktioniert danach weiter",
+       "id": "18pov9s",
+       "text": "Server-Neustart in txAdmin: Button funktioniert auch WÄHREND des Neustarts (Bot-Dienst läuft weiter)",
+       "done": false
+      },
+      {
+       "id": "1g65gwu",
+       "text": "Nach einem Update (Push): Bot startet von selbst neu (`journalctl -u islandv-discord-bot`: erneut „verbunden“)",
+       "done": false
+      },
+      {
+       "id": "1z869x",
+       "text": "Bot-Dienst kurz stoppen (`sudo systemctl stop islandv-discord-bot`), klicken → „Interaktion fehlgeschlagen“, KEINE Rolle; Dienst starten, erneut klicken → Rolle",
        "done": false
       },
       {

@@ -12,7 +12,7 @@
 | `~/fivem/txData` | txAdmin-Daten |
 | `~/fivem/backups` | Datenbank-Backups (`islandv_backup_dir`) |
 
-Dienste: `fivem.service` (FXServer + txAdmin), `fivem-update.timer` → `fivem-update.service`.
+Dienste: `fivem.service` (FXServer + txAdmin), `fivem-update.timer` → `fivem-update.service`, `islandv-discord-bot.service` (siehe Discord-Bot).
 
 ## Update-Ablauf
 1. Push auf `main`.
@@ -141,6 +141,29 @@ cat ~/fivem/.failed-commit                           # zuletzt an Build/Tests ge
 cat ~/fivem/.retry-after                             # Wartezeit nach Netz-/git-Fehler: "<Unix-Zeit> <Schritt>" (falls vorhanden)
 ls -l ~/fivem/live/[islandv] ~/fivem/live/releases/  # aktives Release und Rückfall
 ```
+
+## Discord-Bot (DISCORDBOT 17.12.2026)
+
+Der Discord-Bot (Regelwerk-Button „Akzeptieren“ → Regelwerk-Rolle) läuft als eigener Dienst `islandv-discord-bot`,
+dauerhaft und unabhängig vom Spielserver. Er nutzt das gebaute `live/[islandv]/islandv/dist/discord-bot.js` und liest
+die Convars aus `~/fivem/data/server.cfg` samt `exec secrets.cfg` (Bot-Token, Guild-ID, Regelwerk-IDs, `islandv_mysql`).
+Nach jedem erfolgreichen Update startet `islandv-discord-bot-reload.path` ihn mit dem neuen Stand neu (wenige Sekunden).
+
+Einrichtung (einmalig, nach dem ersten Update mit diesem Stand):
+```
+node --version                                       # muss 22 oder neuer sein
+sudo cp ~/fivem/repo/deploy/server/islandv-discord-bot.service ~/fivem/repo/deploy/server/islandv-discord-bot-reload.path ~/fivem/repo/deploy/server/islandv-discord-bot-reload.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now islandv-discord-bot.service islandv-discord-bot-reload.path
+journalctl -u islandv-discord-bot -n 20 --no-pager    # „Discord-Gateway verbunden – Regelwerk-Button aktiv“
+```
+Button-Nachricht posten (nur einmal; alternativ in der txAdmin-Konsole `islandv_regelwerk_button`):
+```
+cd ~/fivem/data && node "../live/[islandv]/islandv/dist/discord-bot.js" post-button
+```
+Befehle: `sudo systemctl restart islandv-discord-bot`, `systemctl status islandv-discord-bot`. Beendet sich der Bot mit
+Code 78 (Token ungültig, IDs fehlen), startet systemd ihn nicht neu – Ursache steht im Journal. Der Dienst darf nur
+einmal laufen (nicht zusätzlich auf einem zweiten Server mit demselben Token).
 
 ## Einrichtung (einmalig)
 ```

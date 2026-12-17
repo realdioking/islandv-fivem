@@ -6,7 +6,7 @@ import { world } from '../core/world';
 import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
-import { registerRulesButtonCommand, startRulesButton, stopRulesButton } from './discord-rules';
+import { registerRulesButtonCommand } from './discord-rules';
 import { AUTH_TEXT } from './messages';
 
 /**
@@ -50,11 +50,8 @@ function identifiersOf(src: string): string[] {
 
 export function registerConnectionChecks(): void {
   announceDiscordAuth(loadConfig().testServer);
+  // RULESROLE 17.12.2026: Posten des Regelwerk-Buttons; die Klicks verarbeitet der eigenständige Bot-Dienst auf dem VPS
   registerRulesButtonCommand();
-  startRulesButton(); // RULESROLE 17.12.2026: Button „Akzeptieren“ unter dem Regelwerk im Discord → Regelwerk-Rolle
-  on('onResourceStop', (name: string) => {
-    if (name === GetCurrentResourceName()) stopRulesButton();
-  });
   on('playerConnecting', (_name: string, _setKickReason: (reason: string) => void, deferrals: Deferrals) => {
     const src = String(source);
     deferrals.defer();

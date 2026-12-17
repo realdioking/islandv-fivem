@@ -213,7 +213,7 @@ fi
 check "Bauen" "Build" commit npm run --silent build:ui
 
 # Mindestprüfung, bevor der Live-Stand ersetzt wird.
-for f in "$RES/islandv/fxmanifest.lua" "$RES/islandv/dist/server.js" "$RES/islandv/dist/client.js" "$RES/islandv/html/index.html"; do
+for f in "$RES/islandv/fxmanifest.lua" "$RES/islandv/dist/server.js" "$RES/islandv/dist/client.js" "$RES/islandv/dist/discord-bot.js" "$RES/islandv/html/index.html"; do
   [[ -s "$f" ]] || { log "FEHLER: $f fehlt nach dem Build – Live-Stand bleibt unverändert."; FAIL_STEP="Build unvollständig"; fail_commit; }
 done
 

@@ -7,6 +7,8 @@ const common = { bundle: true, sourcemap: true, logLevel: 'info', legalComments:
 
 // Server: Node 22 in FXServer (fxmanifest: node_version '22'); mysql2 wird mitgebündelt.
 await build({ ...common, entryPoints: ['src/server/main.ts'], outfile: `${out}/server.js`, platform: 'node', target: 'node22', format: 'cjs' });
+// DISCORDBOT 17.12.2026: eigenständiger Discord-Bot (systemd-Dienst islandv-discord-bot auf dem VPS, Node 22+), nicht im FXServer geladen.
+await build({ ...common, entryPoints: ['src/server/discord-bot/main.ts'], outfile: `${out}/discord-bot.js`, platform: 'node', target: 'node22', format: 'cjs' });
 // Client: V8 im Spielclient, kein Node, kein DOM.
 await build({ ...common, entryPoints: ['src/client/main.ts'], outfile: `${out}/client.js`, platform: 'neutral', target: 'es2020', format: 'iife', mainFields: ['module', 'main'] });
 // UI-Brücke: wird von ui/src/main.js als erstes importiert.

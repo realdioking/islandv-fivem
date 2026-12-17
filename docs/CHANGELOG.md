@@ -15,6 +15,9 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 - Neu: Wer im Discord unter dem Regelwerk auf „Akzeptieren“ klickt, bekommt sofort die Regelwerk-Rolle und eine kurze Bestätigung.
 - Neu: Unser Bot postet die Nachricht mit dem Button „Akzeptieren“ selbst unter das Regelwerk (Server-Konsole: `islandv_regelwerk_button`).
+- Geändert: Der Discord-Bot läuft als eigener Dienst dauerhaft auf dem VPS – der Button funktioniert auch während Server-Neustarts.
+- Geändert: Zeigt Discord beim Klick „Interaktion fehlgeschlagen“, gilt das Regelwerk nicht als angenommen und es gibt keine Rolle; einfach erneut klicken. Kurze Störungen bei Discord versucht der Bot vorher selbst noch einmal.
+- Behoben: Wer gerade auf „Akzeptieren“ geklickt hat, kann sich sofort einen Account erstellen (vorher bis zu 1 Minute Verzögerung möglich).
 - Geändert: Einen IslandV-Account kann man nur noch mit der Regelwerk-Rolle erstellen. Bestehende Accounts sind nicht betroffen.
 - Neu: Startpaket für jeden Account (einmalig): 10.000 $ aufs Konto, ein Starterfahrzeug in der nächsten Garage am Flughafen, Verbandskasten, Wasser und Burger. Auch bestehende Accounts bekommen es einmal beim nächsten Login.
 - Neu: Login-Bonus an den ersten 7 Spieltagen: je 1.500 $ aufs Konto.

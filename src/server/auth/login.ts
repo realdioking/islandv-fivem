@@ -563,13 +563,21 @@ async function createAndEnter(p: IvPlayer): Promise<void> {
     log.warn(`Testserver ohne Discord-Bot: Mitgliedsprüfung für Spieler ${p.id} übersprungen, Name aus FiveM`);
     name = p.displayName;
   } else {
-    const r = await guildChecker().check(discord);
+    let r = await guildChecker().check(discord);
     if (r.status === 'notMember') return p.kick(notMemberText(auth.invite, true));
     if (r.status !== 'member') return p.kick(AUTH_TEXT.discordUnavailable);
-    // RULESROLE 17.12.2026 (Betreiber): nur mit Regelwerk-Rolle (Button „Akzeptieren“ im Discord, auth/discord-rules.ts;
-    // nach dem Klick verwirft der Bot den Zwischenspeicher dieses Nutzers, die Abfrage hier sieht die Rolle sofort)
+    // RULESROLE 17.12.2026 (Betreiber): nur mit Regelwerk-Rolle (Button „Akzeptieren“ im Discord, vergeben vom
+    // Bot-Dienst auf dem VPS). Fehlt die Rolle im Zwischenspeicher (bis 60 s alt), einmal frisch bei Discord nachfragen –
+    // wer gerade geklickt hat, kommt so sofort durch.
     const rules = rulesConfig();
-    if (rulesRoleRequired.get() && rulesConfigured(rules) && !(r.roles ?? []).includes(rules.roleId)) {
+    const needsRole = rulesRoleRequired.get() && rulesConfigured(rules);
+    if (needsRole && !(r.roles ?? []).includes(rules.roleId)) {
+      guildChecker().forget(discord);
+      r = await guildChecker().check(discord);
+      if (r.status === 'notMember') return p.kick(notMemberText(auth.invite, true));
+      if (r.status !== 'member') return p.kick(AUTH_TEXT.discordUnavailable);
+    }
+    if (needsRole && !(r.roles ?? []).includes(rules.roleId)) {
       log.info(`Neuanlage abgewiesen: Regelwerk nicht angenommen (Spieler ${p.id})`);
       return p.kick(rulesMissingText(rulesLink(auth.guildId, rules)));
     }

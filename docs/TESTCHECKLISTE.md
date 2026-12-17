@@ -1140,13 +1140,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 84. Regelwerk-Rolle, Startpaket, Login-Bonus, Closed Alpha (17.12.2026)
 
-- [ ] Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“
+- [ ] Server startet mit V116 und V117 ohne Fehler
+- [ ] Bot-Dienst eingerichtet (deploy/server/README.md → Discord-Bot); `journalctl -u islandv-discord-bot` zeigt „Discord-Gateway verbunden – Regelwerk-Button aktiv“
 - [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle, darf im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“
 - [ ] txAdmin-Konsole `islandv_regelwerk_button` → Log „Regelwerk-Button gepostet: …“, im Channel steht unter dem Regelwerk die Nachricht mit grünem Button „Akzeptieren“ (Befehl nur einmal ausführen)
 - [ ] Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“
 - [ ] Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach dem Klick erneut verbinden → Account wird angelegt
 - [ ] Team entfernt einem Spieler die Rolle per Hand → Account-Erstellung wieder abgewiesen, bis er erneut klickt
-- [ ] Server-Neustart in txAdmin: Gateway verbindet neu, Button funktioniert danach weiter
+- [ ] Server-Neustart in txAdmin: Button funktioniert auch WÄHREND des Neustarts (Bot-Dienst läuft weiter)
+- [ ] Nach einem Update (Push): Bot startet von selbst neu (`journalctl -u islandv-discord-bot`: erneut „verbunden“)
+- [ ] Bot-Dienst kurz stoppen (`sudo systemctl stop islandv-discord-bot`), klicken → „Interaktion fehlgeschlagen“, KEINE Rolle; Dienst starten, erneut klicken → Rolle
 - [ ] Neuer Charakter: nach dem Intro Meldung „Dein Startpaket …“; Konto +10.000 $, Items im Inventar, Auto in der angegebenen Garage
 - [ ] Zweiter Charakter desselben Accounts bekommt kein zweites Startpaket
 - [ ] Bestehender Account: beim nächsten Login einmal Startpaket

@@ -377,7 +377,7 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
 („Startpaket + Login-Tage“).
 
 **Entscheidung:**
-- **Gateway-Verbindung im FXServer** (`auth/discord-rules.ts`) mit dem vorhandenen Bot-Token und dem in Node 22
+- **Gateway-Verbindung** (Kern `auth/discord-bot-core.ts`) mit dem vorhandenen Bot-Token und dem in Node 22
   eingebauten WebSocket (node_version '22', keine neue Abhängigkeit). Button-Klicks liefert Discord nur über das Gateway
   oder einen öffentlichen HTTPS-Endpunkt (Interactions Endpoint URL) – Letzterer bräuchte ein TLS-Zertifikat und eine
   Domain vor dem VPS. Klick → sofort „Antwort folgt“ (nur für den Nutzer sichtbar, 3-s-Frist), Rolle per REST, Ergebnis
@@ -387,9 +387,19 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
   eine kurze Nachricht mit Button „Akzeptieren“ (Konsolenbefehl `islandv_regelwerk_button`, nur Server-Konsole/txAdmin,
   der Betreiber entscheidet, wann). Erkannt wird der Button an seiner festen Kennung `islandv_rules_accept`, nicht an
   der Nachrichten-ID; neu gepostete Nachrichten funktionieren ohne Konfiguration.
-- **Läuft im FXServer auf dem VPS** (Betreiber: „Der Bot soll über den VPS laufen“), kein eigener Prozess: keine neue
-  Laufzeit/kein Dienst auf dem VPS. Folge: Während eines Server-Neustarts (rund 1–2 min) ist der Bot offline, ein Klick
-  zeigt dann „Interaktion fehlgeschlagen“ und muss wiederholt werden.
+- **Eigener Dienst auf dem VPS** (Betreiber 17.12.2026: „Der Button soll immer funktionieren … die gesamte Bot-Funktion
+  nur über den VPS, weil dieser dauerhaft läuft“). Erste Fassung lief im FXServer und war bei jedem Neustart 1–2 min
+  offline. Jetzt: `src/server/discord-bot/main.ts` → `dist/discord-bot.js`, systemd-Dienst `islandv-discord-bot`
+  (Restart=always), läuft mit dem Node des VPS (≥ 22, schon für den Build vorhanden – keine neue Laufzeit, keine neue
+  Abhängigkeit). Liest dieselben Convars aus `~/fivem/data/server.cfg` samt `exec secrets.cfg` (Token bleibt nur dort).
+  Nach jedem erfolgreichen Update startet ein systemd-Path-Unit den Bot neu (wenige Sekunden). Der Spielserver hält keine
+  Gateway-Verbindung mehr (sonst bekämen zwei Verbindungen denselben Klick); er prüft nur die Rolle bei der
+  Account-Erstellung und kann den Button weiter posten (`islandv_regelwerk_button`, gleichwertig
+  `node dist/discord-bot.js post-button`). Fehlt die Rolle im 60-s-Zwischenspeicher, fragt die Erstellung einmal frisch
+  bei Discord nach.
+- **„Fehlgeschlagen“ heißt nicht angenommen** (Betreiber 17.12.2026): Kann der Klick nicht binnen 3 s bestätigt werden,
+  sieht der Nutzer „Interaktion fehlgeschlagen“ – dann wird auch keine Rolle vergeben. Vorübergehende Störungen bei der
+  Rollenvergabe (Netz, 429, 5xx) werden bis zu dreimal versucht; erst danach „konnte nicht vergeben werden“, ohne Vermerk.
 - Gezählt wird die Rolle aus der Mitgliedsabfrage, nicht der DB-Vermerk: Nimmt das Team jemandem die Rolle weg, bleibt
   er draußen, bis er erneut auf „Akzeptieren“ klickt. Bestehende Accounts werden nicht gesperrt (nur die Erstellung).
 - Startpaket **je Account** statt je Charakter (sonst über neue Charaktere farmbar), Sperre über den Primärschlüssel von
@@ -399,8 +409,7 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
   noch nicht umgesetzt** – das braucht vor dem Release eine eigene Entscheidung (was genau zurückgesetzt wird, welche
   Belohnung, Mindest-Spieltage) und ein Backup.
 
-**Folgen:** Der Bot braucht im Discord „Rollen verwalten“, seine Rolle muss über der Regelwerk-Rolle stehen, und für die
-Startprüfung im Regelwerk-Channel „Kanal ansehen“ + „Nachrichtenverlauf lesen“. IDs sind per Convar änderbar
-(`islandv_discord_rules_channel/_message/_role`), Standard sind die IDs oben. Laufen Test- und Live-Server mit
-demselben Bot, empfangen beide den Klick; die Rolle wird trotzdem nur einmal vergeben (PUT ist idempotent), der zweite
-Server kann nur nicht mehr antworten (Log-Hinweis).
+**Folgen:** Der Bot braucht im Discord „Rollen verwalten“, seine Rolle muss über der Regelwerk-Rolle stehen, und zum Posten
+des Buttons im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“. IDs sind per Convar änderbar
+(`islandv_discord_rules_channel/_message/_role`), Standard sind die IDs oben. Der Bot-Dienst darf nur **einmal** laufen
+(ein zweiter Prozess mit demselben Token bekäme denselben Klick; der langsamere könnte ihn nicht mehr bestätigen).

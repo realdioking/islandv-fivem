@@ -2,6 +2,11 @@
 type Level = 'info' | 'warn' | 'error' | 'debug';
 const colors: Record<Level, string> = { info: '^7', warn: '^3', error: '^1', debug: '^5' };
 let debugEnabled = false;
+/** FiveM-Farbcodes (^1 …) in Textzeilen; aus im eigenständigen Bot-Dienst (systemd-Journal) */
+let colorsEnabled = true;
+export function setLogColors(on: boolean): void {
+  colorsEnabled = on;
+}
 export function setDebug(on: boolean): void {
   debugEnabled = on;
 }
@@ -179,7 +184,7 @@ function write(level: Level, scope: string, msg: string, err?: unknown, fields?:
     return;
   }
   const suffix = f ? ` (${Object.entries(f).map(([k, v]) => `${k}=${textValue(v)}`).join(' ')})` : '';
-  const line = `${colors[level]}[IslandV:${scope}] ${redactText(msg)}${suffix}^7`;
+  const line = colorsEnabled ? `${colors[level]}[IslandV:${scope}] ${redactText(msg)}${suffix}^7` : `${level.toUpperCase()} [IslandV:${scope}] ${redactText(msg)}${suffix}`;
   // Gesamtprüfung 13.12.2026: Fehler geschwärzt als Text statt roh (siehe errorText).
   if (level === 'error') console.error(line, errorText(err));
   else console.log(line);

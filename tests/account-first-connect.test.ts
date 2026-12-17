@@ -473,6 +473,25 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     expect(accounts.find((x) => x.fivem_license === 'license2:rule3')).toBeTruthy();
   });
 
+  it('RULESROLE: Zwischenspeicher noch ohne Rolle (gerade geklickt) → frische Nachfrage bei Discord, angelegt', async () => {
+    accounts = [];
+    let fresh = false;
+    const forgotten: string[] = [];
+    setDiscordAuth(BOT, {
+      check: async () => (fresh ? { status: 'member', name: 'Frisch', roles: [RULES_ROLE] } : { status: 'member', name: 'Alt', roles: [] }),
+      clearCache: () => undefined,
+      forget: (id) => {
+        forgotten.push(id);
+        fresh = true;
+      },
+    });
+    const a = await connect(['license2:rule4', 'discord:' + D1]);
+    await fire('login_createAccount', a);
+    await sleep(600);
+    expect(forgotten).toEqual([D1]);
+    expect(accounts.find((x) => x.fivem_license === 'license2:rule4')).toBeTruthy();
+  });
+
   it('ohne Bot-Konfiguration: live abgewiesen, Testserver legt an (Name aus FiveM) und verweist aufs Team', async () => {
     accounts = [];
     setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined, forget: () => undefined });
