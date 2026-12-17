@@ -1,8 +1,7 @@
 /*
- * WEBSITE 17.12.2026 – IslandV-Design aus dem WBB-Style „IslandV V2“ (2021, islandv-v2-style.tgz): Farben aus
- * variables.xml / individualScss, Logo + Favicon + Cover aus images.tar. Komponenten nutzen nur var(--…).
- * Schrift laut Style: Sansation (Google Font) mit Fallback Helvetica, Verdana – wird genutzt, wenn lokal vorhanden;
- * ein selbst gehostetes Sansation (keine Google-Einbindung, DSGVO) braucht die Freigabe des Betreibers.
+ * WEBSITE 17.12.2026 – IslandV-Design aus dem WBB-Style „IslandV V2“ (Stand Juli 2021, „islandv-v2-style - Kopie.tgz“,
+ * vom Betreiber bestätigt): Farben aus variables.xml / individualScss, V-Logo + Favicon + Cover aus images.tar.
+ * Schrift wie im Style: Helvetica, Verdana (keine Webfont). Komponenten nutzen nur var(--…).
  */
 :root {
   --bg: #1a1b1f;
@@ -21,8 +20,8 @@
   --ok: #72b356;
   --radius: 6px;
   --shadow: 0 0 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
-  --font: Sansation, Helvetica, Verdana, sans-serif;
-  --font-head: Sansation, Helvetica, Verdana, sans-serif;
+  --font: Helvetica, Verdana, sans-serif;
+  --font-head: Helvetica, Verdana, sans-serif;
   --max: 1160px;
   color-scheme: dark;
 }

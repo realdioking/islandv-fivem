@@ -567,17 +567,15 @@ im Repository.
 - **UCP (erste Fassung):** Account mit Rang, Zusatzrollen und Verwarnungen; Charaktere mit Level, Geld, Fraktion und
   Daten.
 
-**Nachtrag 17.12.2026 – Forum-Design:** Der Betreiber hat den WBB-Style „IslandV V2“ geliefert (islandv-v2-style.tgz, 2021).
-- **Übernommen:**
-  - Farben aus variables.xml und individualScss: Hintergrund #1a1b1f/#1f2127, Flächen #263038/#2b363f, Akzent
-    Stahlblau #4f6c82 mit Hellblau #afc2d0, Text #eeeeee, Rot #e74c3c, Grün #72b356.
-  - Logo (custom/logo_new_klein.png, verkleinert), favicon.ico, apple-touch-icon und Cover-Textur.
-  - Eckenradius und Schatten wie im Forum.
-- **Schrift:** Der Style nutzt Sansation über Google Fonts. Wir binden nichts von Google ein (Datenschutz, CSP).
-  Sansation steht in der Schriftliste und greift, wenn die Schrift lokal installiert ist; sonst gilt Helvetica/Verdana
-  wie im Forum. Ein selbst gehostetes Sansation (Open Font License) braucht einen Download, also die Freigabe des
-  Betreibers.
-- Das Archiv selbst liegt nicht im Repository, nur die genutzten Bilder unter web/public.
+**Nachtrag 17.12.2026 – Forum-Design:** Der Betreiber hat den WBB-Style „IslandV V2“ in zwei Fassungen geliefert. Die erste
+Datei hatte das Mond-Logo und die Google-Schrift Sansation; der Betreiber sagt: „das war das falsche Design“. Gilt jetzt die Fassung
+vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
+- **Farben** aus variables.xml und individualScss, in beiden Fassungen gleich: Hintergrund #1a1b1f/#1f2127, Flächen
+  #263038/#2b363f, Akzent Stahlblau #4f6c82 mit Hellblau #afc2d0, Text #eeeeee, Rot #e74c3c, Grün #72b356.
+- **Logo:** das blaue „V“ mit Los-Santos-Skyline (android-chrome-256x256 auf 192 px verkleinert), dazu favicon.ico,
+  apple-touch-icon und die Cover-Textur. Eckenradius und Schatten wie im Forum.
+- **Schrift** wie in dieser Fassung: Helvetica, Verdana. Keine Webfont, nichts von Google.
+- Die Archive selbst liegen nicht im Repository, nur die genutzten Bilder unter web/public.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.
