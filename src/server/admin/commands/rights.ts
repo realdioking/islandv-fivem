@@ -144,6 +144,58 @@ export async function teamList(): Promise<TeamMember[]> {
 }
 
 /** ADM-01 / PLY-07 – Rechte, Verwaltung und Dienst (/sa, /settv, /setfv, /setfs, /remfs, /aduty, /dienst, /specialdienst, /unsuspend). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
+/**
+ * /sf-Kern (SetFraction.cs), ACPEDIT 18.12.2026 auch fürs Web-ACP: Fraktion und Rang eines geladenen Charakters setzen.
+ * Rechte prüft der Aufrufer. Mindest-Visum und Mitglieder-Cap darf die Administration übersteuern (nur Hinweis).
+ * Fraktionswechsel gibt Leitstellen-Rollen, Dienstnummer und Codenamen frei; Fraktion/Rang sofort in der DB; Dienst an
+ * (nur im Speicher wie im Bestand), außer suspendiert.
+ */
+export async function setFractionOf(
+  who: IvPlayer | AdminActor,
+  t: Character,
+  fid: number,
+  rank: number,
+): Promise<{ ok: boolean; text: string; hints: string[]; rankChange: { oldRank: number; newRank: number } | null }> {
+  const a = asActor(who);
+  const hints: string[] = [];
+  const name = `${t.firstname} ${t.lastname}`;
+  // DISCORDSYNC 17.12.2026: nur bestehende Fraktionen (0 = keine Fraktion) – der Discord-Abgleich liest die Datenbank
+  if (fid !== 0 && !fractionById(fid)) return { ok: false, text: `Fraktion ${fid} gibt es nicht.`, hints, rankChange: null };
+  // 13.12.2026: Admins dürfen das Mindest-Visum (Rekrut 3, Staat ab Rang 1: 4, Bad ab Rang 1: 5) übersteuern – nur Hinweis
+  const levelHint = rankLevelError(fid, rank, t.level, name);
+  if (levelHint) hints.push(`${levelHint} Rang wird trotzdem gesetzt (Admin-Übersteuerung).`);
+  // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Admins dürfen es überschreiten, nur Hinweis
+  if (t.fractionId !== fid && memberCap(fid) > 0) {
+    const capState = await memberCapState(fid);
+    if (capState.full) hints.push(`Die Fraktion hat ihre Mitgliederobergrenze bereits erreicht (${memberCapText(capState)}). Wird trotzdem gesetzt (Admin-Übersteuerung).`);
+  }
+  const adminChar = a.player ? characterOf(a.player) : undefined;
+  if (t.fractionId !== fid) {
+    releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
+    // 13.12.2026 (Betreiber): Fraktionswechsel gibt Dienstnummer und Codenamen frei – sofort in DB und Speicher,
+    // mit Protokoll (Bestand SetFraction leerte sie ebenfalls)
+    await releaseServiceIdentity({ characterId: t.characterId, fractionId: t.fractionId }, adminChar ? actorOf(adminChar) : { characterId: 0, name: `${a.name} (ACP)` }, 'sf');
+  }
+  const before = `Fraktion ${t.fractionId}, Rang ${t.fracRank}`;
+  // SFRANK 16.12.2026 (Betreiber): reine Rangänderung in derselben Fraktion wie Befördern/Degradieren im Laptop melden
+  const rankChange = t.fractionId === fid && t.fracRank !== rank ? { oldRank: t.fracRank, newRank: rank } : null;
+  t.fracRank = rank;
+  t.fractionId = fid;
+  // DISCORDSYNC 17.12.2026: Fraktion und Rang sofort speichern – der Discord-Bot gleicht aus der DB ab
+  await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ? WHERE `id` = ?', [fid, rank, t.characterId]);
+  if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
+  // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
+  const onDuty = !isSuspended(t);
+  if (isSuspended(t)) hints.push(`${name} ist suspendiert und wird nicht in den Dienst gesetzt.`);
+  // Gesamtprüfung 13.12.2026: Dienst über den gemeinsamen Ablauf (Waffensätze), weiterhin nur im Speicher wie im Bestand
+  await applyDutyStatus(t, { duty: onDuty, specialduty: false }, { persist: false });
+  t.player.triggerEvent('player_setFraction', fid, rank);
+  if (!a.player && t.online) notify(t.player, 'yellow', 'Fraktion', fid === 0 ? 'Die Administration hat dich aus deiner Fraktion genommen.' : `Die Administration hat dich auf Fraktion ${fractionById(fid)?.name ?? fid}, Rang ${rank} gesetzt.`);
+  const by = a.player ? (a.player.accountName ?? '') : `${a.name} (ACP)`;
+  logActor(a, 'SetFraction', `${by} hat ${name} auf Fraktion ${fid}, Rang ${rank} gesetzt.`, true, { targetAccount: t.accountId, before, after: `Fraktion ${fid}, Rang ${rank}` });
+  return { ok: true, text: `${name}: Fraktion ${fid}, Rang ${rank} gesetzt.`, hints, rankChange };
+}
+
 export function registerRightsCommands(): void {
   // /sa – SetAdmin via RP-Name ODER Username
   command('/sa', async ({ p, check }) => {
@@ -291,44 +343,10 @@ export function registerRightsCommands(): void {
     const fid = tryInt(check[1 + sel.used]);
     const rank = tryInt(check[2 + sel.used]);
     if (fid === null || rank === null) return notify(p, 'red', 'Syntax', sfUsage);
-    // DISCORDSYNC 17.12.2026: nur bestehende Fraktionen (0 = keine Fraktion) – der Discord-Abgleich liest die Datenbank
-    if (fid !== 0 && !fractionById(fid)) return notify(p, 'red', 'Fehler', `Fraktion ${fid} gibt es nicht.`);
-    // 13.12.2026: Admins dürfen das Mindest-Visum (Rekrut 3, Staat ab Rang 1: 4, Bad ab Rang 1: 5) übersteuern – nur Hinweis
-    const levelHint = rankLevelError(fid, rank, t.level, `${t.firstname} ${t.lastname}`);
-    if (levelHint) notify(p, 'yellow', 'Hinweis', `${levelHint} Rang wird trotzdem gesetzt (Admin-Übersteuerung).`);
-    // 13.12.2026: Mitglieder-Cap (fraction/member-cap.ts) – Admins dürfen es überschreiten, nur Hinweis
-    if (t.fractionId !== fid && memberCap(fid) > 0) {
-      const capState = await memberCapState(fid);
-      if (capState.full) notify(p, 'yellow', 'Hinweis', `Die Fraktion hat ihre Mitgliederobergrenze bereits erreicht (${memberCapText(capState)}). Wird trotzdem gesetzt (Admin-Übersteuerung).`);
-    }
-    if (t.fractionId !== fid) {
-      releaseFractionRoles(t); // 12.12.2026: Leitstelle/Streifen der alten Fraktion freigeben
-      // 13.12.2026 (Betreiber): Fraktionswechsel gibt Dienstnummer und Codenamen frei – sofort in DB und Speicher,
-      // mit Protokoll (Bestand SetFraction leerte sie ebenfalls)
-      await releaseServiceIdentity({ characterId: t.characterId, fractionId: t.fractionId }, actorOf(c), 'sf');
-    }
-    const sfBefore = `Fraktion ${t.fractionId}, Rang ${t.fracRank}`;
-    // SFRANK 16.12.2026 (Betreiber): reine Rangänderung in derselben Fraktion wie Befördern/Degradieren im Laptop melden
-    // (Admin, Betroffener, Fraktion per fraction.rankChangeNotifyMembers); ein Fraktionswechsel ist keine Rangänderung
-    const rankChange = t.fractionId === fid && t.fracRank !== rank ? { oldRank: t.fracRank, newRank: rank } : null;
-    t.fracRank = rank;
-    t.fractionId = fid;
-    // DISCORDSYNC 17.12.2026 (Betreiber: „egal ob ingame oder ACP … in der Datenbank alles übernehmen“): Fraktion und Rang
-    // sofort speichern (bisher erst beim nächsten Speichern des Charakters) – der Discord-Bot gleicht aus der DB ab
-    await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ? WHERE `id` = ?', [fid, rank, t.characterId]);
-    if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
-    // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
-    const onDuty = !isSuspended(t);
-    if (!onDuty) notify(p, 'yellow', 'Hinweis', `${t.firstname} ${t.lastname} ist suspendiert und wird nicht in den Dienst gesetzt.`);
-    // Gesamtprüfung 13.12.2026: Dienst über den gemeinsamen Ablauf (Waffensätze), weiterhin nur im Speicher wie im Bestand
-    await applyDutyStatus(t, { duty: onDuty, specialduty: false }, { persist: false });
-    t.player.triggerEvent('player_setFraction', fid, rank);
-    if (rankChange) announceRankChange({ fractionId: fid, characterId: t.characterId, name: `${t.firstname} ${t.lastname}`, ...rankChange, by: c });
-    logAdmin(p, 'SetFraction', `${p.accountName ?? ''} hat ${t.firstname} ${t.lastname} auf Fraktion ${fid}, Rang ${rank} gesetzt.`, true, {
-      targetAccount: t.accountId,
-      before: sfBefore,
-      after: `Fraktion ${fid}, Rang ${rank}`,
-    });
+    const r = await setFractionOf(p, t, fid, rank);
+    for (const h of r.hints) notify(p, 'yellow', 'Hinweis', h);
+    if (!r.ok) return notify(p, 'red', 'Fehler', r.text);
+    if (r.rankChange) announceRankChange({ fractionId: fid, characterId: t.characterId, name: `${t.firstname} ${t.lastname}`, ...r.rankChange, by: c });
   });
 
   // /unsuspend (AdminLevel 6+)

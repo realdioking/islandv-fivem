@@ -42,7 +42,7 @@
           </button>
         </div>
         <KeepAlive v-else>
-          <component :is="active.component" :key="current" :owner="me.rights.rights" @error="(e) => (sectionError = e.message)" />
+          <component :is="active.component" :key="current" :owner="me.rights.rights" v-bind="active.right?.startsWith('manage.') ? { manage: me.rights.manage ?? {} } : {}" @error="(e) => (sectionError = e.message)" />
         </KeepAlive>
       </main>
     </div>
@@ -62,9 +62,18 @@ import AcpLog from '../components/acp/AcpLog.vue';
 import AcpRights from '../components/acp/AcpRights.vue';
 import AcpSettings from '../components/acp/AcpSettings.vue';
 import AcpTeam from '../components/acp/AcpTeam.vue';
+import AcpPlayers from '../components/acp/AcpPlayers.vue';
+import AcpBusinesses from '../components/acp/AcpBusinesses.vue';
+import AcpVehicles from '../components/acp/AcpVehicles.vue';
+import AcpFractions from '../components/acp/AcpFractions.vue';
 
 const ALL = [
   { id: 'start', label: 'Übersicht', text: 'Alle Bereiche, die dein Rang freigibt.', right: null },
+  // ACPEDIT 18.12.2026: Verwaltung – sichtbar mit dem jeweiligen Ansehen-Recht (Aktionen je eigenes Recht)
+  { id: 'spieler', label: 'Spieler', text: 'Suchen, Account und Charaktere ansehen, Geld, Visum, Lizenzen, Fraktion, Verwarnung und Sperre.', right: 'manage.playerView', component: AcpPlayers },
+  { id: 'business', label: 'Businesses', text: 'Unternehmen, Mitglieder und Konto.', right: 'manage.businessView', component: AcpBusinesses },
+  { id: 'fahrzeuge', label: 'Fahrzeuge', text: 'Suchen nach Kennzeichen oder Besitzer, einparken, übertragen, löschen.', right: 'manage.vehicleView', component: AcpVehicles },
+  { id: 'fraktionen', label: 'Fraktionen', text: 'Mitglieder, Ränge und Fraktionskasse.', right: 'manage.fractionView', component: AcpFractions },
   { id: 'einstellungen', label: 'Einstellungen', text: 'Werte, Werkzeuge und Rangbezeichnungen wie /settings.', right: 'settings', component: AcpSettings },
   { id: 'team', label: 'Team', text: 'Adminränge, Team- und Fraktionsverwaltung wie /sa, /settv, /setfv.', right: 'team', component: AcpTeam },
   { id: 'rechte', label: 'Rechte', text: 'Ab welchem Rang ein Recht gilt, und Zusatzrollen wie /rechte.', right: 'rights', component: AcpRights },
@@ -80,7 +89,8 @@ const errorText = ref('');
 const sectionError = ref('');
 const me = ref(null);
 
-const sections = computed(() => ALL.filter((s) => !s.right || me.value?.rights?.[s.right]));
+const hasRight = (path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), me.value?.rights) === true;
+const sections = computed(() => ALL.filter((s) => !s.right || hasRight(s.right)));
 const current = computed(() => {
   const want = String(route.query.bereich ?? 'start');
   return sections.value.some((s) => s.id === want) ? want : 'start';
@@ -92,7 +102,7 @@ watch(current, () => (sectionError.value = ''));
 onMounted(async () => {
   try {
     me.value = await getJson('/api/acp/me');
-    state.value = Object.values(me.value.rights ?? {}).some(Boolean) ? 'ready' : 'denied';
+    state.value = sections.value.length > 1 ? 'ready' : 'denied';
   } catch (e) {
     if (e.status === 401) state.value = 'guest';
     else {

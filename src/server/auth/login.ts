@@ -1,4 +1,5 @@
 import { primaryLicense } from '../../shared/identity';
+import { checkCode, enterCode } from '../economy/referral';
 import { arg } from '../../shared/validation';
 import { characters } from '../character/character';
 import { canCreate, createCharacter, CREATE_ERROR_TEXT, loadCharacterSlots, validateNewCharacter } from '../character/create';
@@ -299,8 +300,8 @@ export function registerLogin(): void {
    */
   onClient(
     'charselect_create',
-    [arg.str(64), arg.str(64), arg.str(10), arg.int(0, 1)] as const,
-    async (p, firstname, lastname, birthDate, gender) => {
+    [arg.str(64), arg.str(64), arg.str(10), arg.int(0, 1), arg.optional(arg.str(16), '')] as const,
+    async (p, firstname, lastname, birthDate, gender, referralCode) => {
       const fail = (text: string) => p.triggerEvent('charselect_createResult', false, text);
       // Gesamtprüfung 13.12.2026: characterSelected bleibt still – ein Laden läuft bereits und meldet selbst (Erfolg →
       // Creator/Spiel, Fehlschlag → Auswahl neu, siehe enterCharacter); die Antwort käme sonst nach dem Erfolg an.
@@ -309,6 +310,15 @@ export function registerLogin(): void {
       if (cfg().testServer && Number(p.data.get('adminlevel') ?? 0) === 0) return fail('Der Testserver ist nur für Teammitglieder.'); // Testserver nur für Teammitglieder
       const input = validateNewCharacter({ firstname, lastname, birthDate, gender });
       if (!input.ok) return fail(input.error);
+      // REFERRAL 18.12.2026: Werbe-Code (optional) nur beim ersten Charakter; vor dem Anlegen prüfen, damit ein Tippfehler
+      // korrigiert werden kann, gespeichert wird er nach erfolgreicher Anlage
+      const code = referralCode.trim();
+      if (code) {
+        const [n] = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `characters` WHERE `account_id` = ?', [p.accountId!]);
+        if (Number(n?.n ?? 0) > 0) return fail('Den Werbe-Code gibst du nur beim ersten Charakter ein (später im UCP auf der Website).');
+        const chk = await checkCode(p.accountId!, code);
+        if (!chk.ok) return fail(chk.error);
+      }
       // Wie login_select vor dem await sperren: Doppelklick legt nicht zwei Charaktere an und lädt nicht parallel
       p.data.set('characterSelected', true);
       let res: Awaited<ReturnType<typeof createCharacter>>;
@@ -322,6 +332,13 @@ export function registerLogin(): void {
         p.data.delete('characterSelected');
         if (isConnected(p)) fail(CREATE_ERROR_TEXT[res.reason]);
         return;
+      }
+      if (code) {
+        const linked = await enterCode(p.accountId!, code, { late: false }).catch((e: unknown) => {
+          log.error(`Werbe-Code für Account ${p.accountId} nicht gespeichert`, e);
+          return null;
+        });
+        if (linked && !linked.ok) log.warn(`Werbe-Code für Account ${p.accountId} abgelehnt: ${linked.error}`);
       }
       if (!isConnected(p)) return; // bleibt angelegt; beim nächsten Login in der Auswahl, Creator folgt dann
       p.triggerEvent('charselect_createResult', true, '');

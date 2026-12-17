@@ -184,15 +184,19 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       return json(res, 200, { discord: { name: s.discordName, avatar: s.avatar }, ...data }, { 'Set-Cookie': cookie(SESSION_COOKIE, cookies.get(SESSION_COOKIE) ?? '', { maxAge: SESSION_TTL_MS / 1000, secure }) });
     }
     // ---------- ACP (über den Spielserver) ----------
-    if (path.startsWith('/api/acp/')) {
+    if (path.startsWith('/api/acp/') || path.startsWith('/api/ucp/')) {
       const s = await d.sessions.get(cookies.get(SESSION_COOKIE));
       if (!s) return json(res, 401, { error: 'Nicht angemeldet' });
       if (!acpSecretValid(d.config.acpSecret)) return json(res, 503, { error: 'ACP ist noch nicht eingerichtet (islandv_acp_secret).' });
       if (!acpLimit.take(`acc:${s.accountId}`)) return json(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten.' });
-      const sub = path.slice('/api/acp/'.length);
+      // UCP3: /api/ucp/… geht an dieselbe Brücke (Pfad ucp/…), nur eigene Daten des angemeldeten Accounts
+      const sub = path.startsWith('/api/ucp/') ? `ucp/${path.slice('/api/ucp/'.length)}` : path.slice('/api/acp/'.length);
       // ACP 18.12.2026: Lesen per GET (Query → Felder), Ändern per POST (JSON). Welche Pfade es gibt, bestimmt diese
       // Liste; die Brücke im Spielserver prüft Rechte und Werte. Der Account kommt immer aus der Sitzung.
-      const GETS: Record<string, string> = { me: 'me', settings: 'settings', ranks: 'ranks', rights: 'rights', team: 'team', balance: 'balance', ac: 'ac', 'ac/case': 'ac/case', 'ac/stats': 'ac/stats', log: 'log' };
+      const GETS: Record<string, string> = { me: 'me', settings: 'settings', ranks: 'ranks', rights: 'rights', team: 'team', balance: 'balance', ac: 'ac', 'ac/case': 'ac/case', 'ac/stats': 'ac/stats', log: 'log', 'ucp/live': 'ucp/live', 'ucp/referral': 'ucp/referral',
+        // ACPEDIT 18.12.2026: Verwaltung
+        'verwaltung/spieler': 'manage/players', 'verwaltung/spieler/detail': 'manage/player', 'verwaltung/business': 'manage/businesses', 'verwaltung/business/detail': 'manage/business',
+        'verwaltung/fahrzeuge': 'manage/vehicles', 'verwaltung/fraktionen': 'manage/fractions', 'verwaltung/fraktionen/detail': 'manage/fraction' };
       const POSTS: Record<string, string> = {
         settings: 'settings/set',
         tool: 'tool',
@@ -207,13 +211,18 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
         'balance/undo': 'balance/undo',
         'ac/action': 'ac/action',
         'ac/set': 'ac/set',
+        'ucp/referral': 'ucp/referral/enter',
+        'verwaltung/spieler': 'manage/player/action',
+        'verwaltung/business': 'manage/business/action',
+        'verwaltung/fahrzeuge': 'manage/vehicle/action',
+        'verwaltung/fraktionen': 'manage/fraction/action',
       };
-      const QUERY: Record<string, string> = { fraktion: 'fractionId', ziel: 'target', tage: 'days', seite: 'page', suche: 'search' };
+      const QUERY: Record<string, string> = { fraktion: 'fractionId', ziel: 'target', tage: 'days', seite: 'page', suche: 'search', id: 'id' };
       if (method === 'GET' && Object.hasOwn(GETS, sub)) {
         const fields: Record<string, unknown> = {};
         for (const [q, k] of Object.entries(QUERY)) {
           const v = url.searchParams.get(q);
-          if (v !== null) fields[k] = k === 'fractionId' || k === 'days' || k === 'page' ? Number(v) : v.slice(0, 64);
+          if (v !== null) fields[k] = k === 'fractionId' || k === 'days' || k === 'page' || k === 'id' ? Number(v) : v.slice(0, 64);
         }
         const r = await callGame(GETS[sub]!, { ...fields, accountId: s.accountId });
         return json(res, r.status, r.data);

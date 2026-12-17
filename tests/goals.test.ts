@@ -25,7 +25,7 @@ vi.mock('../src/server/core/events', () => ({ onClient: (name: string, _s: unkno
 vi.mock('../src/server/chat/registry', () => ({
   command: (name: string, fn: (ctx: { p: unknown; c: unknown; check: string[]; words: string[] }) => unknown, meta: unknown) => commands.set(name, { fn, meta }),
 }));
-vi.mock('../src/server/core/hooks', () => ({ hooks: { characterLoaded: { add: () => undefined }, playerLeaving: { add: () => undefined } } }));
+vi.mock('../src/server/core/hooks', () => ({ hooks: { characterLoaded: { add: () => undefined }, playerLeaving: { add: () => undefined }, characterLevelUp: { add: () => undefined, run: async () => undefined } } }));
 vi.mock('../src/server/character/character', () => ({ characters: onlineChars, characterOf: (p: { char?: FakeChar }) => p.char }));
 vi.mock('../src/server/character/lookup', () => ({ rpLabel: (c: FakeChar) => c.fullName }));
 vi.mock('../src/server/economy/payday', () => ({ PAYDAY_SETTINGS: { expPerLevel: { get: () => 3 } } }));

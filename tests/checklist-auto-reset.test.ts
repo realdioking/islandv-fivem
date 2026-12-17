@@ -45,7 +45,8 @@ describe('SFRANK – /sf meldet reine Rangänderungen', () => {
   it('ruft announceRankChange nur bei gleicher Fraktion und anderem Rang', () => {
     const src = readFileSync('src/server/admin/commands/rights.ts', 'utf8');
     expect(src).toContain('const rankChange = t.fractionId === fid && t.fracRank !== rank ? { oldRank: t.fracRank, newRank: rank } : null;');
-    expect(src).toContain('if (rankChange) announceRankChange(');
+    // ACPEDIT 18.12.2026: Kern setFractionOf liefert rankChange, /sf meldet es
+    expect(src).toContain('if (r.rankChange) announceRankChange(');
     expect(src.indexOf('const rankChange')).toBeLessThan(src.indexOf('t.fracRank = rank;'));
   });
 });

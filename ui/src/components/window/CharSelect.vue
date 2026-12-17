@@ -38,6 +38,12 @@
                                     :disabled="sending" v-on:click="form.gender = 0">Weiblich</button>
                             </div>
                         </div>
+                        <!-- REFERRAL 18.12.2026: Werbe-Code eines Freundes, nur beim ersten Charakter -->
+                        <div v-if="characterData.length === 0" class="d-flex col-md-12 charselect_info">
+                            <div class="col-md-4 charselect_label_l">Werbe-Code</div>
+                            <div class="col-md-8"><input v-model="form.referral" class="charselect_input" maxlength="12"
+                                    placeholder="optional, von einem Freund" :disabled="sending"></div>
+                        </div>
                         <div v-if="createError" class="charselect_error">{{ createError }}</div>
                         <div class="charselect_hint">Nur Buchstaben, ohne Leerzeichen. Der Name kann später nicht selbst
                             geändert werden. Danach gestaltest du das Aussehen.</div>
@@ -155,7 +161,7 @@
                 creating: false,
                 sending: false,
                 createError: '',
-                form: { firstname: '', lastname: '', birthDate: '', gender: -1 },
+                form: { firstname: '', lastname: '', birthDate: '', gender: -1, referral: '' },
                 /*characterData: [
                     {id: 1, name: "Zachary Clark", money: 255.69, moneyBank: 1190268.98, level: 26, exp: 23},
                     {id: 1275, name: "John Hunter", money: 2149.90, moneyBank: 157143.93, level: 4, exp: 6 }
@@ -232,7 +238,7 @@
                 this.createError = '';
                 this.sending = true;
                 // Prüfung und Anlage nur serverseitig (Antwort über createResult)
-                mp.trigger("charselect_create", f.firstname.trim(), f.lastname.trim(), f.birthDate, f.gender);
+                mp.trigger("charselect_create", f.firstname.trim(), f.lastname.trim(), f.birthDate, f.gender, (f.referral || '').trim());
             },
             /** Antwort des Servers: Erfolg → Creator öffnet sich (Fenster wird ersetzt), sonst Fehlermeldung */
             createResult: function (ok, text) {

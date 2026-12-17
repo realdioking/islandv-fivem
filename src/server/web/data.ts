@@ -1,4 +1,6 @@
 import type { Queryable } from '../core/db';
+import { CHARACTER_LICENSES } from '../../shared/licenses';
+import { BUILTIN_RANK_COLORS, GAMEDESIGN_COLOR } from '../../shared/fraction-colors';
 import { BUILTIN_RANKS, type RankInfo } from '../discord-bot/role-sync';
 
 /**
@@ -42,9 +44,9 @@ export function buildTeam(accounts: readonly TeamAccount[], ranks: readonly Rank
   }
   const out: TeamGroup[] = [...groups.values()]
     .sort((x, y) => stage(y.r) - stage(x.r))
-    .map((g) => ({ rank: g.r.name, color: hex(g.r.color), members: g.members.sort((a, b) => a.localeCompare(b, 'de')) }));
+    .map((g) => ({ rank: g.r.name, color: hex(g.r.color ?? (g.r.builtin ? BUILTIN_RANK_COLORS[g.r.id] : undefined)), members: g.members.sort((a, b) => a.localeCompare(b, 'de')) }));
   const gd = [...new Set(gamedesigners)].sort((a, b) => a.localeCompare(b, 'de'));
-  if (gd.length) out.push({ rank: 'Gamedesigner', color: null, members: gd });
+  if (gd.length) out.push({ rank: 'Gamedesigner', color: hex(GAMEDESIGN_COLOR), members: gd });
   return out;
 }
 
@@ -82,6 +84,17 @@ export interface UcpCharacter {
   vehicles: { name: string; plate: string; inGarage: boolean; km: number }[];
   /** UCP2: Häuser – Eigentum, Schlüssel oder Mieter */
   houses: { id: number; relation: 'Eigentümer' | 'Schlüssel' | 'Mieter' }[];
+  /** UCP3 18.12.2026: Erfahrung zur aktuellen Visumstufe, Payday-Restzeit (s, Spielzeit), letzter gespeicherter Standort */
+  exp: number;
+  paydaySeconds: number;
+  position: { x: number; y: number; z: number } | null;
+  phone: number | null;
+  job: string | null;
+  business: string | null;
+  partner: string | null;
+  inPrison: boolean;
+  status: { health: number; food: number; thirst: number };
+  licenses: string[];
 }
 export interface UcpWarn {
   reason: string;
@@ -109,6 +122,49 @@ export async function accountIdByDiscord(q: Queryable, discordId: string): Promi
   return rows[0] ? Number(rows[0].id) : null;
 }
 
+type UcpExtraRow = {
+  exp: number;
+  paydayTime: number;
+  x: number;
+  y: number;
+  z: number;
+  phoneNumber: number;
+  jobName: string | null;
+  businessName: string | null;
+  partnerFirst: string | null;
+  partnerLast: string | null;
+  inPrison: number;
+  health: number;
+  food: number;
+  thirst: number;
+} & Record<(typeof LICENSES)[number][0], number>;
+
+/** Lizenzspalten → Anzeige */
+const LICENSES = CHARACTER_LICENSES;
+const UCP_EXTRA_SELECT =
+  ', c.`exp`, c.`paydayTime`, c.`x`, c.`y`, c.`z`, c.`phoneNumber`, j.`name` AS `jobName`, b.`name` AS `businessName`, m.`firstname` AS `partnerFirst`, m.`lastname` AS `partnerLast`, c.`inPrison`, c.`health`, c.`food`, c.`thirst`, ' +
+  LICENSES.map(([k]) => `c.\`${k}\``).join(', ');
+const UCP_EXTRA_JOIN =
+  ' LEFT JOIN `jobs` j ON j.`jobID` = c.`jobID` LEFT JOIN `business` b ON b.`id` = c.`businessID` LEFT JOIN `characters` m ON m.`id` = c.`marriedCharacterID`';
+
+function ucpExtra(c: Partial<UcpExtraRow>): Pick<UcpCharacter, 'exp' | 'paydaySeconds' | 'position' | 'phone' | 'job' | 'business' | 'partner' | 'inPrison' | 'status' | 'licenses'> {
+  const x = Number(c.x);
+  const y = Number(c.y);
+  const hasPos = Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+  return {
+    exp: Number(c.exp) || 0,
+    paydaySeconds: Math.max(0, Number(c.paydayTime) || 0),
+    position: hasPos ? { x: Math.round(x), y: Math.round(y), z: Math.round(Number(c.z) || 0) } : null,
+    phone: Number(c.phoneNumber) > 0 ? Number(c.phoneNumber) : null,
+    job: c.jobName ?? null,
+    business: c.businessName ?? null,
+    partner: c.partnerFirst ? `${c.partnerFirst} ${c.partnerLast ?? ''}`.trim() : null,
+    inPrison: Number(c.inPrison) === 1,
+    status: { health: Number(c.health) || 0, food: Number(c.food) || 0, thirst: Number(c.thirst) || 0 },
+    licenses: LICENSES.filter(([k]) => Number((c as Record<string, unknown>)[k]) === 1).map(([, label]) => label),
+  };
+}
+
 export async function loadUcp(q: Queryable, accountId: number): Promise<{ account: UcpAccount; characters: UcpCharacter[] } | null> {
   const accSql = (extra: string) => `SELECT \`id\`, \`username\`, \`regDate\`, \`adminLevel\`, \`warns\`, \`maxCharacters\`, \`teamver\`, \`frakver\`, \`banned\`, \`timeban\`${extra} FROM \`account\` WHERE \`id\` = ? LIMIT 1`;
   type A = { id: number; username: string; regDate: string | null; adminLevel: number; warns: number; maxCharacters: number; teamver: number | null; frakver: number | null; banned: number | null; timeban: string | Date | null; adminRankId?: number | null };
@@ -130,11 +186,16 @@ export async function loadUcp(q: Queryable, accountId: number): Promise<{ accoun
   if (Number(acc.teamver) === 1) roles.push(ROLE_LABELS.teamver!);
   if (Number(acc.frakver) === 1) roles.push(ROLE_LABELS.frakver!);
   roles.push(...(await optional(q.query<{ role: string }>('SELECT `role` FROM `account_roles` WHERE `account_id` = ?', [accountId]))).map((r) => ROLE_LABELS[r.role] ?? r.role));
-  const chars = await q.query<{ id: number; firstname: string; lastname: string; level: number; moneyHand: number; moneyBank: number; fracName: string | null; fracRank: number; createdDate: string | null; lastLogin: string | null }>(
-    'SELECT c.`id`, c.`firstname`, c.`lastname`, c.`level`, c.`moneyHand`, c.`moneyBank`, f.`name` AS `fracName`, c.`fracRank`, c.`createdDate`, c.`lastLogin` ' +
-      'FROM `characters` c LEFT JOIN `fraction` f ON f.`id` = c.`fractionID` WHERE c.`account_id` = ? ORDER BY c.`id`',
-    [accountId],
-  );
+  type C = { id: number; firstname: string; lastname: string; level: number; moneyHand: number; moneyBank: number; fracName: string | null; fracRank: number; createdDate: string | null; lastLogin: string | null } & Partial<UcpExtraRow>;
+  const baseSql = 'SELECT c.`id`, c.`firstname`, c.`lastname`, c.`level`, c.`moneyHand`, c.`moneyBank`, f.`name` AS `fracName`, c.`fracRank`, c.`createdDate`, c.`lastLogin`';
+  const from = ' FROM `characters` c LEFT JOIN `fraction` f ON f.`id` = c.`fractionID`';
+  // UCP3: Zusatzfelder; fehlt eine Spalte/Tabelle (ältere DB), bleibt es bei den Grunddaten
+  const chars = await q
+    .query<C>(baseSql + UCP_EXTRA_SELECT + from + UCP_EXTRA_JOIN + ' WHERE c.`account_id` = ? ORDER BY c.`id`', [accountId])
+    .catch((e: { code?: string }) => {
+      if (e?.code !== 'ER_BAD_FIELD_ERROR' && e?.code !== 'ER_NO_SUCH_TABLE') throw e;
+      return q.query<C>(baseSql + from + ' WHERE c.`account_id` = ? ORDER BY c.`id`', [accountId]);
+    });
   // UCP2 17.12.2026: Fahrzeuge, Häuser, Verwarnungen, Sperre (nur lesen; fehlende Tabellen → leer)
   const ids = chars.map((c) => Number(c.id));
   const inIds = ids.length ? ids.map(() => '?').join(', ') : 'NULL';
@@ -190,6 +251,7 @@ export async function loadUcp(q: Queryable, accountId: number): Promise<{ accoun
       lastLogin: c.lastLogin ?? null,
       vehicles: vehicles.filter((v) => Number(v.owner) === Number(c.id)).map((v) => ({ name: String(v.name ?? 'Fahrzeug'), plate: String(v.plate ?? ''), inGarage: Number(v.inGarage) === 1, km: Math.round(Number(v.km) || 0) })),
       houses: houseRows.filter((h) => Number(h.who) === Number(c.id)).map((h) => ({ id: Number(h.id), relation: h.rel as 'Eigentümer' | 'Schlüssel' | 'Mieter' })),
+      ...ucpExtra(c),
     })),
   };
 }

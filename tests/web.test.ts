@@ -66,10 +66,11 @@ describe('WEBSITE: Hilfsfunktionen (17.12.2026)', () => {
       ['Gd'],
     );
     expect(team).toEqual([
-      { rank: 'Projektleiter', color: null, members: ['Bea'] },
+      // TEAMFARBE 18.12.2026: Grundränge ohne eigene Farbe → Standardfarbe der Stufe
+      { rank: 'Projektleiter', color: '#e03232', members: ['Bea'] },
       { rank: 'Senior Moderator', color: '#00ff00', members: ['Zoe'] },
-      { rank: 'Supporter', color: null, members: ['Ann', 'Max'] },
-      { rank: 'Gamedesigner', color: null, members: ['Gd'] },
+      { rank: 'Supporter', color: '#5db6e5', members: ['Ann', 'Max'] },
+      { rank: 'Gamedesigner', color: '#e68fc8', members: ['Gd'] },
     ]);
   });
 

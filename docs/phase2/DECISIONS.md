@@ -716,3 +716,34 @@ im Spielserver umgehen. Eine Verbindung zwischen den Prozessen gab es bisher nic
   Die Suche escaped `%`/`_` und liest 50 Einträge je Seite.
 - **Design:** dichte Werkzeug-Oberfläche (Seitenleiste, Tabellen, 1px-Linien). Keine Verläufe, kein Leuchten, keine
   Effekte (Betreiber: „modern, aber nicht nach KI aussehen“).
+
+## ADR-050 · UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung (18.12.2026)
+
+**Kontext:** Betreiber: „Mach ins UCP viel mehr Funktionen rein, z. B. letzter Standort auf einer Karte, Level und wann bis
+zum nächsten, wann wieder Payday … User werben User mit eigenem Code, beide werden belohnt, einmal wenn der Charakter
+erstellt wurde und fortlaufend noch 3 weitere Male anhand des Visum-Levels. Im ACP soll man alles Mögliche an einem
+User ändern können sowie Business, Fahrzeuge, Fraktionen – anhand des Rechts unter /rechte.“
+
+**Entscheidung:**
+- **UCP-Live-Werte über die Brücke:** Erfahrung je Stufe, Payday-Takt und Online-Standort kennt nur der Spielserver
+  (`/acp/ucp/live`, nur eigener Account). Die Website liest sonst weiter direkt aus der DB; ist der Spielserver aus, zeigt
+  das UCP die gespeicherten Werte.
+- **Karte:** eigene schematische SVG-Karte (Umriss, Orte mit ungefähren Spielkoordinaten). Keine Rockstar-Kartengrafik
+  (Urheberrecht, kein Download nötig). Angezeigt wird zusätzlich der nächstgelegene Ort.
+- **Werben:** eigener Code je Account (Tabelle `referral_code`, 8 Zeichen ohne 0/O/1/I), Verknüpfung `referral` (ein Werber
+  je Account), Auszahlungen `referral_reward` mit UNIQUE(Geworbener, Stufe) → jede Stufe genau einmal, auch bei
+  gleichzeitigen Auslösern. Eingabe beim ersten Charakter (Prüfung vor dem Anlegen, Speichern danach) oder nachträglich im
+  UCP (Frist und vor der ersten Visumstufe). Multiaccount-Schutz über gemeinsame Geräte-Kennung (`account_tokens`) –
+  passend zur Entscheidung „Multiaccount nur Hinweis“: kein Bann, aber kein Geld. Auslöser: Spawn, Charaktererstellung,
+  neuer Hook `characterLevelUp` (Payday, Ziele, ACP). Werber-Anteil auf den geladenen bzw. zuletzt gespielten Charakter,
+  sonst offen bis zum nächsten Spawn. Alle Beträge/Stufen sind Einstellungen (Werte selbst aus der Wirtschaft gewählt:
+  Startgeld 2.500 $ als Maßstab).
+- **ACP-Verwaltung:** `acp/manage.ts` mit 12 neuen Rechten (Kategorie „Web-ACP Verwaltung“). Bestehende Eingriffe nutzen
+  ihre ingame-Rechte und denselben Kern (`warnAs`, `tbanAs`, `setFractionOf`), `canTarget` gilt auch für das Web.
+  Online-Charaktere werden im Speicher geändert (das Speichern schreibt absolute Werte), offline in der DB. Geld nie unter
+  0; Fahrzeug löschen nur mit Grund und Bestätigung, nur eingeparkt; Übertragen entzieht Schlüssel; Fraktions-/Firmenfahrzeuge
+  nicht übertragbar. Alles im Admin-Log mit vorher/nachher.
+- **Teamfarben:** Standardfarben der Grundränge (`BUILTIN_RANK_COLORS`), solange `admin_rank.color` leer ist.
+
+**Folgen:** Migration V123. Event `charselect_create` hat ein optionales 5. Argument (Werbe-Code). Ingame nicht getestet.
+

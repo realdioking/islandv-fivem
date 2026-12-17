@@ -27,3 +27,19 @@ export const FRACTION_COLORS: readonly FractionColor[] = [
 export const colorByKey = (key: string): FractionColor | undefined => FRACTION_COLORS.find((c) => c.key === key);
 /** Discord-Farbe einer Blip-Farbe; unbekannte Blip-Farbe → 0 (Discord-Standard, nichts überschreiben) */
 export const rgbOfBlip = (blip: number): number => FRACTION_COLORS.find((c) => c.blip === blip)?.rgb ?? 0;
+
+/**
+ * TEAMFARBE 18.12.2026 (Betreiber: „Auf der Team-Seite sollen die Teamkategorien in der jeweiligen Teamfarbe angezeigt
+ * werden“): Standardfarben der Grundränge (admin_rank.id = Stufe), solange kein Rang eine eigene Farbe hat
+ * (/adminrang farbe bzw. ACP überschreibt sie). Gamedesigner ist eine Zusatzrolle ohne Rang → eigene Farbe.
+ */
+export const BUILTIN_RANK_COLORS: Readonly<Record<number, number>> = {
+  8: 0xe03232, // Projektleiter – Rot
+  7: 0xf0913c, // Manager – Orange
+  6: 0x9a62c0, // Superadministrator – Lila
+  5: 0x2c6db8, // Administrator – Dunkelblau
+  4: 0xeec64e, // Moderator – Gelb
+  3: 0x5db6e5, // Supporter – Hellblau
+  2: 0x72cc72, // Einreisebeamter – Grün
+};
+export const GAMEDESIGN_COLOR = 0xe68fc8; // Pink

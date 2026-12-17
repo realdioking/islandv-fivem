@@ -4,8 +4,9 @@ import { callComponent, windows } from '../core/nui';
 /** Port von IslandV-Client/module/window/charselect/index.js. */
 export function initCharSelect(): void {
   // 13.12.2026: neuen Charakter anlegen (Formular in CharSelect.vue) – der Server prüft alles und meldet das Ergebnis
-  onEvent('charselect_create', (firstname: unknown, lastname: unknown, birthDate: unknown, gender: unknown) => {
-    callRemote('charselect_create', String(firstname ?? ''), String(lastname ?? ''), String(birthDate ?? ''), Number(gender) === 1 ? 1 : 0);
+  // REFERRAL 18.12.2026: optional Werbe-Code (nur beim ersten Charakter)
+  onEvent('charselect_create', (firstname: unknown, lastname: unknown, birthDate: unknown, gender: unknown, referralCode: unknown) => {
+    callRemote('charselect_create', String(firstname ?? ''), String(lastname ?? ''), String(birthDate ?? ''), Number(gender) === 1 ? 1 : 0, String(referralCode ?? '').slice(0, 16));
   });
   onEvent('charselect_createResult', (ok: boolean, text: string) => {
     if (windows.window === 'CharSelect') callComponent('CharSelect', 'createResult', [Boolean(ok), String(text ?? '')]);

@@ -5981,6 +5981,96 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "90. UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "6aw199",
+       "text": "UCP „Charaktere“: Visum-Balken, „noch X Paydays“, Payday-Countdown läuft online sekündlich, offline steht „läuft nur online“",
+       "done": false
+      },
+      {
+       "id": "5rkqhx",
+       "text": "UCP-Karte: Punkt an der richtigen Stelle (z. B. Legion Square → „Los Santos“, Sandy Shores), online aktueller Standort",
+       "done": false
+      },
+      {
+       "id": "10g1cqn",
+       "text": "UCP: Lizenzen, Job, Business, Telefon, Ehepartner stimmen mit ingame überein",
+       "done": false
+      },
+      {
+       "id": "jau59e",
+       "text": "Werben: eigener Code im UCP sichtbar, „Kopieren“ legt ihn in die Zwischenablage",
+       "done": false
+      },
+      {
+       "id": "1uee90",
+       "text": "Werben: neuer Account gibt beim ersten Charakter einen falschen Code ein → Meldung, Charakter wird nicht angelegt; richtiger Code → Anlage",
+       "done": false
+      },
+      {
+       "id": "1tg1s6t",
+       "text": "Werben: nach Spawn bekommen beide je 2.500 $ (Benachrichtigung); Werber offline → Gutschrift beim nächsten Spawn",
+       "done": false
+      },
+      {
+       "id": "fu9mk5",
+       "text": "Werben: Geworbener erreicht Visum 3, 5, 8 → beide erhalten die Stufe genau einmal; UCP zeigt Fortschritt und Summe",
+       "done": false
+      },
+      {
+       "id": "1ah4cyg",
+       "text": "Werben: eigener Code, zweiter Code, Code eines Accounts vom selben PC → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "jixykr",
+       "text": "/settings „Spieler werben Spieler“: Betrag ändern wirkt sofort; ausgeschaltet → keine Eingabe, keine Auszahlung",
+       "done": false
+      },
+      {
+       "id": "mfra50",
+       "text": "ACP „Spieler“: Suche nach Account-/Charaktername; Geld ±, Visum, Lizenz an/aus, Fraktion → online sofort sichtbar, offline in der DB",
+       "done": false
+      },
+      {
+       "id": "eiyezf",
+       "text": "ACP „Spieler“: Verwarnen, Zeitbann, Entbannen, Kick; gegen höherrangiges Teammitglied → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1at7h42",
+       "text": "ACP „Businesses“: umbenennen (doppelter Name abgelehnt), Konto ± (nicht unter 0)",
+       "done": false
+      },
+      {
+       "id": "1pb3154",
+       "text": "ACP „Fahrzeuge“: ausgeparktes Fahrzeug einparken; Besitzer übertragen (Schlüssel weg); löschen nur mit Grund und Bestätigung",
+       "done": false
+      },
+      {
+       "id": "1iycrc6",
+       "text": "ACP „Fraktionen“: Rang setzen, Mitglied entfernen, Kasse buchen; Fraktions-Discord folgt",
+       "done": false
+      },
+      {
+       "id": "19etc35",
+       "text": "/rechte → Kategorie „Web-ACP Verwaltung“: Recht entziehen → ACP-Bereich/Knopf verschwindet, Server lehnt ab",
+       "done": false
+      },
+      {
+       "id": "1c9tuy0",
+       "text": "Team-Seite: Kategorien in Teamfarbe; /adminrang farbe ändern → Website zeigt nach ≤ 1 Min. die neue Farbe",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

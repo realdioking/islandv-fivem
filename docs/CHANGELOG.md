@@ -1,5 +1,27 @@
 # IslandV – Changelog
 
+## 18.12.2026 – UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung, Teamfarben
+
+- Neu: UCP mit Reitern Charaktere, Freunde werben und Verwarnungen. Je Charakter:
+  - Visum mit Fortschrittsbalken und „noch X Paydays bis Visum Y“
+  - Countdown bis zum nächsten Payday (läuft online live mit) und geschätzte Spielzeit bis zum nächsten Visum
+  - letzter Standort auf einer eigenen Übersichtskarte von San Andreas mit dem nächstgelegenen Ort (online: aktueller Standort)
+  - Telefon, Job, Business, Ehepartner, Gesundheit/Essen/Trinken, Gefängnis, Lizenzen, Fahrzeuge, Häuser
+- Neu: Spieler werben Spieler. Jeder Account hat einen festen Werbe-Code (im UCP mit Kopieren-Knopf).
+  - Eingabe beim Anlegen des ersten Charakters (neues Feld „Werbe-Code“) oder nachträglich im UCP (Standard: 7 Tage, vor der ersten Visumstufe).
+  - Beide werden belohnt: Charakter erstellt (2.500 $ / 2.500 $), Visum 3 (5.000 $ / 2.500 $), Visum 5 (7.500 $ / 5.000 $), Visum 8 (15.000 $ / 7.500 $) – Werber / Geworbener.
+  - Alle Beträge und Visumstufen unter /settings → „Spieler werben Spieler“; dort auch ein/aus.
+  - Schutz: nicht der eigene Code, kein Code von einem Account mit derselben Geräte-Kennung, jede Stufe nur einmal.
+  - Hat der Werber noch keinen Charakter, wird sein Anteil beim nächsten Spawn nachgezahlt.
+- Neu: ACP-Verwaltung mit vier Bereichen:
+  - Spieler: suchen; Geld buchen, Visum/Erfahrung setzen, Lizenzen an/aus, Fraktion/Rang, Verwarnen, Zeitbann, Bann, Entbannen, Kick
+  - Businesses: umbenennen, Konto buchen, Mitglieder und letzte Buchungen
+  - Fahrzeuge: suchen nach Kennzeichen/Besitzer, einparken, Besitzer übertragen, löschen
+  - Fraktionen: Mitglieder, Rang setzen/entfernen, Fraktionskasse buchen
+  Jede Aktion hat ein eigenes Recht unter /rechte (Kategorie „Web-ACP Verwaltung“). Wo es ingame schon ein Recht gibt (Verwarnen, Zeitbann, Kick, Bann, Entbannen, /sf), gilt dasselbe.
+- Neu: Team-Seite zeigt jede Teamkategorie in ihrer Teamfarbe (Überschrift, Balken, Karten). Grundränge haben Standardfarben, /adminrang farbe überschreibt sie.
+- Geändert: Verwarnen, Zeitbann und /sf nutzen ingame und im ACP denselben Ablauf (gleiche Prüfungen, gleiches Admin-Log).
+
 ## 18.12.2026 – ACP komplett
 
 - Neu: Das Web-ACP hat jetzt alle Verwaltungsbereiche von ingame:

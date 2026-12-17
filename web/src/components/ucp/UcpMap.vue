@@ -1,0 +1,98 @@
+<template>
+  <figure class="map">
+    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="label">
+      <rect :width="W" :height="H" class="sea" />
+      <g class="grid">
+        <line v-for="x in gridX" :key="'x' + x" :x1="sx(x)" :x2="sx(x)" y1="0" :y2="H" />
+        <line v-for="y in gridY" :key="'y' + y" :y1="sy(y)" :y2="sy(y)" x1="0" :x2="W" />
+      </g>
+      <polygon :points="landPoints" class="land" />
+      <ellipse :cx="sx(1300)" :cy="sy(4150)" :rx="900 * k" :ry="430 * k" class="lake" />
+      <g class="places">
+        <g v-for="p in PLACES" :key="p.name">
+          <circle :cx="sx(p.x)" :cy="sy(p.y)" r="2.2" />
+          <text :x="sx(p.x) + 5" :y="sy(p.y) + 3">{{ p.name }}</text>
+        </g>
+      </g>
+      <g v-if="pos" class="me" :transform="`translate(${sx(pos.x)} ${sy(pos.y)})`">
+        <circle r="12" class="halo" />
+        <circle r="5" class="dot" />
+      </g>
+    </svg>
+    <figcaption>
+      <template v-if="pos">
+        <strong>{{ near.name }}</strong> <span class="muted">· {{ near.dist }} · {{ live ? 'jetzt (online)' : 'letzter gespeicherter Standort' }}</span>
+      </template>
+      <span v-else class="muted">Noch kein Standort gespeichert.</span>
+    </figcaption>
+  </figure>
+</template>
+
+<script setup>
+// UCP3 18.12.2026: letzter Standort auf einer schematischen Karte von San Andreas (eigene Zeichnung, keine
+// Rockstar-Kartengrafik). Orte sind ungefähre Spielkoordinaten; angezeigt wird der nächstgelegene.
+import { computed } from 'vue';
+
+const props = defineProps({ pos: { type: Object, default: null }, live: Boolean });
+
+// Weltausschnitt (Spielkoordinaten) → SVG
+const MIN_X = -4200, MAX_X = 4600, MIN_Y = -4200, MAX_Y = 8000;
+const W = 300;
+const k = W / (MAX_X - MIN_X);
+const H = Math.round((MAX_Y - MIN_Y) * k);
+const sx = (x) => (x - MIN_X) * k;
+const sy = (y) => (MAX_Y - y) * k;
+const gridX = [-4000, -2000, 0, 2000, 4000];
+const gridY = [-4000, -2000, 0, 2000, 4000, 6000, 8000];
+
+const LAND = [
+  [-1900, -3400], [1300, -3600], [1700, -2600], [2600, -1500], [3000, -200], [3500, 1500], [3900, 3200], [3900, 4800],
+  [3300, 6200], [1800, 6600], [500, 7400], [-300, 6800], [-1100, 6200], [-2300, 5200], [-2900, 3800], [-3400, 2200],
+  [-3300, 800], [-2600, -300], [-2100, -1300], [-2500, -2400],
+];
+const landPoints = LAND.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+
+const PLACES = [
+  { name: 'Los Santos', x: 195, y: -935 },
+  { name: 'Flughafen', x: -1037, y: -2737 },
+  { name: 'Vespucci', x: -1350, y: -1400 },
+  { name: 'Hafen', x: 900, y: -3000 },
+  { name: 'Mirror Park', x: 1100, y: -600 },
+  { name: 'Vinewood Hills', x: 700, y: 1200 },
+  { name: 'Chumash', x: -3150, y: 1100 },
+  { name: 'Harmony', x: 500, y: 2700 },
+  { name: 'Fort Zancudo', x: -2300, y: 3100 },
+  { name: 'Sandy Shores', x: 1850, y: 3700 },
+  { name: 'Grapeseed', x: 1900, y: 4900 },
+  { name: 'Mount Chiliad', x: 500, y: 5600 },
+  { name: 'Paleto Bay', x: -150, y: 6400 },
+  { name: 'Humane Labs', x: 3550, y: 3700 },
+];
+
+const near = computed(() => {
+  if (!props.pos) return null;
+  let best = PLACES[0], d = Infinity;
+  for (const p of PLACES) {
+    const dd = Math.hypot(p.x - props.pos.x, p.y - props.pos.y);
+    if (dd < d) [best, d] = [p, dd];
+  }
+  return { name: d < 600 ? best.name : `bei ${best.name}`, dist: d < 600 ? 'im Ort' : `ca. ${(d / 1000).toFixed(1).replace('.', ',')} km entfernt` };
+});
+const label = computed(() => (props.pos ? `Karte: Standort ${near.value.name}` : 'Karte ohne Standort'));
+</script>
+
+<style scoped>
+.map { margin: 0; }
+svg { display: block; width: 100%; height: auto; max-height: 440px; border: 1px solid var(--border); border-radius: var(--radius); background: #12202b; }
+.sea { fill: #142531; }
+.grid line { stroke: rgba(175, 194, 208, 0.06); stroke-width: 0.6; }
+.land { fill: #2a333b; stroke: #4f6c82; stroke-width: 1; }
+.lake { fill: #142531; stroke: #4f6c82; stroke-width: 0.7; }
+.places circle { fill: var(--accent-light); }
+.places text { fill: var(--text-3); font-size: 7.5px; font-family: var(--font); }
+.me .dot { fill: #4f99c3; stroke: #fff; stroke-width: 1.5; }
+.me .halo { fill: rgba(79, 153, 195, 0.25); animation: pulse 2.2s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes pulse { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .me .halo { animation: none; } }
+figcaption { margin-top: 0.5rem; font-size: 0.88rem; }
+</style>

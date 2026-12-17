@@ -86,7 +86,7 @@ async function exclusiveAdminVehicle(c: Character, fn: () => Promise<void>): Pro
 }
 
 /** Einparken wie /dv und /dvr: inGarage = 1, Motor aus, km/Tank sichern, Fahrzeug weg (Leitstelle über onVehicleRemoved) */
-async function parkVehicle(v: IvVehicle): Promise<void> {
+export async function parkVehicle(v: IvVehicle): Promise<void> {
   despawnAndForget(v);
   if (v.id > 0) {
     await db().execute('UPDATE `character_vehicles` SET `inGarage` = 1, `engine` = 0, `km` = ?, `fuel` = ? WHERE `id` = ?', [r3(v.km), r2(v.fuel), v.id]);

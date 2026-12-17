@@ -1228,6 +1228,25 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Wert ändern → „Gespeichert – gilt ab sofort“; ingame /settings zeigt sofort den neuen Wert; Admin-Log/Webhook: „… (ACP) hat …“
 - [ ] Ungültiger Wert (außerhalb der Grenzen) → Fehlermeldung, nichts geändert; „Standard“ setzt zurück
 - [ ] Spielserver aus → ACP meldet „Spielserver nicht erreichbar“; falsches Geheimnis → „Geheimnis prüfen“, FXServer-Log „ACP-Anfrage abgelehnt“
+## 90. UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung (18.12.2026)
+
+- [ ] UCP „Charaktere“: Visum-Balken, „noch X Paydays“, Payday-Countdown läuft online sekündlich, offline steht „läuft nur online“
+- [ ] UCP-Karte: Punkt an der richtigen Stelle (z. B. Legion Square → „Los Santos“, Sandy Shores), online aktueller Standort
+- [ ] UCP: Lizenzen, Job, Business, Telefon, Ehepartner stimmen mit ingame überein
+- [ ] Werben: eigener Code im UCP sichtbar, „Kopieren“ legt ihn in die Zwischenablage
+- [ ] Werben: neuer Account gibt beim ersten Charakter einen falschen Code ein → Meldung, Charakter wird nicht angelegt; richtiger Code → Anlage
+- [ ] Werben: nach Spawn bekommen beide je 2.500 $ (Benachrichtigung); Werber offline → Gutschrift beim nächsten Spawn
+- [ ] Werben: Geworbener erreicht Visum 3, 5, 8 → beide erhalten die Stufe genau einmal; UCP zeigt Fortschritt und Summe
+- [ ] Werben: eigener Code, zweiter Code, Code eines Accounts vom selben PC → abgelehnt
+- [ ] /settings „Spieler werben Spieler“: Betrag ändern wirkt sofort; ausgeschaltet → keine Eingabe, keine Auszahlung
+- [ ] ACP „Spieler“: Suche nach Account-/Charaktername; Geld ±, Visum, Lizenz an/aus, Fraktion → online sofort sichtbar, offline in der DB
+- [ ] ACP „Spieler“: Verwarnen, Zeitbann, Entbannen, Kick; gegen höherrangiges Teammitglied → abgelehnt
+- [ ] ACP „Businesses“: umbenennen (doppelter Name abgelehnt), Konto ± (nicht unter 0)
+- [ ] ACP „Fahrzeuge“: ausgeparktes Fahrzeug einparken; Besitzer übertragen (Schlüssel weg); löschen nur mit Grund und Bestätigung
+- [ ] ACP „Fraktionen“: Rang setzen, Mitglied entfernen, Kasse buchen; Fraktions-Discord folgt
+- [ ] /rechte → Kategorie „Web-ACP Verwaltung“: Recht entziehen → ACP-Bereich/Knopf verschwindet, Server lehnt ab
+- [ ] Team-Seite: Kategorien in Teamfarbe; /adminrang farbe ändern → Website zeigt nach ≤ 1 Min. die neue Farbe
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

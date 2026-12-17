@@ -11,9 +11,9 @@
       <div v-else-if="state === 'guest'" class="login">
         <div class="card">
           <h2>Anmelden</h2>
-        <p class="muted">Melde dich mit dem Discord-Konto an, das mit deinem IslandV-Account verknüpft ist. Wir lesen nur deinen Discord-Namen und deine ID.</p>
-        <a v-if="site.loginAvailable" href="/auth/discord" class="btn btn-discord">Mit Discord anmelden</a>
-        <p v-else class="notice">Der Discord-Login ist auf diesem Server noch nicht eingerichtet.</p>
+          <p class="muted">Melde dich mit dem Discord-Konto an, das mit deinem IslandV-Account verknüpft ist. Wir lesen nur deinen Discord-Namen und deine ID. Du bleibst angemeldet, bis du dich abmeldest.</p>
+          <a v-if="site.loginAvailable" href="/auth/discord" class="btn btn-discord">Mit Discord anmelden</a>
+          <p v-else class="notice">Der Discord-Login ist auf diesem Server noch nicht eingerichtet.</p>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
             </div>
           </div>
           <div class="actions">
-            <RouterLink v-if="me.account.rank" to="/acp" class="btn btn-outline btn-sm">Zum ACP</RouterLink>
+            <RouterLink v-if="me.account.rank || me.account.roles.length" to="/acp" class="btn btn-outline btn-sm">Zum ACP</RouterLink>
             <button class="btn btn-ghost btn-sm" @click="logout">Abmelden</button>
           </div>
         </div>
@@ -39,52 +39,143 @@
           Dein Account ist {{ me.account.ban.until ? `gesperrt bis ${dateTime(me.account.ban.until)}` : 'dauerhaft gesperrt' }}. Bei Fragen wende dich an den Support im Discord.
         </p>
 
-        <h2 class="sub">Charaktere <span class="muted small">({{ me.characters.length }} / {{ me.account.maxCharacters }})</span></h2>
-        <p v-if="!me.characters.length" class="notice">Du hast noch keinen Charakter – du erstellst ihn beim ersten Verbinden ingame.</p>
-        <div class="grid">
-          <article v-for="c in me.characters" :key="c.id" class="card char">
-            <h3>{{ c.name }}</h3>
-            <dl>
-              <dt>Level</dt><dd>{{ c.level }}</dd>
-              <dt>Bargeld</dt><dd>{{ money(c.cash) }}</dd>
-              <dt>Bank</dt><dd>{{ money(c.bank) }}</dd>
-              <dt>Fraktion</dt><dd>{{ c.fraction ? `${c.fraction} (Rang ${c.fractionRank})` : '–' }}</dd>
-              <dt>Erstellt</dt><dd>{{ date(c.created) }}</dd>
-              <dt>Zuletzt</dt><dd>{{ date(c.lastLogin) }}</dd>
-            </dl>
-            <h4>Fahrzeuge <span class="muted">({{ c.vehicles.length }})</span></h4>
-            <ul v-if="c.vehicles.length" class="list">
-              <li v-for="(v, i) in c.vehicles" :key="i"><span>{{ v.name }}<span v-if="v.plate" class="plate">{{ v.plate }}</span></span><span class="muted">{{ v.inGarage ? 'Garage' : 'unterwegs' }} · {{ v.km.toLocaleString('de-DE') }} km</span></li>
-            </ul>
-            <p v-else class="muted none">Keine eigenen Fahrzeuge</p>
-            <h4>Häuser <span class="muted">({{ c.houses.length }})</span></h4>
-            <ul v-if="c.houses.length" class="list">
-              <li v-for="h in c.houses" :key="h.relation + h.id"><span>Haus {{ h.id }}</span><span class="muted">{{ h.relation }}</span></li>
-            </ul>
-            <p v-else class="muted none">Kein Haus</p>
-          </article>
-        </div>
+        <nav class="tabs" aria-label="UCP-Bereiche">
+          <button v-for="t in TABS" :key="t.id" class="tab" :class="{ active: tab === t.id }" @click="setTab(t.id)">
+            {{ t.label }}<span v-if="t.id === 'verwarnungen' && me.account.warns" class="badge">{{ me.account.warns }}</span>
+          </button>
+        </nav>
 
-        <h2 class="sub">Verwarnungen <span class="muted small">({{ me.account.warns }} aktiv)</span></h2>
-        <p v-if="!me.account.warnList.length" class="muted">Keine Verwarnungen. Weiter so!</p>
-        <ul v-else class="list warns card">
-          <li v-for="(w, i) in me.account.warnList" :key="i" :class="{ old: !w.active }">
-            <span>{{ w.reason }}</span>
-            <span class="muted">{{ dateTime(w.date) }}{{ w.active ? '' : ' · aufgehoben' }}</span>
-          </li>
-        </ul>
+        <!-- Charaktere -->
+        <template v-if="tab === 'charaktere'">
+          <p v-if="!me.characters.length" class="notice">Du hast noch keinen Charakter – du erstellst ihn beim ersten Verbinden ingame.</p>
+          <template v-else>
+            <div v-if="me.characters.length > 1" class="charpick">
+              <button v-for="c in me.characters" :key="c.id" class="chip" :class="{ active: c.id === selected.id }" @click="selectedId = c.id">
+                {{ c.name }} <span v-if="liveOf(c)" class="online">online</span>
+              </button>
+            </div>
+
+            <div class="overview">
+              <article class="card">
+                <div class="char-head">
+                  <div>
+                    <h3>{{ selected.name }}</h3>
+                    <div class="muted small">{{ selected.fraction ? `${selected.fraction} · Rang ${selected.fractionRank}` : 'Zivilist' }}<template v-if="selected.job"> · {{ selected.job }}</template></div>
+                  </div>
+                  <span class="status-chip" :class="{ on: liveOf(selected) }">{{ liveOf(selected) ? 'online' : `zuletzt ${date(selected.lastLogin)}` }}</span>
+                </div>
+
+                <div class="level">
+                  <div class="level-top">
+                    <span>Visum <strong>{{ view.level }}</strong></span>
+                    <span v-if="view.needed" class="muted small">{{ view.exp }} / {{ view.needed }} Erfahrung · noch {{ view.needed - view.exp }} Payday{{ view.needed - view.exp === 1 ? '' : 's' }} bis Visum {{ view.level + 1 }}</span>
+                    <span v-else class="muted small">{{ view.exp }} Erfahrung</span>
+                  </div>
+                  <div class="bar"><span :style="{ width: `${view.needed ? Math.min(100, (view.exp / view.needed) * 100) : 0}%` }"></span></div>
+                </div>
+
+                <div class="stats">
+                  <div class="stat">
+                    <span class="k">Nächster Payday</span>
+                    <span class="v">{{ duration(view.paydaySeconds) }}</span>
+                    <span class="s">Spielzeit{{ liveOf(selected) ? ', läuft gerade' : ', läuft nur online' }}</span>
+                  </div>
+                  <div class="stat">
+                    <span class="k">Nächstes Visum</span>
+                    <span class="v">{{ view.nextLevelSeconds === null ? '–' : `≈ ${duration(view.nextLevelSeconds)}` }}</span>
+                    <span class="s">Spielzeit ohne Doppel-XP</span>
+                  </div>
+                  <div class="stat">
+                    <span class="k">Bargeld</span>
+                    <span class="v">{{ money(selected.cash) }}</span>
+                  </div>
+                  <div class="stat">
+                    <span class="k">Bank</span>
+                    <span class="v">{{ money(selected.bank) }}</span>
+                  </div>
+                </div>
+
+                <dl class="facts">
+                  <dt>Telefon</dt><dd>{{ selected.phone ?? '–' }}</dd>
+                  <dt>Business</dt><dd>{{ selected.business ?? '–' }}</dd>
+                  <dt>Verheiratet mit</dt><dd>{{ selected.partner ?? '–' }}</dd>
+                  <dt>Erstellt</dt><dd>{{ date(selected.created) }}</dd>
+                  <dt>Gesundheit / Essen / Trinken</dt><dd>{{ selected.status?.health ?? '–' }} / {{ selected.status?.food ?? '–' }} / {{ selected.status?.thirst ?? '–' }}</dd>
+                  <dt v-if="selected.inPrison">Status</dt><dd v-if="selected.inPrison"><span class="pill warn">im Gefängnis</span></dd>
+                </dl>
+                <div class="lic">
+                  <span class="muted small">Lizenzen</span>
+                  <div class="pills">
+                    <span v-for="l in selected.licenses ?? []" :key="l" class="pill">{{ l }}</span>
+                    <span v-if="!(selected.licenses ?? []).length" class="muted small">keine</span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="card">
+                <h3 class="map-title">Standort</h3>
+                <UcpMap :pos="view.position" :live="!!liveOf(selected)" />
+              </article>
+            </div>
+
+            <div class="two">
+              <article class="card">
+                <h4>Fahrzeuge <span class="muted">({{ selected.vehicles.length }})</span></h4>
+                <ul v-if="selected.vehicles.length" class="list">
+                  <li v-for="(v, i) in selected.vehicles" :key="i"><span>{{ v.name }}<span v-if="v.plate" class="plate">{{ v.plate }}</span></span><span class="muted">{{ v.inGarage ? 'Garage' : 'unterwegs' }} · {{ v.km.toLocaleString('de-DE') }} km</span></li>
+                </ul>
+                <p v-else class="muted none">Keine eigenen Fahrzeuge</p>
+              </article>
+              <article class="card">
+                <h4>Häuser <span class="muted">({{ selected.houses.length }})</span></h4>
+                <ul v-if="selected.houses.length" class="list">
+                  <li v-for="h in selected.houses" :key="h.relation + h.id"><span>Haus {{ h.id }}</span><span class="muted">{{ h.relation }}</span></li>
+                </ul>
+                <p v-else class="muted none">Kein Haus</p>
+              </article>
+            </div>
+            <p v-if="liveError" class="muted small">{{ liveError }}</p>
+          </template>
+        </template>
+
+        <!-- Werben -->
+        <UcpReferral v-else-if="tab === 'werben'" />
+
+        <!-- Verwarnungen -->
+        <template v-else-if="tab === 'verwarnungen'">
+          <p v-if="!me.account.warnList.length" class="muted">Keine Verwarnungen. Weiter so!</p>
+          <ul v-else class="list warns card">
+            <li v-for="(w, i) in me.account.warnList" :key="i" :class="{ old: !w.active }">
+              <span>{{ w.reason }}</span>
+              <span class="muted">{{ dateTime(w.date) }}{{ w.active ? '' : ' · aufgehoben' }}</span>
+            </li>
+          </ul>
+        </template>
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+// UCP 17./18.12.2026: Account, Charaktere (Visum, Payday, Standort, Besitz), Werben, Verwarnungen.
+// Grunddaten liest die Website aus der DB; Live-Werte (Erfahrung je Stufe, Payday-Takt, Online-Standort) kommen
+// über den Spielserver. Ist er nicht erreichbar, bleibt alles bis auf diese Live-Werte sichtbar.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { date, getJson, money, postJson } from '../api';
+import { useSite } from '../store';
+import UcpMap from '../components/ucp/UcpMap.vue';
+import UcpReferral from '../components/ucp/UcpReferral.vue';
 
 const dateTime = (s) => (s ? new Date(s).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–');
-import { useSite } from '../store';
+function duration(sec) {
+  if (sec === null || sec === undefined || !Number.isFinite(sec)) return '–';
+  const s = Math.max(0, Math.round(sec));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  if (h) return `${h} Std. ${m} Min.`;
+  if (m) return `${m} Min. ${String(r).padStart(2, '0')} s`;
+  return `${r} s`;
+}
 
 const ERRORS = {
   'kein-account': 'Zu diesem Discord-Konto gibt es noch keinen IslandV-Account. Verbinde dich zuerst einmal mit dem Spielserver.',
@@ -94,18 +185,56 @@ const ERRORS = {
   limit: 'Zu viele Anmeldeversuche – bitte warte eine Minute.',
   'nicht-eingerichtet': 'Der Discord-Login ist auf diesem Server noch nicht eingerichtet.',
 };
+const TABS = [
+  { id: 'charaktere', label: 'Charaktere' },
+  { id: 'werben', label: 'Freunde werben' },
+  { id: 'verwarnungen', label: 'Verwarnungen' },
+];
 
 const route = useRoute();
 const router = useRouter();
 const state = ref('loading');
 const me = ref(null);
+const live = ref(null);
+const liveError = ref('');
+const selectedId = ref(null);
+const tick = ref(0);
 const site = useSite();
 const errorText = computed(() => ERRORS[route.query.fehler] || '');
+const tab = computed(() => (TABS.some((t) => t.id === route.query.bereich) ? route.query.bereich : 'charaktere'));
+const setTab = (id) => router.replace({ query: id === 'charaktere' ? {} : { bereich: id } });
 
+const selected = computed(() => me.value?.characters.find((c) => c.id === selectedId.value) ?? me.value?.characters[0]);
+const liveOf = (c) => live.value?.online.find((o) => o.id === c.id) ?? null;
+/** Anzeige-Werte: online live, sonst DB; Payday-Countdown läuft online sekündlich herunter */
+const view = computed(() => {
+  const c = selected.value;
+  const l = liveOf(c);
+  void tick.value;
+  const level = l?.level ?? c.level;
+  const exp = l?.exp ?? c.exp ?? 0;
+  const needed = live.value ? live.value.expPerLevel * level : null;
+  const since = l ? (Date.now() - live.value.at) / 1000 : 0;
+  const paydaySeconds = Math.max(0, (l?.paydaySeconds ?? c.paydaySeconds ?? 0) - since);
+  const left = needed === null ? null : needed - exp;
+  const nextLevelSeconds = left === null || !live.value ? null : Math.max(0, left - 1) * live.value.paydayInterval + paydaySeconds;
+  return { level, exp, needed, paydaySeconds, nextLevelSeconds, position: l?.position ?? c.position ?? null };
+});
+
+async function loadLive() {
+  try {
+    live.value = { ...(await getJson('/api/ucp/live')), at: Date.now() };
+    liveError.value = '';
+  } catch (e) {
+    live.value = null;
+    liveError.value = e.status === 503 || e.status === 502 ? 'Spielserver gerade nicht erreichbar – Payday und Visum-Fortschritt zeigen gespeicherte Werte.' : '';
+  }
+}
 async function load() {
   try {
     me.value = await getJson('/api/me');
     state.value = 'user';
+    void loadLive();
   } catch {
     state.value = 'guest';
   }
@@ -121,26 +250,62 @@ async function logout() {
   }
 }
 
-onMounted(load);
+let timer = 0;
+let liveTimer = 0;
+onMounted(() => {
+  void load();
+  timer = window.setInterval(() => tick.value++, 1000);
+  liveTimer = window.setInterval(() => state.value === 'user' && document.visibilityState === 'visible' && loadLive(), 60_000);
+});
+onBeforeUnmount(() => {
+  clearInterval(timer);
+  clearInterval(liveTimer);
+});
 </script>
 
 <style scoped>
 .login { max-width: 560px; }
 .login h2 { font-size: 1.3rem; }
-.head { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: 2rem; }
+.head { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .head img { border-radius: 50%; }
 .head h2 { margin: 0; }
 .actions { margin-left: auto; display: flex; gap: 0.5rem; }
 .pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .pill.rank { background: var(--accent); color: var(--on-accent); }
 .pill.warn { background: var(--danger); color: #fff; }
-.sub { font-size: 1.3rem; margin-top: 1rem; }
-.small { font-size: 0.9rem; font-weight: 400; }
-.char h3 { font-size: 1.15rem; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
-dt { color: var(--text-2); }
-dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-h4 { margin: 1.1rem 0 0.4rem; font-size: 0.95rem; }
+.small { font-size: 0.86rem; font-weight: 400; }
+.tabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 1.4rem; overflow-x: auto; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; font-weight: 600; padding: 0.7rem 1rem; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.tab:hover { color: #fff; }
+.tab.active { color: #fff; border-bottom-color: var(--accent-bright); }
+.badge { margin-left: 0.4rem; background: var(--danger); color: #fff; font-size: 0.72rem; padding: 0 0.4rem; border-radius: 8px; }
+.charpick { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.chip { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font: inherit; font-size: 0.92rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); cursor: pointer; }
+.chip.active { border-color: var(--accent-bright); color: #fff; }
+.online { color: var(--ok); font-size: 0.75rem; margin-left: 0.3rem; }
+.overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .overview { grid-template-columns: 1fr; } }
+.char-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.char-head h3 { margin: 0; font-size: 1.3rem; }
+.status-chip { font-size: 0.78rem; border: 1px solid var(--border); border-radius: 3px; padding: 0.1rem 0.5rem; color: var(--text-2); white-space: nowrap; }
+.status-chip.on { color: var(--ok); border-color: rgba(114, 179, 86, 0.5); }
+.level { margin-bottom: 1.1rem; }
+.level-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.level-top strong { font-size: 1.3rem; }
+.bar { height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent-bright); transition: width 0.6s var(--ease); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1.1rem; }
+.stat { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.65rem 0.8rem; display: flex; flex-direction: column; }
+.stat .k { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.stat .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .s { font-size: 0.78rem; color: var(--text-3); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; font-size: 0.92rem; }
+.facts dt { color: var(--text-2); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.lic .pills { margin-top: 0.3rem; }
+.map-title { margin: 0 0 0.7rem; font-size: 1.05rem; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 1rem; }
+h4 { margin: 0 0 0.5rem; font-size: 1rem; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--border); font-size: 0.92rem; }
 .plate { margin-left: 0.5rem; font-family: Consolas, monospace; font-size: 0.8rem; background: #e8e8e0; color: #1a1b1f; padding: 0 0.35rem; border-radius: 2px; }
@@ -148,4 +313,5 @@ h4 { margin: 1.1rem 0 0.4rem; font-size: 0.95rem; }
 .warns { padding: 0.4rem 1.2rem; }
 .warns li:first-child { border-top: 0; }
 .warns li.old { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
 </style>

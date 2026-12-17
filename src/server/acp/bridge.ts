@@ -15,6 +15,10 @@ import { takeJailTarget } from '../admin/jail';
 import { resolveTargetArgs, type TargetRef } from '../character/lookup';
 import { ladderRanks, stageOf } from '../core/admin-ladder';
 import { defineRights } from '../core/rights';
+import { characters } from '../character/character';
+import { PAYDAY_SECONDS, PAYDAY_SETTINGS } from '../economy/payday';
+import { enterCode, referralView } from '../economy/referral';
+import * as manage from './manage';
 
 /**
  * ACP 17.12.2026 (ADR-049): Brücke Web-ACP → Spielserver.
@@ -46,6 +50,8 @@ const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim
 /** Fehlertext oder null → Antwort */
 const done = (error: string | null, text = 'Gespeichert – gilt ab sofort.') => reply(error ? 400 : 200, error ? { error } : { ok: true, text });
 const result = (r: { ok: boolean; text: string }) => reply(r.ok ? 200 : 400, r.ok ? { ok: true, text: r.text } : { error: r.text });
+/** ACPEDIT: Antwort der Verwaltung – Fehler 400 mit error, sonst die Daten (Listen/Details/Text) */
+const out = (r: { ok: boolean; error?: string } & Record<string, unknown>) => (r.ok ? reply(200, r) : reply(r.error === 'Dazu fehlt dir das Recht.' ? 403 : 400, { error: r.error }));
 /** Zahl aus Eingabe; leer/null = Standard (null), sonst NaN bei Unsinn (prüfen die Fachfunktionen) */
 const optionalNumber = (v: unknown): number | null => (v === null || v === undefined || String(v).trim() === '' ? null : Number(String(v).replace(',', '.')));
 
@@ -92,7 +98,39 @@ const HANDLERS: Record<string, Handler> = {
         anticheat: canActor(a, AC_RIGHTS.acinfo),
         log: canActor(a, ACP_RIGHTS.adminLog),
       },
+      // ACPEDIT 18.12.2026: Verwaltung (Spieler, Business, Fahrzeuge, Fraktionen) – Einzelrechte für die Oberfläche
+      manage: manage.manageRights(a),
     });
+  },
+
+  // ---------- Verwaltung (ACPEDIT 18.12.2026) – Rechte prüft manage.ts je Aktion
+  '/acp/manage/players': async (a, b) => out(await manage.searchPlayers(a, b.search)),
+  '/acp/manage/player': async (a, b) => out(await manage.playerDetail(a, Number(b.id) || 0)),
+  '/acp/manage/player/action': async (a, b) => out(await manage.playerAction(a, b)),
+  '/acp/manage/businesses': async (a, b) => out(await manage.businessList(a, b.search)),
+  '/acp/manage/business': async (a, b) => out(await manage.businessDetail(a, Number(b.id) || 0)),
+  '/acp/manage/business/action': async (a, b) => out(await manage.businessAction(a, b)),
+  '/acp/manage/vehicles': async (a, b) => out(await manage.vehicleSearch(a, b.search)),
+  '/acp/manage/vehicle/action': async (a, b) => out(await manage.vehicleAction(a, b)),
+  '/acp/manage/fractions': async (a) => out(await manage.fractionList(a)),
+  '/acp/manage/fraction': async (a, b) => out(await manage.fractionDetail(a, Number(b.id) || 0)),
+  '/acp/manage/fraction/action': async (a, b) => out(await manage.fractionAction(a, b)),
+
+  // ---------- UCP (jeder angemeldete Account, nur eigene Daten)
+  /** UCP3: Live-Werte, die nur der Spielserver kennt (Erfahrung je Stufe, Payday-Takt, Standort/Restzeit online) */
+  '/acp/ucp/live': (a) => {
+    const online = [...characters.values()]
+      .filter((c) => c.loaded && c.accountId === a.accountId)
+      .map((c) => {
+        const pos = c.player.position;
+        return { id: c.characterId, level: c.level, exp: c.exp, paydaySeconds: Math.max(0, Math.round(c.paydayTime)), position: { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) } };
+      });
+    return reply(200, { expPerLevel: PAYDAY_SETTINGS.expPerLevel.get(), paydayInterval: PAYDAY_SECONDS(), online });
+  },
+  '/acp/ucp/referral': async (a) => reply(200, await referralView(a.accountId)),
+  '/acp/ucp/referral/enter': async (a, b) => {
+    const r = await enterCode(a.accountId, str(b.code, 16), { late: true });
+    return r.ok ? reply(200, { ok: true, text: r.text }) : reply(400, { error: r.error });
   },
 
   // ---------- Rechte (/rechte, nur Projektleiter)

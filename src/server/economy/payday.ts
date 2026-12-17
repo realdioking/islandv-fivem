@@ -112,6 +112,7 @@ function gainExp(c: Character, amount: number): void {
     c.exp = 0;
     c.level += 1;
     notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
+    void hooks.characterLevelUp.run(c.player);
   }
 }
 
@@ -180,6 +181,7 @@ export async function payday(c: Character): Promise<void> {
     c.exp = 0;
     c.level += 1;
     notify(c.player, 'green', 'Payday', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
+    void hooks.characterLevelUp.run(c.player);
   }
 }
 

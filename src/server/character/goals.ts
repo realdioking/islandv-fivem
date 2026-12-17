@@ -309,6 +309,7 @@ export function grantGoalExp(c: Character, xp: number): boolean {
     c.level += 1;
     notify(c.player, 'green', 'Sozialstufe', 'Du hast eine Erhöhung der Sozialstufe bekommen!');
     checkStateAchievements(c);
+    void hooks.characterLevelUp.run(c.player);
     return true;
   }
   return false;

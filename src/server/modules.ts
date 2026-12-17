@@ -85,6 +85,7 @@ import { loadFractionRankRights, loadMemberRights } from './fraction/member-righ
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
 import { registerStarter } from './economy/starter';
+import { registerReferral } from './economy/referral';
 import { loadBoomboxStations, registerBoombox } from './world/boombox';
 import { loadLifeinvaderAds, registerLifeinvader } from './world/lifeinvader';
 import { registerTaxi } from './world/taxi';
@@ -403,6 +404,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'redeem', register: () => registerRedeem() },
   // STARTER 17.12.2026: Startpaket je Account, Login-Bonus, Closed-Alpha-Teilnahme
   { name: 'starter', register: () => registerStarter() },
+  { name: 'referral', register: () => registerReferral() },
   // WRL-06
   { name: 'lifeinvader', register: () => registerLifeinvader() },
   { name: 'wedding', register: () => registerWedding() },

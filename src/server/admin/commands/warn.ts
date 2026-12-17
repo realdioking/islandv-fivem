@@ -11,6 +11,7 @@ import { fullName, resolveJailTarget, takeJailTarget, type JailTarget } from '..
 import { logAdmin } from '../log';
 import { teamRecipients } from './shared';
 import { canTarget, TARGET_DENIED } from '../target';
+import { actorLabel, logActor, type AdminActor } from '../actor';
 
 /**
  * Phase 1c – Verwarnungen und Zeitbann (Betreiberwunsch 12.12.2026).
@@ -50,16 +51,28 @@ async function syncWarnCount(accountId: number): Promise<number> {
 
 /** Verwarnen (Rechte prüft der Aufrufer) – /warn und Support-Laptop */
 export async function warnAction(p: IvPlayer, t: JailTarget, reason: string): Promise<void> {
-  if (t.accountId === p.accountId && !allowSelfTarget()) return notify(p, 'red', 'Fehler', 'Du kannst dich nicht selbst verwarnen!');
-  if (!(await canTarget(p, t.accountId))) return notify(p, 'red', 'Fehler', TARGET_DENIED);
-  await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, p.accountId, reason.slice(0, 512)]);
+  const r = await warnAs({ accountId: p.accountId ?? 0, name: p.accountName ?? '', adminLevel: 0, subject: { rankId: 0, roles: [] }, player: p }, t, reason);
+  notify(p, r.ok ? 'green' : 'red', r.ok ? 'Verwarnung' : 'Fehler', r.text);
+}
+
+/**
+ * ACPEDIT 18.12.2026: Kern von /warn für ingame und Web-ACP (Rechte prüft der Aufrufer).
+ * Ingame wird der Zielschutz wie bisher über den Spieler bestimmt, im ACP über den Account-Rang.
+ */
+export async function warnAs(a: AdminActor, t: Pick<JailTarget, 'accountId' | 'displayName' | 'online'>, reason: string): Promise<{ ok: boolean; text: string }> {
+  reason = reason.trim();
+  if (!reason) return { ok: false, text: 'Bitte einen Grund angeben.' };
+  if (t.accountId === a.accountId && !allowSelfTarget()) return { ok: false, text: 'Du kannst dich nicht selbst verwarnen!' };
+  if (!(await canTarget(a.player ?? a, t.accountId))) return { ok: false, text: TARGET_DENIED };
+  await db().execute('INSERT INTO `account_warn` (`account_id`, `admin_account`, `reason`) VALUES (?, ?, ?)', [t.accountId, a.accountId, reason.slice(0, 512)]);
   const count = await syncWarnCount(t.accountId);
   if (t.online) notify(t.online.player, 'red', 'Verwarnung', `Du wurdest verwarnt (${count}. aktive Verwarnung). Grund: ${reason}`, 20);
-  notify(p, 'green', 'Verwarnung', `${t.displayName} wurde verwarnt (${count} aktiv).`);
-  logAdmin(p, 'Verwarnung', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
+  const by = a.player ? adminName(a.player) : actorLabel(a);
+  logActor(a, 'Verwarnung', `${by} hat ${t.displayName} (Acc ${t.accountId}) verwarnt: ${reason}`, true, { targetAccount: t.accountId, before: count - 1, after: count });
   if (count >= S_WARN_TEAM_NOTICE.get()) {
-    for (const r of teamRecipients(3)) if (r.player !== p) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
+    for (const r of teamRecipients(3)) if (r.player !== a.player) notify(r.player, 'yellow', 'Verwarnung', `${t.displayName} hat jetzt ${count} aktive Verwarnungen.`, 15);
   }
+  return { ok: true, text: `${t.displayName} wurde verwarnt (${count} aktiv).` };
 }
 
 export interface WarnEntry {
@@ -84,16 +97,22 @@ export async function listWarns(accountId: number, limit = 10): Promise<WarnEntr
  */
 export async function tbanAction(p: IvPlayer, t: JailTarget, hours: number, reason: string): Promise<string | null> {
   if (!can(p, R.tban)) return NO_RIGHTS;
+  const err = await tbanAs({ accountId: p.accountId ?? 0, name: p.accountName ?? '', adminLevel: 0, subject: { rankId: 0, roles: [] }, player: p }, t, hours, reason);
+  return err;
+}
+
+/** ACPEDIT 18.12.2026: Kern von /tban für ingame und Web-ACP (Recht prüft der Aufrufer) */
+export async function tbanAs(a: AdminActor, t: Pick<JailTarget, 'accountId' | 'displayName' | 'online'>, hours: number, reason: string): Promise<string | null> {
   if (!Number.isInteger(hours) || hours < 1 || hours > MAX_TBAN_HOURS) return `Dauer 1–${MAX_TBAN_HOURS} Stunden!`;
   if (!reason) return 'Bitte einen Grund angeben';
-  if (t.accountId === p.accountId) return 'Du kannst dich nicht selbst bannen!';
-  if (!(await canTarget(p, t.accountId))) return TARGET_DENIED;
-  const by = adminName(p);
+  if (t.accountId === a.accountId) return 'Du kannst dich nicht selbst bannen!';
+  if (!(await canTarget(a.player ?? a, t.accountId))) return TARGET_DENIED;
+  const by = a.player ? adminName(a.player) : actorLabel(a);
   const until = new Date(Date.now() + hours * 3_600_000);
   await db().execute('UPDATE `account` SET `timeban` = ? WHERE `id` = ?', [toDbDateTime(until), t.accountId]);
   const untilText = formatGermanDateTime(until);
-  notify(p, 'red', 'Zeitbann', `${t.displayName} ist bis ${untilText} gebannt.`);
-  logAdmin(p, 'Zeitbann', `${by} hat ${t.displayName} (Acc ${t.accountId}) für ${hours} h gebannt (bis ${untilText}): ${reason}`, true, { targetAccount: t.accountId, after: untilText });
+  if (a.player) notify(a.player, 'red', 'Zeitbann', `${t.displayName} ist bis ${untilText} gebannt.`);
+  logActor(a, 'Zeitbann', `${by} hat ${t.displayName} (Acc ${t.accountId}) für ${hours} h gebannt (bis ${untilText}): ${reason}`, true, { targetAccount: t.accountId, after: untilText });
   if (t.online) {
     const target = t.online.player;
     target.dimension = 100;
