@@ -379,8 +379,8 @@ describe('Phase 3: Razzia des Staats und neutrale Händler', () => {
     expect(D.dealerById(2)!.owningFractionId).toBe(13);
     expect(G.dealerFights.size).toBe(0);
     expect(notes(5)).toContain('Der Dealer zahlt ab jetzt Schutzgeld an euch!');
-    // danach gilt die normale Sperre bis zum nächsten Angriff
-    expect(G.dealerAllowFight(D.dealerById(2)!)).toBe(false);
+    // danach gilt die normale Sperre bis zum nächsten Angriff (feste Testzeit – mit der echten Uhr lief der Test ab 17.12.2026 ab)
+    expect(G.dealerAllowFight(D.dealerById(2)!, AFTERNOON.getTime())).toBe(false);
   });
 });
 

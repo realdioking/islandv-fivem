@@ -180,8 +180,8 @@ describe('Speicherung', () => {
     const bag = executed.filter((e) => !e.sql.includes('inventory_slot_layout'));
     expect(bag.map((e) => e.params)).toEqual([[9, 1, 2], [9, 1, 5]]);
     expect(executed.filter((e) => e.sql.includes('inventory_slot_layout')).map((e) => e.params)).toEqual([
-      ['character', 9, 0, 3, 1, 2],
-      ['character', 9, 0, 3, 1, 5],
+      ['character', 9, 0, 0, 1, 2], // HOTROW: erster freier Slot 0 (Schnelltasten 4–6)
+      ['character', 9, 0, 0, 1, 5],
     ]);
     expect(bag[0]!.sql).toBe('INSERT INTO `character_inventory` (`character_id`, `item_ID`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)');
   });

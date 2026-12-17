@@ -11,6 +11,12 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 17.12.2026 – Inventar und Shop
+
+- Geändert: Im Inventar sind es jetzt 4 Plätze pro Reihe (vorher 5).
+- Geändert: Die Schnelltasten „.“, „,“ und „-“ liegen jetzt in der zweiten Reihe (Plätze 5–7) statt in der ersten. Was bisher auf einer Schnelltaste lag, bleibt auf derselben Taste.
+- Behoben: Im Shop (und in der Warenübersicht) fehlten die Item-Bilder.
+
 ## 17.12.2026 – Serverzeit
 
 - Behoben: Der Server rechnete in UTC, eine Stunde hinter der deutschen Zeit. Primetime (Abstürze), Neustarts, Ladenöffnungszeiten, Payday, Lotto und Wettbewerbe laufen jetzt nach deutscher Zeit (Sommer-/Winterzeit automatisch).

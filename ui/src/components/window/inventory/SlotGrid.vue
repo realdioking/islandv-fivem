@@ -26,7 +26,7 @@
 
 <script>
     import { itemIconPath } from './item-icon.js'
-    /** Tastenbeschriftung der Schnelltasten-Slots (Konzept §6: Slot 1 = „.“, 2 = „,“, 3 = „-“) */
+    /** Tastenbeschriftung der Schnelltasten-Slots (HOTROW 17.12.2026: Slot 5 = „.“, 6 = „,“, 7 = „-“ – Reihe 2) */
     export const QUICK_KEYS = ['.', ',', '-']
 
     /**
@@ -53,15 +53,17 @@
             const stack = stacks[slot] || null
             let item = stack ? byId[stack.itemId] || null : null
             if (stack && stack.itemId === 375 && evidence.length) item = evidence[Math.min(ev++, evidence.length - 1)]
-            const quick = slot < layout.quick
+            // HOTROW 17.12.2026: Schnelltasten ab layout.quickFrom (Tasche: Slot 4 = Reihe 2); ältere Daten ohne quickFrom = 0
+            const qFrom = layout.quickFrom || 0
+            const quick = slot >= qFrom && slot < qFrom + (layout.quick || 0)
             let title = null
             if (stack && item) {
                 title = item.name + ' – ' + stack.amount + 'x, ' + (item.weight * stack.amount).toFixed(2) + ' kg'
                 if (stack.itemId === 375) title += '\n' + (item.ammoEvidence || 'Keine Beweisdaten.')
             }
-            if (quick) title = (title ? title + '\n' : '') + 'Schnelltaste „' + QUICK_KEYS[slot] + '“'
+            if (quick) title = (title ? title + '\n' : '') + 'Schnelltaste „' + QUICK_KEYS[slot - qFrom] + '“'
             if (slot >= layout.limit && !layout.list) title = (title ? title + '\n' : '') + 'Überlauf – kein Platz mehr'
-            cells.push({ slot, stack, item, quick, key: quick ? QUICK_KEYS[slot] : '', overflow: slot >= layout.limit && !layout.list, title })
+            cells.push({ slot, stack, item, quick, key: quick ? QUICK_KEYS[slot - qFrom] : '', overflow: slot >= layout.limit && !layout.list, title })
         }
         return cells
     }

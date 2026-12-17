@@ -18,7 +18,7 @@
 }
 .slot_cells {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(4, 1fr); /* HOTROW 17.12.2026: 4 Slots je Reihe (vorher 5) */
     gap: 0.5vh;
 }
 .slot_cell {

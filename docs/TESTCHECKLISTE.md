@@ -1128,6 +1128,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Automatische Neustarts kommen um 12:00 und 02:00 deutscher Zeit (Ankündigung vorher)
 - [ ] /absturzadmin plan bzw. Zeitangaben im Handy/Tablet (Lotto, Wettbewerbe) zeigen deutsche Uhrzeit
 
+## 83. Inventar 4 je Reihe, Schnelltasten in Reihe 2, Shop-Bilder (17.12.2026)
+
+- [ ] Server startet mit V115 ohne Fehler (vorher automatisches Backup)
+- [ ] Inventar: 4 Plätze pro Reihe; die Felder „. , -“ sind die ersten drei Plätze der zweiten Reihe
+- [ ] Was vor dem Update auf „.“/„,“/„-“ lag (z. B. Weste, Verband), liegt danach wieder auf derselben Taste; Taste drücken benutzt es
+- [ ] Neue Items landen zuerst in Reihe 1 bzw. hinter den Schnelltasten, die Schnelltasten-Felder erst, wenn sonst alles voll ist
+- [ ] Teilen per Rechtsklick legt den Teil in den ersten freien normalen Platz
+- [ ] Neuer Charakter: Weste liegt auf „.“, Verband auf „,“ (Reihe 2)
+- [ ] Shop (24/7, Waffenladen usw.): Item-Bilder sichtbar, ebenso in Warenübersichten; beide Designs
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -68,6 +68,7 @@ import { VEHICLE_MODEL_CLASS_MIGRATIONS } from './v111-vehicle-model-class';
 import { CLOTHING_PACKS_MIGRATIONS } from './v112-clothing-packs';
 import { RANK_RIGHTS_MIGRATIONS } from './v113-rank-rights';
 import { PHONE_PRIVACY_MIGRATIONS } from './v114-phone-privacy';
+import { QUICK_ROW2_MIGRATIONS } from './v115-quick-slots-row2';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1058,4 +1059,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   // V113 16.12.2026 FRAKRECHTE: Rangschwellen je Fraktion
   ...RANK_RIGHTS_MIGRATIONS,
   ...PHONE_PRIVACY_MIGRATIONS,
+  ...QUICK_ROW2_MIGRATIONS,
 ];

@@ -27,7 +27,7 @@ const fakeDb: import('../src/server/core/db').Queryable = {
 let L: typeof import('../src/server/inventory/slot-layout');
 let settings: typeof import('../src/server/core/server-settings');
 let mkInv: (charId?: number) => import('../src/server/inventory/character-inventory').CharacterInventory;
-const layout = (limit: number, reserveFront = 0) => new L.SlotLayout({ limit: () => limit, reserveFront });
+const layout = (limit: number, reserved: number[] = []) => new L.SlotLayout({ limit: () => limit, reserved });
 const view = (l: import('../src/server/inventory/slot-layout').SlotLayout) => l.stacks().map(([s, st]) => [s, st.itemId, st.amount]);
 const enforce = (on: boolean) => settings.setSetting(fakeDb, 'inventory.slotsEnforced', on, 1);
 
@@ -67,12 +67,10 @@ describe('SlotLayout – Abgleich mit dem Behälter', () => {
     l.sync(2, 0);
     expect(view(l)).toEqual([[0, 1, 2]]);
   });
-  it('Schnelltasten-Slots (reserveFront) werden nur belegt, wenn sonst nichts frei ist', () => {
-    const l = layout(5, 3);
-    l.sync(1, 1);
-    l.sync(2, 1);
-    l.sync(3, 1);
-    expect(view(l)).toEqual([[0, 3, 1], [3, 1, 1], [4, 2, 1]]);
+  it('Schnelltasten-Slots (reserved, HOTROW: Tasche 4–6) werden nur belegt, wenn sonst nichts frei ist', () => {
+    const l = layout(8, [4, 5, 6]);
+    for (let id = 1; id <= 6; id++) l.sync(id, 1);
+    expect(view(l)).toEqual([[0, 1, 1], [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 6, 1], [7, 5, 1]]);
   });
   it('voll → Überlauf-Slot hinter dem Limit, nichts geht verloren; frei werdender Slot holt den Überlauf nach', () => {
     const l = layout(2);
@@ -209,9 +207,10 @@ describe('Charakter-Inventar mit Slots', () => {
     const inv = mkInv(40);
     await inv.load(fakeDb);
     expect(inv.getPocketSlots()).toBe(30);
-    expect(view(inv.items.slotLayout).slice(0, 2)).toEqual([
-      [0, 10, 1],
-      [1, 1, 2],
+    // HOTROW 17.12.2026: Schnelltasten „.“ = Slot 4, „,“ = Slot 5 (Reihe 2)
+    expect(view(inv.items.slotLayout).filter(([s]) => s === 4 || s === 5)).toEqual([
+      [4, 10, 1],
+      [5, 1, 2],
     ]);
     await inv.flush();
     expect(executed.some((e) => e.sql.includes('INSERT INTO `inventory_slot_layout`') && e.params[0] === 'character' && e.params[1] === 40)).toBe(true);
@@ -253,8 +252,8 @@ describe('Charakter-Inventar mit Slots', () => {
     executed.length = 0;
     const sim = inv.simulate();
     sim.items.add(2, 1);
-    expect(view(sim.items.layout!)).toEqual([[3, 1, 2], [4, 2, 1]]);
-    expect(view(inv.items.slotLayout)).toEqual([[3, 1, 2]]);
+    expect(view(sim.items.layout!)).toEqual([[0, 1, 2], [1, 2, 1]]);
+    expect(view(inv.items.slotLayout)).toEqual([[0, 1, 2]]);
     await inv.flush();
     expect(executed.filter((e) => e.params[1] === 43)).toEqual([]); // nur dieses Inventar (andere Tests schreiben ggf. nach)
   });

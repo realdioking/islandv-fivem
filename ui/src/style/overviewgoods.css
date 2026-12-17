@@ -634,8 +634,12 @@
     align-items: center;
 }
 
+/* SVGICON 17.12.2026: Item-SVGs haben keine eigene Größe – nur max-height ergab im Flex-Container 0 × 0 (Icons fehlten im Shop) */
 .overviewgoods_img_scale {
     max-height: 4vh;
+    height: 4vh;
+    width: 4vh;
+    object-fit: contain;
 }
 
 .overviewgoods_item_name {

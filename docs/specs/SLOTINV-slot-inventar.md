@@ -134,6 +134,10 @@ Neue Tabelle `inventory_slot_layout`:
 ## 6. Schnelltasten `.` `,` `-` (Betreiberentscheidung 15.12.2026)
 
 - **Die ersten drei Slots der Tasche sind die Schnelltasten-Slots.** Slot 1 = `.`, Slot 2 = `,`, Slot 3 = `-`.
+  **Geändert 17.12.2026 (HOTROW, Betreiber):** Schnelltasten in **Reihe 2**: Slot 5 = `.`, 6 = `,`, 7 = `-` (0-basiert 4–6,
+  `slot-config.ts` QUICK_SLOT_FIRST). Neue Items belegen sie nur, wenn sonst nichts frei ist (`SlotLayout` Option
+  `reserved`). V115 tauscht gespeicherte Taschen-Anordnungen 0–2 ↔ 4–6 (Backup vorher), damit jede Taste ihre Belegung behält.
+  Inventar-JSON: `quickFrom` (erster Schnelltasten-Slot) und `columns` (4).
   Im Inventar trägt jeder dieser Slots die Tastenbeschriftung, damit sichtbar ist, welche Taste ihn auslöst.
   Es gibt **keine HUD-Leiste** und keine eigene Hotbar-Speicherung: Belegt wird, indem man ein Item in einen dieser
   Slots zieht.
@@ -152,7 +156,8 @@ Neue Tabelle `inventory_slot_layout`:
 
 ## 7. Oberfläche (beide Designs)
 
-- **Raster je Behälter:** 5 Spalten, quadratische Slots.
+- **Raster je Behälter:** 5 Spalten, quadratische Slots. **Geändert 17.12.2026 (HOTROW): 4 Spalten** (inventory_slots.css,
+  Listen-Raster ohne Anordnung ebenfalls 4 je Reihe).
   - Im Slot: Bild, Menge, Gewicht beim Überfahren.
   - Kopf je Behälter: Gewichtsbalken „x / y kg“ und Slot-Anzeige „belegt / gesamt“.
   - Überlauf-Slots rot.

@@ -5513,6 +5513,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "83. Inventar 4 je Reihe, Schnelltasten in Reihe 2, Shop-Bilder (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "11s55jz",
+       "text": "Server startet mit V115 ohne Fehler (vorher automatisches Backup)",
+       "done": false
+      },
+      {
+       "id": "1kedo9t",
+       "text": "Inventar: 4 Plätze pro Reihe; die Felder „. , -“ sind die ersten drei Plätze der zweiten Reihe",
+       "done": false
+      },
+      {
+       "id": "1kokrxs",
+       "text": "Was vor dem Update auf „.“/„,“/„-“ lag (z. B. Weste, Verband), liegt danach wieder auf derselben Taste; Taste drücken benutzt es",
+       "done": false
+      },
+      {
+       "id": "g59lue",
+       "text": "Neue Items landen zuerst in Reihe 1 bzw. hinter den Schnelltasten, die Schnelltasten-Felder erst, wenn sonst alles voll ist",
+       "done": false
+      },
+      {
+       "id": "c1z0aw",
+       "text": "Teilen per Rechtsklick legt den Teil in den ersten freien normalen Platz",
+       "done": false
+      },
+      {
+       "id": "105nyq0",
+       "text": "Neuer Charakter: Weste liegt auf „.“, Verband auf „,“ (Reihe 2)",
+       "done": false
+      },
+      {
+       "id": "1qabjkm",
+       "text": "Shop (24/7, Waffenladen usw.): Item-Bilder sichtbar, ebenso in Warenübersichten; beide Designs",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

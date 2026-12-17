@@ -2,7 +2,7 @@ import type { Queryable } from '../core/db';
 import type { IvPlayer } from '../core/player';
 import { itemDef } from './catalog';
 import { ItemBag, PersistentBag } from './bag';
-import { backpackSlotLimit, pocketSlotLimit, QUICK_SLOTS, slotsEnforced } from './slot-config';
+import { backpackSlotLimit, pocketSlotLimit, QUICK_SLOT_INDEXES, quickSlot, slotsEnforced } from './slot-config';
 import { isStackable, type SlotLayout } from './slot-layout';
 
 /**
@@ -43,7 +43,7 @@ export class CharacterInventory {
     characterId: number,
   ) {
     // SLOTINV: Tasche mit Schnelltasten-Slots 0–2 (Tasten . , -), Limits je Gewichts-Tasche bzw. Rucksack
-    this.items = new PersistentBag('character', characterId, 0, { limit: () => this.getPocketSlots(), reserveFront: QUICK_SLOTS });
+    this.items = new PersistentBag('character', characterId, 0, { limit: () => this.getPocketSlots(), reserved: QUICK_SLOT_INDEXES });
     this.backpackItems = new PersistentBag('backpack', characterId, 0, { limit: () => this.getBackpackSlots() });
   }
 
@@ -270,7 +270,8 @@ export const QUICK_SLOT_START: readonly (readonly number[])[] = [
 ];
 /** SLOTINV Erstaufbau: Startbelegung der Schnelltasten-Slots (nur wenn der Ziel-Slot frei ist oder getauscht werden kann) */
 export function arrangeQuickSlots(layout: SlotLayout): void {
-  QUICK_SLOT_START.forEach((ids, target) => {
+  QUICK_SLOT_START.forEach((ids, index) => {
+    const target = quickSlot(index); // HOTROW 17.12.2026: Schnelltasten in Reihe 2
     for (const id of ids) {
       const from = layout.stacks().find(([slot, st]) => st.itemId === id && slot !== target)?.[0];
       if (from === undefined) continue;

@@ -3,7 +3,7 @@ import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, evidenceTextForIndex, loadAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
 import { findContainers, type ContainerKey, type ContainerView } from './containers';
-import { QUICK_SLOTS } from './slot-config';
+import { QUICK_SLOT_FIRST, QUICK_SLOTS, SLOT_COLUMNS } from './slot-config';
 import type { SlotLayout } from './slot-layout';
 
 /**
@@ -83,18 +83,30 @@ function backpackEntries(c: Character): InventoryEntry[] {
 export interface SlotLayoutJson {
   /** Slots im Limit */
   limit: number;
-  /** Schnelltasten-Slots am Anfang (Tasche: 3 = Tasten „.“ „,“ „-“) */
+  /** Anzahl Schnelltasten-Slots (Tasche: 3 = Tasten „.“ „,“ „-“) */
   quick: number;
+  /** HOTROW 17.12.2026: erster Schnelltasten-Slot (Tasche: 4 = Reihe 2) */
+  quickFrom: number;
+  /** HOTROW 17.12.2026: Slots je Reihe (4) */
+  columns: number;
   /** [Slot, Item-ID, Menge] nach Slot sortiert; Slots ≥ limit sind Überlauf */
   stacks: [slot: number, itemId: number, amount: number][];
 }
-const layoutJson = (layout: SlotLayout | null | undefined, quick = 0): SlotLayoutJson | null =>
-  layout ? { limit: layout.limit, quick: Math.min(quick, layout.limit), stacks: layout.stacks().map(([s, st]) => [s, st.itemId, st.amount]) } : null;
+const layoutJson = (layout: SlotLayout | null | undefined, quick = 0, quickFrom = 0): SlotLayoutJson | null =>
+  layout
+    ? {
+        limit: layout.limit,
+        quick: Math.max(0, Math.min(quick, layout.limit - quickFrom)),
+        quickFrom,
+        columns: SLOT_COLUMNS,
+        stacks: layout.stacks().map(([s, st]) => [s, st.itemId, st.amount]),
+      }
+    : null;
 
 /** Tasche, Rucksack und offene Lager mit Behälter (Anzeige-Lager wie Loot/Szenario haben keine Anordnung) */
 export function slotLayoutsJson(c: Character, found: ReadonlyMap<ContainerKey, ContainerView>): Record<string, SlotLayoutJson> {
   const out: Record<string, SlotLayoutJson> = {};
-  const inv = layoutJson(c.inv.items.layout, QUICK_SLOTS);
+  const inv = layoutJson(c.inv.items.layout, QUICK_SLOTS, QUICK_SLOT_FIRST);
   if (inv) out.inventory = inv;
   if (c.inv.getBackPackSize() >= 0.01) {
     const bp = layoutJson(c.inv.backpackItems.layout);

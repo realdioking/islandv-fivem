@@ -7,7 +7,7 @@ import { pingTooHigh } from '../core/ping';
 import { isConnected, type IvPlayer } from '../core/player';
 import { arg } from '../../shared/validation';
 import { itemDef } from '../inventory/catalog';
-import { QUICK_SLOTS } from '../inventory/slot-config';
+import { QUICK_SLOTS, quickSlot } from '../inventory/slot-config';
 import { useSlot } from '../inventory/slot-events';
 import { Inv } from '../inventory/slots';
 
@@ -93,7 +93,8 @@ function quickUse(c: Character, kind: 'heal' | 'vest', fromSlot?: { slot: number
 export const HOTBAR_KEYS = ['.', ',', '-'] as const;
 
 /**
- * SLOTINV Phase 4 (15.12.2026) – Schnelltasten `.` `,` `-` = Tasche-Slots 1–3 (Spec §6). Ersetzt press_dot/press_comma.
+ * SLOTINV Phase 4 (15.12.2026) – Schnelltasten `.` `,` `-` = Tasche-Slots 5–7 (HOTROW 17.12.2026: Reihe 2 bei 4 Spalten,
+ * vorher 1–3; Spec §6). `index` bleibt die Taste (0–2), der Slot ist quickSlot(index). Ersetzt press_dot/press_comma.
  * - Weste (10/201) bzw. Erste-Hilfe-Kasten (1/365) im Slot: bestehende quickUse-Logik (Animation, Fortschritt),
  *   verbraucht genau dieses Item aus diesem Slot.
  * - Anderes Item: wie Benutzen aus dem Slot (useSlot → useItemFromPocket, alle Prüfungen); nicht benutzbar → Meldung.
@@ -106,20 +107,21 @@ export async function pressHotbar(p: IvPlayer, c: Character, index: number): Pro
   const legacy = index === 0 ? 'vest' : index === 1 ? 'heal' : null;
   // Paintball/Fraktionskampf: Weste und Verband ohne Item wie im Bestand
   if (legacy && (c.inPaintball || c.fracFight)) return quickUse(c, legacy);
-  const stack = c.inv.items.layout?.at(index);
+  const slot = quickSlot(index);
+  const stack = c.inv.items.layout?.at(slot);
   if (!stack) {
     if (legacy) return quickUse(c, legacy);
     notify(p, 'grey', 'Schnelltaste', `Taste „${HOTBAR_KEYS[index]}“ ist nicht belegt – zieh ein Item auf das Feld im Inventar.`, 4);
     return;
   }
-  if ((VESTS as readonly number[]).includes(stack.itemId)) return quickUse(c, 'vest', { slot: index, itemId: stack.itemId });
-  if ((FIRST_AID as readonly number[]).includes(stack.itemId)) return quickUse(c, 'heal', { slot: index, itemId: stack.itemId });
+  if ((VESTS as readonly number[]).includes(stack.itemId)) return quickUse(c, 'vest', { slot, itemId: stack.itemId });
+  if ((FIRST_AID as readonly number[]).includes(stack.itemId)) return quickUse(c, 'heal', { slot, itemId: stack.itemId });
   const def = itemDef(stack.itemId);
   if (!def?.usable) {
     notify(p, 'grey', 'Schnelltaste', `${def?.name ?? 'Dieses Item'} kann nicht benutzt werden.`, 4);
     return;
   }
-  await useSlot(p, c, Inv.Pocket, index);
+  await useSlot(p, c, Inv.Pocket, slot);
 }
 
 export function registerQuickKeys(): void {

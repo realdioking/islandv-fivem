@@ -1776,7 +1776,8 @@
     export function listGridLayout(items) {
         if (!Array.isArray(items)) return null
         var stacks = items.map(function (it, i) { return [i, it.id, it.amount] })
-        return { limit: Math.max(10, Math.ceil(items.length / 5) * 5), quick: 0, stacks: stacks, list: true }
+        // HOTROW 17.12.2026: 4 Slots je Reihe
+        return { limit: Math.max(8, Math.ceil(items.length / 4) * 4), quick: 0, quickFrom: 0, columns: 4, stacks: stacks, list: true }
     }
 
     export default Windows.register({
@@ -2300,8 +2301,10 @@
                 if (!l || l.list) return -1;
                 var used = {};
                 for (var i = 0; i < l.stacks.length; i++) used[l.stacks[i][0]] = true;
-                for (var s1 = l.quick; s1 < l.limit; s1++) if (!used[s1]) return s1;
-                for (var s2 = 0; s2 < l.quick; s2++) if (!used[s2]) return s2;
+                // HOTROW 17.12.2026: Schnelltasten-Slots ab l.quickFrom (Tasche: 4–6)
+                var qf = l.quickFrom || 0, qt = qf + (l.quick || 0);
+                for (var s1 = 0; s1 < l.limit; s1++) if (!used[s1] && (s1 < qf || s1 >= qt)) return s1;
+                for (var s2 = qf; s2 < Math.min(qt, l.limit); s2++) if (!used[s2]) return s2;
                 return -1;
             },
             /** Doppelklick oder Menü „Benutzen“: nur Tasche, über den Slot (inventory_useSlot) */

@@ -515,28 +515,29 @@ describe('SLOTINV Phase 2: Slot-Events', () => {
   it('innerhalb der Tasche: verschieben, teilen, zusammenführen, tauschen – Mengen bleiben', async () => {
     a.inv.addItem(1, 4);
     a.inv.addItem(2, 1);
-    expect(pocket()).toEqual([[3, 1, 4], [4, 2, 1]]);
-    await fire(1, 'inventory_moveSlot', 0, 3, 0, 0, 4, 0); // auf Schnelltaste „.“
-    expect(pocket()).toEqual([[0, 1, 4], [4, 2, 1]]);
-    await fire(1, 'inventory_moveSlot', 0, 0, 0, 7, 1, 0); // teilen
-    expect(pocket()).toEqual([[0, 1, 3], [4, 2, 1], [7, 1, 1]]);
-    await fire(1, 'inventory_moveSlot', 0, 7, 0, 0, 1, 0); // zusammenführen
-    expect(pocket()).toEqual([[0, 1, 4], [4, 2, 1]]);
-    await fire(1, 'inventory_moveSlot', 0, 4, 0, 0, 1, 0); // tauschen
-    expect(pocket()).toEqual([[0, 2, 1], [4, 1, 4]]);
+    // HOTROW 17.12.2026: freie Slots ab 0, Schnelltasten 4–6 (Reihe 2)
+    expect(pocket()).toEqual([[0, 1, 4], [1, 2, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 4, 4, 0); // auf Schnelltaste „.“
+    expect(pocket()).toEqual([[1, 2, 1], [4, 1, 4]]);
+    await fire(1, 'inventory_moveSlot', 0, 4, 0, 7, 1, 0); // teilen
+    expect(pocket()).toEqual([[1, 2, 1], [4, 1, 3], [7, 1, 1]]);
+    await fire(1, 'inventory_moveSlot', 0, 7, 0, 4, 1, 0); // zusammenführen
+    expect(pocket()).toEqual([[1, 2, 1], [4, 1, 4]]);
+    await fire(1, 'inventory_moveSlot', 0, 1, 0, 4, 1, 0); // tauschen
+    expect(pocket()).toEqual([[1, 1, 4], [4, 2, 1]]);
     expect([a.inv.getItemAmount(1), a.inv.getItemAmount(2)]).toEqual([4, 1]);
-    await fire(1, 'inventory_moveSlot', 0, 4, 0, 0, 2, 0); // Teilmenge auf fremdes Item
+    await fire(1, 'inventory_moveSlot', 0, 1, 0, 4, 2, 0); // Teilmenge auf fremdes Item
     expect(notes(1).at(-1)!.text).toBe('Der Platz ist belegt – nur ganze Stapel lassen sich tauschen.');
-    expect(pocket()).toEqual([[0, 2, 1], [4, 1, 4]]);
+    expect(pocket()).toEqual([[1, 1, 4], [4, 2, 1]]);
   });
 
   it('Tasche → Rucksack: aus genau diesem Slot, in genau diesen Slot, mit allen Platzregeln', async () => {
     a.inv.addItem(238);
     a.inv.addItem(1, 4);
-    await fire(1, 'inventory_moveSlot', 0, 4, 0, 9, 2, 0); // zwei Stapel Brot: 4:2, 9:2
-    expect(pocket()).toEqual([[3, 238, 1], [4, 1, 2], [9, 1, 2]]);
-    await fire(1, 'inventory_moveSlot', 0, 4, 1, 6, 1, 0);
-    expect(pocket()).toEqual([[3, 238, 1], [4, 1, 1], [9, 1, 2]]); // aus Slot 4, nicht vom höchsten
+    await fire(1, 'inventory_moveSlot', 0, 1, 0, 9, 2, 0); // zwei Stapel Brot: 1:2, 9:2
+    expect(pocket()).toEqual([[0, 238, 1], [1, 1, 2], [9, 1, 2]]);
+    await fire(1, 'inventory_moveSlot', 0, 1, 1, 6, 1, 0);
+    expect(pocket()).toEqual([[0, 238, 1], [1, 1, 1], [9, 1, 2]]); // aus Slot 1, nicht vom höchsten
     expect(backpack()).toEqual([[6, 1, 1]]);
     expect([a.inv.getItemAmount(1), a.inv.getBackpackItemAmount(1)]).toEqual([3, 1]);
     expect(executed.filter((e) => e.sql.includes('log_itemmove')).map((e) => e.params)).toEqual([[100, 0, 1, 0, 1, 1]]);
@@ -548,7 +549,7 @@ describe('SLOTINV Phase 2: Slot-Events', () => {
     expect(a.inv.getItemAmount(1)).toBe(3);
     // Platzregel des Rucksacks greift weiter (kein Rucksack in den Rucksack)
     a.inv.addItem(25);
-    await fire(1, 'inventory_moveSlot', 0, 3, 1, 10, 1, 0);
+    await fire(1, 'inventory_moveSlot', 0, 0, 1, 10, 1, 0);
     expect(notes(1).at(-1)!.text).toBe('Ein Rucksack passt nicht in einen Rucksack!');
     expect(a.inv.getItemAmount(238)).toBe(1);
   });
@@ -556,20 +557,20 @@ describe('SLOTINV Phase 2: Slot-Events', () => {
   it('Item und Menge nur aus der Server-Anordnung: leerer Slot, zu viel, ungültige Nummern, Lager nicht offen', async () => {
     a.inv.addItem(1, 2);
     await fire(1, 'inventory_moveSlot', 0, 5, 0, 6, 1, 0); // leer
-    await fire(1, 'inventory_moveSlot', 0, 3, 0, 6, 3, 0); // mehr als im Stapel
-    await fire(1, 'inventory_moveSlot', 0, 3, 0, 99_999, 1, 0); // außerhalb
-    await fire(1, 'inventory_moveSlot', 0, 3, 2, 0, 1, 5); // Kofferraum nicht offen
-    await fire(1, 'inventory_moveSlot', 0, 3, 1, 0, 1, 0); // kein Rucksack
-    expect(pocket()).toEqual([[3, 1, 2]]);
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 6, 3, 0); // mehr als im Stapel
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 99_999, 1, 0); // außerhalb
+    await fire(1, 'inventory_moveSlot', 0, 0, 2, 0, 1, 5); // Kofferraum nicht offen
+    await fire(1, 'inventory_moveSlot', 0, 0, 1, 0, 1, 0); // kein Rucksack
+    expect(pocket()).toEqual([[0, 1, 2]]);
     a.itemUse = true;
-    await fire(1, 'inventory_moveSlot', 0, 3, 0, 6, 1, 0);
-    expect(pocket()).toEqual([[3, 1, 2]]);
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 6, 1, 0);
+    expect(pocket()).toEqual([[0, 1, 2]]);
   });
 
   it('wegwerfen aus genau diesem Slot; benutzen nur aus der Tasche', async () => {
     a.inv.addItem(1, 4);
-    await fire(1, 'inventory_moveSlot', 0, 3, 0, 8, 2, 0);
-    await fire(1, 'inventory_dropSlot', 0, 3, 5, 0); // Menge auf den Stapel begrenzt
+    await fire(1, 'inventory_moveSlot', 0, 0, 0, 8, 2, 0);
+    await fire(1, 'inventory_dropSlot', 0, 0, 5, 0); // Menge auf den Stapel begrenzt
     expect(pocket()).toEqual([[8, 1, 2]]);
     expect(a.inv.getItemAmount(1)).toBe(2);
     await fire(1, 'inventory_dropSlot', 0, 4, 1, 0); // leerer Slot → nichts
@@ -585,8 +586,9 @@ describe('SLOTINV Phase 2: Slot-Events', () => {
     a.inv.addBackpackItem(2, 1);
     await fire(1, 'inventory_requestData');
     expect(lastData(1).slotLayouts).toEqual({
-      inventory: { limit: 25, quick: 3, stacks: [[3, 238, 1], [4, 1, 2]] },
-      backpack: { limit: 20, quick: 0, stacks: [[0, 2, 1]] }, // Rucksack 238: 20 Slots
+      // HOTROW 17.12.2026: Schnelltasten ab Slot 4 (Reihe 2), 4 Slots je Reihe
+      inventory: { limit: 25, quick: 3, quickFrom: 4, columns: 4, stacks: [[0, 238, 1], [1, 1, 2]] },
+      backpack: { limit: 20, quick: 0, quickFrom: 0, columns: 4, stacks: [[0, 2, 1]] }, // Rucksack 238: 20 Slots
     });
   });
 });
@@ -612,18 +614,18 @@ describe('SLOTINV Phase 4: Schnelltasten . , - (press_hotbar)', () => {
 
   it('Weste im Feld „.“: bestehende Schnell-Logik, verbraucht genau das Stück aus diesem Feld', async () => {
     a.inv.addItem(10, 2);
-    await now('inventory_moveSlot', 0, 3, 0, 0, 1, 0); // 0:1, 3:1
-    expect(pocket()).toEqual([[0, 10, 1], [3, 10, 1]]);
+    await now('inventory_moveSlot', 0, 0, 0, 4, 1, 0); // 0:1, 4:1 (Schnelltaste „.“ = Slot 4)
+    expect(pocket()).toEqual([[0, 10, 1], [4, 10, 1]]);
     await now('press_hotbar', 0);
     expect(a.itemUse).toBe(true);
     await vi.advanceTimersByTimeAsync(5000);
     expect([armour.get(1), a.armor, a.itemUse]).toEqual([100, 100, false]);
-    expect(pocket()).toEqual([[3, 10, 1]]);
+    expect(pocket()).toEqual([[0, 10, 1]]);
   });
 
   it('Verbandskasten im Feld „-“ heilt (Item aus diesem Feld); ungültige Nummer wird verworfen', async () => {
     a.inv.addItem(365, 1);
-    await now('inventory_moveSlot', 0, 3, 0, 2, 1, 0);
+    await now('inventory_moveSlot', 0, 0, 0, 6, 1, 0); // Schnelltaste „-“ = Slot 6
     await now('press_hotbar', 3);
     expect(a.itemUse).toBe(false);
     await now('press_hotbar', 2);
@@ -645,7 +647,7 @@ describe('SLOTINV Phase 4: Schnelltasten . , - (press_hotbar)', () => {
 
   it('Paintball: „.“ gibt die Weste ohne Item, auch wenn das Feld anders belegt ist', async () => {
     a.inv.addItem(2, 1);
-    await now('inventory_moveSlot', 0, 3, 0, 0, 1, 0);
+    await now('inventory_moveSlot', 0, 0, 0, 4, 1, 0);
     a.inPaintball = true;
     await now('press_hotbar', 0);
     await vi.advanceTimersByTimeAsync(5000);
@@ -656,15 +658,15 @@ describe('SLOTINV Phase 4: Schnelltasten . , - (press_hotbar)', () => {
   it('anderes Item: nicht benutzbar → Meldung; benutzbar → Benutzen aus dem Feld; gefesselt → nichts', async () => {
     const { itemDef } = await import('../src/server/inventory/catalog');
     a.inv.addItem(2, 1);
-    await now('inventory_moveSlot', 0, 3, 0, 1, 1, 0);
+    await now('inventory_moveSlot', 0, 0, 0, 5, 1, 0); // Schnelltaste „,“ = Slot 5
     await now('press_hotbar', 1);
     expect(notes(1).at(-1)!.text).toBe('Stein kann nicht benutzt werden.');
-    await now('inventory_dropSlot', 0, 1, 1, 0);
+    await now('inventory_dropSlot', 0, 5, 1, 0);
     const burger = itemDef(30)!;
     burger.usable = true;
     try {
       a.inv.addItem(30, 2);
-      await now('inventory_moveSlot', 0, 3, 0, 1, 1, 0); // 1:1, 3:1
+      await now('inventory_moveSlot', 0, 0, 0, 5, 1, 0); // 0:1, 5:1
       a.cuffed = true;
       await now('press_hotbar', 1);
       expect(a.inv.getItemAmount(30)).toBe(2);

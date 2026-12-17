@@ -5,7 +5,8 @@
  * welchem Slot welcher Stapel liegt. Unverletzliche Regel: Summe aller Stapel eines Items = Menge im Behälter.
  * ItemBag ruft nach jeder Änderung `sync(itemId, menge)` auf:
  * - Zugang: zuerst auf einen vorhandenen Stapel (niedrigster Slot im Limit), sonst in den ersten freien Slot ab
- *   `reserveFront` (Tasche: die Schnelltasten-Slots 0–2 werden nur belegt, wenn sonst nichts frei ist), sonst in einen
+ *   allen Slots außer `reserved` (Tasche: die Schnelltasten-Slots 4–6, HOTROW 17.12.2026; vorher 0–2 – sie werden nur
+ *   belegt, wenn sonst nichts frei ist), sonst in einen
  *   Überlauf-Slot hinter dem Limit – es geht nie ein Item verloren.
  * - Abgang: zuerst aus Überlauf-Slots, dann vom höchsten Slot abwärts.
  * Gezielte Vorgänge (Phase 2: aus genau diesem Slot nehmen, in genau diesen Slot legen) ändern zuerst die Anordnung
@@ -29,8 +30,8 @@ export type MoveResult = 'ok' | 'invalid' | 'empty' | 'occupied' | 'notStackable
 export interface SlotLayoutOptions {
   /** aktuelles Slot-Limit (kann sich ändern, z. B. Gewichts-Tasche) */
   limit: () => number;
-  /** Slots am Anfang, die neue Items nur belegen, wenn sonst nichts frei ist (Tasche: Schnelltasten) */
-  reserveFront?: number;
+  /** Slots, die neue Items nur belegen, wenn sonst nichts frei ist (Tasche: Schnelltasten 4–6, HOTROW 17.12.2026) */
+  reserved?: readonly number[];
 }
 
 /** Obergrenze für Slot-Nummern (Überlauf eingeschlossen) – schützt vor unsinnigen Eingaben */
@@ -59,8 +60,10 @@ export class SlotLayout {
   get limit(): number {
     return Math.max(0, Math.floor(this.opts.limit()));
   }
-  get reserveFront(): number {
-    return Math.min(this.opts.reserveFront ?? 0, this.limit);
+  /** reservierte Slots im Limit, aufsteigend */
+  get reserved(): number[] {
+    const lim = this.limit;
+    return [...new Set(this.opts.reserved ?? [])].filter((s) => s >= 0 && s < lim).sort((a, b) => a - b);
   }
 
   /* ---------- Abfragen ---------- */
@@ -89,12 +92,13 @@ export class SlotLayout {
     const lim = this.limit;
     return [...this.slots.keys()].filter((s) => s >= lim).sort((a, b) => a - b);
   }
-  /** Erster freier Slot im Limit: zuerst ab reserveFront, dann in den reservierten; -1 = keiner */
+  /** Erster freier Slot im Limit: zuerst außerhalb der reservierten, dann in den reservierten; -1 = keiner */
   freeSlot(): number {
     const lim = this.limit;
-    const front = this.reserveFront;
-    for (let s = front; s < lim; s++) if (!this.slots.has(s)) return s;
-    for (let s = 0; s < front; s++) if (!this.slots.has(s)) return s;
+    const reserved = this.reserved;
+    const skip = new Set(reserved);
+    for (let s = 0; s < lim; s++) if (!skip.has(s) && !this.slots.has(s)) return s;
+    for (const s of reserved) if (!this.slots.has(s)) return s;
     return -1;
   }
   freeCount(): number {

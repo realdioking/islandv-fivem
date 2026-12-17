@@ -47,6 +47,16 @@ describe('SlotGrid: Zellen aus der Anordnung', () => {
     expect(cells[5].title).toContain('Überlauf');
     expect(cells[1].stack).toBeNull();
   });
+  it('HOTROW 17.12.2026: Schnelltasten ab quickFrom (Tasche: Slots 4–6 = Reihe 2), 4 Spalten', async () => {
+    const { buildCells } = await loadVue('ui/src/components/window/inventory/SlotGrid.vue', 'grid');
+    const cells = buildCells({ limit: 8, quick: 3, quickFrom: 4, columns: 4, stacks: [[4, 1, 2]] }, ITEMS);
+    expect(cells.filter((c: any) => c.quick).map((c: any) => [c.slot, c.key])).toEqual([[4, '.'], [5, ','], [6, '-']]);
+    expect(cells[4].title).toContain('Schnelltaste „.“');
+    expect(cells[0].quick).toBe(false);
+    expect(cells[7].quick).toBe(false);
+    const css = readFileSync(new URL('../ui/src/style/inventory_slots.css', import.meta.url), 'utf8');
+    expect(css).toContain('grid-template-columns: repeat(4, 1fr);');
+  });
   it('Beweismittel 375: jedes Feld bekommt seinen eigenen Beweistext', async () => {
     const { buildCells } = await loadVue('ui/src/components/window/inventory/SlotGrid.vue', 'grid2');
     const ev = [
@@ -68,7 +78,7 @@ function inventoryVm(C: Record<string, any>, data: Record<string, unknown>): Rec
 }
 
 const layouts = {
-  inventory: { limit: 25, quick: 3, stacks: [[3, 1, 7], [4, 2, 1]] },
+  inventory: { limit: 25, quick: 3, quickFrom: 4, columns: 4, stacks: [[0, 1, 7], [1, 2, 1]] },
   backpack: { limit: 20, quick: 0, stacks: [] },
   storage: { limit: 30, quick: 0, stacks: [[0, 1, 2]] },
   working: { limit: 40, quick: 0, stacks: [] },
@@ -145,18 +155,18 @@ describe('Inventory.vue: Slot-Bedienung', () => {
   it('Rechtsklick: Teilen in den ersten freien Slot (Schnelltasten zuletzt), Benutzen nur Tasche + benutzbar', async () => {
     const C = (await loadVue('ui/src/components/window/Inventory.vue', 'inv6')).default;
     const vm = inventoryVm(C, { slotLayouts: layouts });
-    const m = { panel: 0, slot: 3, itemId: 1, amount: 7, item: ITEMS[0] };
+    const m = { panel: 0, slot: 0, itemId: 1, amount: 7, item: ITEMS[0] }; // HOTROW: Schnelltasten 4–6
     vm.slotMenuOpen(m, { clientX: 1, clientY: 2 });
     expect(vm.canSplitSlot(vm.slotMenu)).toBe(true);
     expect(vm.canUseSlot(vm.slotMenu)).toBe(true);
     expect(vm.canUseSlot({ ...m, panel: 1 })).toBe(false);
-    expect(vm.canUseSlot({ panel: 0, slot: 4, itemId: 2, amount: 1, item: ITEMS[1] })).toBe(false);
+    expect(vm.canUseSlot({ panel: 0, slot: 1, itemId: 2, amount: 1, item: ITEMS[1] })).toBe(false);
     vm.slotSplit(vm.slotMenu);
     expect(vm.amount).toBe(3);
     vm.setAmount();
-    expect(triggers).toEqual([['inventory_moveSlot', 0, 3, 0, 5, 3, 0]]);
+    expect(triggers).toEqual([['inventory_moveSlot', 0, 0, 0, 2, 3, 0]]); // erster freier Slot außerhalb 4–6
     vm.slotUse(m);
-    expect(triggers[1]).toEqual(['inventory_useSlot', 0, 3]);
+    expect(triggers[1]).toEqual(['inventory_useSlot', 0, 0]);
     expect(vm.closed).toBe(true);
   });
   it('fremdes Inventar: nur lesend, Wegwerfen über den bisherigen Weg (inventory_dropItem_other)', async () => {
@@ -179,8 +189,9 @@ describe('Inventory.vue: Lager ohne Anordnung als Raster (Phase 5)', () => {
   const data = { slotLayouts: layouts, labItems: [ITEMS[1]], lootItems: [ITEMS[0]], lab: true, labMaxWeight: 100 };
   it('listGridLayout: Listenreihenfolge, mindestens zwei Reihen, ohne Slot-Grenze; null ohne Liste', async () => {
     const M = await loadVue('ui/src/components/window/Inventory.vue', 'inv9');
-    expect(M.listGridLayout([ITEMS[0], ITEMS[1]])).toEqual({ limit: 10, quick: 0, stacks: [[0, 1, 7], [1, 2, 1]], list: true });
-    expect(M.listGridLayout(new Array(11).fill(ITEMS[1])).limit).toBe(15);
+    // HOTROW 17.12.2026: 4 Slots je Reihe, mindestens zwei Reihen
+    expect(M.listGridLayout([ITEMS[0], ITEMS[1]])).toEqual({ limit: 8, quick: 0, quickFrom: 0, columns: 4, stacks: [[0, 1, 7], [1, 2, 1]], list: true });
+    expect(M.listGridLayout(new Array(11).fill(ITEMS[1])).limit).toBe(12);
     expect(M.listGridLayout(null)).toBeNull();
     const { buildCells } = await loadVue('ui/src/components/window/inventory/SlotGrid.vue', 'grid3');
     const cells = buildCells({ limit: 10, quick: 0, stacks: [[0, 1, 7]], list: true }, ITEMS);

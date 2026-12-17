@@ -39,8 +39,16 @@ export const SLOT_SETTINGS = {
   farmingProcess: slots('farmingProcess', 'Verarbeiter', 10, 100),
 } as const;
 
-/** Schnelltasten-Slots am Anfang der Tasche (Tasten . , -) */
+/** Schnelltasten-Slots der Tasche (Tasten . , -) */
 export const QUICK_SLOTS = 3;
+/** HOTROW 17.12.2026 (Betreiber): 4 Slots je Reihe (vorher 5) – Anzeige ui SlotGrid/inventory_slots.css */
+export const SLOT_COLUMNS = 4;
+/** HOTROW 17.12.2026 (Betreiber): Schnelltasten in Reihe 2 statt Reihe 1 → erster Schnelltasten-Slot = 4 (0-basiert) */
+export const QUICK_SLOT_FIRST = SLOT_COLUMNS;
+/** Slot der Schnelltaste i (0 = „.“, 1 = „,“, 2 = „-“) */
+export const quickSlot = (i: number): number => QUICK_SLOT_FIRST + i;
+/** Alle Schnelltasten-Slots (4, 5, 6) */
+export const QUICK_SLOT_INDEXES: readonly number[] = Array.from({ length: QUICK_SLOTS }, (_, i) => quickSlot(i));
 
 /** Stufe der Gewichts-Tasche (23 → 1 … 26 → 4) */
 export const WEIGHT_BAG_STAGE: Readonly<Record<number, number>> = { 23: 1, 24: 2, 25: 3, 26: 4 };
