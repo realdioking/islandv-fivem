@@ -1,30 +1,35 @@
 /*
- * WEBSITE 17.12.2026 – Übergangs-Design. Das endgültige IslandV-Design (altes WBB-Forum) ersetzt nur diese
- * Variablen und ggf. Schriften/Logo; die Komponenten nutzen ausschließlich var(--…).
+ * WEBSITE 17.12.2026 – IslandV-Design aus dem WBB-Style „IslandV V2“ (2021, islandv-v2-style.tgz): Farben aus
+ * variables.xml / individualScss, Logo + Favicon + Cover aus images.tar. Komponenten nutzen nur var(--…).
+ * Schrift laut Style: Sansation (Google Font) mit Fallback Helvetica, Verdana – wird genutzt, wenn lokal vorhanden;
+ * ein selbst gehostetes Sansation (keine Google-Einbindung, DSGVO) braucht die Freigabe des Betreibers.
  */
 :root {
-  --bg: #07111c;
-  --bg-2: #0b1a2a;
-  --surface: #102338;
-  --surface-2: #15304b;
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #e8eef5;
-  --text-2: #9fb2c6;
-  --accent: #1ec8c8;
-  --accent-2: #f2c14e;
-  --danger: #ff6b6b;
-  --ok: #3ddc84;
-  --radius: 14px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-head: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --bg: #1a1b1f;
+  --bg-2: #1f2127;
+  --surface: #263038;
+  --surface-2: #2b363f;
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #eeeeee;
+  --text-2: #b6bbc1;
+  --accent: #4f6c82;
+  --accent-hover: #5e7f98;
+  --accent-light: #afc2d0;
+  --on-accent: #ffffff;
+  --accent-2: #afc2d0;
+  --danger: #e74c3c;
+  --ok: #72b356;
+  --radius: 6px;
+  --shadow: 0 0 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --font: Sansation, Helvetica, Verdana, sans-serif;
+  --font-head: Sansation, Helvetica, Verdana, sans-serif;
   --max: 1160px;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--accent-light); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; margin: 0 0 0.5em; }
 .container { width: min(var(--max), 100% - 2.5rem); margin-inline: auto; }
@@ -32,15 +37,16 @@ h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; margin: 0 0 0.5em;
 .section.alt { background: var(--bg-2); }
 .section-title { font-size: clamp(1.7rem, 3vw, 2.3rem); }
 .section-lead { color: var(--text-2); max-width: 680px; margin: 0 0 2.5rem; }
-.eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.6rem; }
-.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.3rem; border-radius: 999px; border: 1px solid transparent; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, background 0.15s, border-color 0.15s; text-decoration: none !important; font-family: inherit; }
+.eyebrow { color: var(--accent-light); text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.6rem; }
+.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.3rem; border-radius: var(--radius); border: 1px solid transparent; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, background 0.15s, border-color 0.15s; text-decoration: none !important; font-family: inherit; }
 .btn:hover { transform: translateY(-1px); }
-.btn-primary { background: var(--accent); color: #04121c; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-hover); }
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
 .btn-ghost:hover { border-color: var(--accent); }
 .btn-discord { background: #5865f2; color: #fff; }
 .btn[disabled], .btn.disabled { opacity: 0.5; pointer-events: none; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem; box-shadow: var(--shadow); }
 .grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .muted { color: var(--text-2); }
 .notice { border-left: 3px solid var(--accent-2); background: var(--surface); padding: 0.9rem 1.1rem; border-radius: 8px; color: var(--text-2); }

@@ -2,7 +2,7 @@
   <header class="header" :class="{ solid: scrolled || route.path !== '/' }">
     <div class="container bar">
       <RouterLink to="/" class="brand" @click="open = false">
-        <img src="/favicon.svg" alt="" width="34" height="34" />
+        <img src="/logo.png" alt="" width="36" height="36" />
         <span>Island<b>V</b></span>
       </RouterLink>
       <button class="burger" :aria-expanded="open" aria-label="Menü" @click="open = !open"><span /><span /><span /></button>
@@ -35,10 +35,10 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 
 <style scoped>
 .header { position: fixed; inset: 0 0 auto; z-index: 50; transition: background 0.2s, border-color 0.2s; border-bottom: 1px solid transparent; }
-.header.solid { background: rgba(7, 17, 28, 0.92); backdrop-filter: blur(10px); border-color: var(--border); }
+.header.solid { background: rgba(31, 33, 39, 0.95); backdrop-filter: blur(10px); border-color: var(--border); }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: var(--text); font-weight: 800; font-size: 1.3rem; text-decoration: none; }
-.brand b { color: var(--accent); }
+.brand b { color: var(--accent-light); }
 nav { display: flex; align-items: center; gap: 1.4rem; }
 nav a:not(.btn) { color: var(--text-2); font-weight: 600; font-size: 0.95rem; }
 nav a:not(.btn):hover { color: var(--text); text-decoration: none; }

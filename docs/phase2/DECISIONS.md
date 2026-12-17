@@ -567,8 +567,19 @@ im Repository.
 - **UCP (erste Fassung):** Account mit Rang, Zusatzrollen und Verwarnungen; Charaktere mit Level, Geld, Fraktion und
   Daten.
 
+**Nachtrag 17.12.2026 – Forum-Design:** Der Betreiber hat den WBB-Style „IslandV V2“ geliefert (islandv-v2-style.tgz, 2021).
+- **Übernommen:**
+  - Farben aus variables.xml und individualScss: Hintergrund #1a1b1f/#1f2127, Flächen #263038/#2b363f, Akzent
+    Stahlblau #4f6c82 mit Hellblau #afc2d0, Text #eeeeee, Rot #e74c3c, Grün #72b356.
+  - Logo (custom/logo_new_klein.png, verkleinert), favicon.ico, apple-touch-icon und Cover-Textur.
+  - Eckenradius und Schatten wie im Forum.
+- **Schrift:** Der Style nutzt Sansation über Google Fonts. Wir binden nichts von Google ein (Datenschutz, CSP).
+  Sansation steht in der Schriftliste und greift, wenn die Schrift lokal installiert ist; sonst gilt Helvetica/Verdana
+  wie im Forum. Ein selbst gehostetes Sansation (Open Font License) braucht einen Download, also die Freigabe des
+  Betreibers.
+- Das Archiv selbst liegt nicht im Repository, nur die genutzten Bilder unter web/public.
+
 **Offen:**
-- Forum-Design übernehmen.
 - ACP mit voller Parität zu /settings, über den Spielserver.
 - GOV-Subdomain.
 - Webhost/Domain mit TLS.

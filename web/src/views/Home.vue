@@ -1,7 +1,8 @@
 <template>
   <section class="hero">
     <div class="container hero-inner">
-      <div class="eyebrow">GTA-5-Roleplay · FiveM</div>
+      <img src="/logo.png" alt="IslandV" class="hero-logo" width="96" height="96" />
+      <div class="eyebrow">Deutscher GTA-V-Roleplay-Server · FiveM</div>
       <h1>Dein Leben auf <span>IslandV</span></h1>
       <p class="lead">Staatsdienst, Gang, eigenes Business oder einfach ein ruhiges Leben in Los Santos – du schreibst deine Geschichte.</p>
       <div class="cta">
@@ -73,9 +74,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.hero { min-height: 92vh; display: flex; align-items: center; padding: 120px 0 80px; background: radial-gradient(1200px 600px at 75% 20%, rgba(30, 200, 200, 0.18), transparent 60%), radial-gradient(900px 500px at 10% 90%, rgba(242, 193, 78, 0.12), transparent 60%), linear-gradient(180deg, var(--bg-2), var(--bg)); }
+.hero { min-height: 92vh; display: flex; align-items: center; padding: 120px 0 80px; background: radial-gradient(1100px 560px at 78% 18%, rgba(79, 108, 130, 0.35), transparent 62%), linear-gradient(180deg, rgba(31, 33, 39, 0.4), var(--bg)), url(/cover.webp) center / cover, var(--bg-2); }
 .hero h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); max-width: 820px; }
-.hero h1 span { color: var(--accent); }
+.hero h1 span { color: var(--accent-light); }
+.hero-logo { width: 96px; height: 96px; margin-bottom: 1.2rem; }
 .lead { font-size: 1.2rem; color: var(--text-2); max-width: 620px; margin: 0 0 2rem; }
 .cta { display: flex; gap: 0.8rem; flex-wrap: wrap; }
 .status { margin-top: 2rem; display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text-2); font-weight: 600; background: var(--surface); border: 1px solid var(--border); padding: 0.5rem 1rem; border-radius: 999px; }

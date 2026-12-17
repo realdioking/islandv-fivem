@@ -107,7 +107,7 @@ onMounted(load);
 .head h2 { margin: 0; }
 .logout { margin-left: auto; }
 .pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
-.pill.rank { background: var(--accent); color: #04121c; }
+.pill.rank { background: var(--accent); color: var(--on-accent); }
 .pill.warn { background: var(--danger); color: #fff; }
 .sub { font-size: 1.3rem; }
 .small { font-size: 0.9rem; font-weight: 400; }

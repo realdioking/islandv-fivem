@@ -39,7 +39,7 @@ defineProps({ site: { type: Object, required: true } });
 <style scoped>
 .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .steps li { counter-increment: step; position: relative; padding-top: 3.2rem; }
-.steps li::before { content: counter(step); position: absolute; top: 1.1rem; left: 1.4rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: #04121c; font-weight: 800; display: grid; place-items: center; }
+.steps li::before { content: counter(step); position: absolute; top: 1.1rem; left: 1.4rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 800; display: grid; place-items: center; }
 .steps h3 { font-size: 1.05rem; }
 .steps p { margin: 0; }
 </style>
