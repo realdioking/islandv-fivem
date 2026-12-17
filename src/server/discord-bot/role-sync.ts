@@ -67,6 +67,10 @@ export interface AccountState {
 export interface FactionInfo {
   id: number;
   name: string;
+  /** FRAKVERW: archiviert – Rollen werden noch verwaltet (entzogen), aber niemandem mehr gegeben, kein Bereich angelegt */
+  archived?: boolean;
+  /** Discord-Rollenfarbe (RGB, aus der Blip-Farbe; 0 = keine) */
+  color?: number;
 }
 
 export interface GuildRole {
@@ -146,7 +150,7 @@ export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: rea
   const byId = new Map(factions.map((f) => [f.id, f]));
   for (const m of a.factions) {
     const f = byId.get(m.id);
-    if (!f) continue;
+    if (!f || f.archived) continue;
     out.push(f.name);
     const group = factionGroupRole(f.id);
     if (group) out.push(group);

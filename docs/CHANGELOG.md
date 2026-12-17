@@ -17,6 +17,10 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 - Neu: Team-Discord und Fraktions-Discord: Wer ins Team bzw. in eine Fraktion kommt, bekommt eine Einladung per Privatnachricht und nach dem Beitritt automatisch seine Rollen. Jede Fraktion hat einen eigenen Bereich mit Fraktions- und Leader-Rolle. Wer nicht mehr dazugehört, wird entfernt (Fraktionsverwaltung und ab Superadministrator bleiben auf dem Fraktions-Discord).
 - Neu: /settings → Discord: Abgleich scharf schalten (zuerst läuft er als Probelauf und ändert nichts), Abstand, Ausnahme-Rang, Einladungs-Abstand.
 - Geändert: /sf speichert Fraktion und Rang sofort und nimmt nur noch Fraktionen an, die es gibt.
+- Neu: Team- und Fraktions-Discord sind angebunden. Im Fraktions-Discord gibt es zusätzlich „Staatsfraktion“ bzw. „Badfraktion“ und die allgemeine Rolle „Leader“.
+- Neu: /settings → Fraktionen → „Fraktionen verwalten“ (auch /fraktionadmin): Fraktion anlegen (Typ, Farbe, Name), umbenennen, Farbe ändern, archivieren und wiederherstellen. Der Fraktions-Discord folgt automatisch, neue Rollen bekommen die Fraktionsfarbe.
+- Neu: Archivieren statt Löschen. Alle Mitglieder verlassen die Fraktion (ingame und auf Discord), Gebiete, Läden und Händler werden neutral. Geld, Lager und Fahrzeuge bleiben, und die Fraktion lässt sich wiederherstellen. Die Grundfraktionen 1–7 sind geschützt.
+- Geändert: Der Bot löscht nie Rollen oder Kanäle. Verlieren auf einmal ungewöhnlich viele Mitglieder Rollen, entzieht er zur Sicherheit nichts und meldet es.
 
 ## 17.12.2026 – Closed Alpha, Regelwerk und Startpaket
 

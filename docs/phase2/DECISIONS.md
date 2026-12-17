@@ -462,3 +462,34 @@ Probelauf; Einladung per Einmal-Link als DM.
 **Folgen:** Team- und Fraktions-Discord brauchen den Bot mit Administrator-Recht; IDs per Convar
 `islandv_discord_team_guild` / `islandv_discord_fraction_guild`. Fraktionen anlegen/bearbeiten/löschen ingame bzw. im ACP
 folgt als eigener Schritt (viele Systeme hängen an festen Fraktions-IDs); der Discord-Teil ist damit schon abgedeckt.
+
+## ADR-046 · Fraktionen verwalten: anlegen, bearbeiten, archivieren statt löschen (17.12.2026)
+
+**Anlass (Betreiber):** „Via ingame /settings oder später über ACP soll man Fraktionen erstellen, bearbeiten oder löschen
+können … spieler entsprechend aus der Fraktion entfernen sowohl ingame als auch discord“; „löschen von adminrängen oder
+fraktionen sollte doch nicht funktionieren … das gesamte System soll sicher sein“; neue Fraktion → Rollen im
+Fraktions-Discord, „die Farbe muss passen“. AskUserQuestion 17.12.2026: „Archivieren“, ACP über den Spielserver,
+Reihenfolge Fraktionen → Adminränge → Website/UCP → ACP → GOV.
+
+**Entscheidung:**
+- Eine Logik (fraction/manage.ts) für /settings, Befehl `/fraktionadmin` und später ACP. Das ACP ruft dieselben
+  Funktionen über den Spielserver auf. Rechte: `fraction.manage` (ab Manager oder Fraktionsverwaltung), `fraction.archive`
+  (ab Projektleiter).
+- **Anlegen:** Der Typ bestimmt den ID-Bereich (1–10 Staat, 11–30 Gang, 31–40 Waffen-Gang), weil viele Systeme am
+  ID-Bereich hängen. Vergeben wird die kleinste freie ID; archivierte und vorhandene DB-Zeilen zählen als belegt. Der Name
+  ist eindeutig (auch gegenüber archivierten). Die Farbe kommt aus einer festen Liste (shared/fraction-colors.ts): Blip-Farbe plus angenäherte
+  Discord-Rollenfarbe.
+- **Löschen gibt es nicht.** Archivieren (V119 `fraction.archived`) nimmt alle Mitglieder heraus (online: Waffen,
+  Dienstflags, Meldung; DB: wie Kündigung, Dienstidentität frei, in einer Transaktion) und setzt Gebiete, Schutzgeld-Läden
+  und Händler neutral. Geld, Lager, Fahrzeuge und Logs bleiben, die Zeile bleibt (Fremdschlüssel). Archivierte stehen nicht
+  in `fractionById` und gelten damit für alle Systeme als nicht vorhanden (/sf, Einladungen, Zahltag, Gangwar).
+  Wiederherstellen ist jederzeit möglich, ohne Mitglieder.
+- **Geschützt:** Die Grundfraktionen 1–7 (fest verdrahtete Dienste) lassen sich nicht archivieren, ebenso keine Fraktion
+  im laufenden Gangwar.
+- **Discord:** Der Bot legt fehlende Rollen mit der Fraktionsfarbe an. Eine im Spiel geänderte Farbe überträgt er
+  (`discord_fraction_map.color`); von Hand gesetzte Farben übernommener Rollen bleiben. Archiviert: Die Rolle wird allen
+  entzogen, Rolle und Kanäle bleiben. Der Bot löscht nie etwas (ADR-045).
+
+**Offen:** Adminränge dynamisch (neuer Rang → Rolle in Team- und Haupt-Discord), ACP/Website (ADR folgt). Bei
+Archivierung einer großen Fraktion kann die Massen-Entzug-Sperre (ADR-045) greifen; dann Rollen von Hand entziehen oder
+den Abgleich einmal mit Blick ins Journal laufen lassen.

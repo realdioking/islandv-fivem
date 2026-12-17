@@ -68,6 +68,8 @@ export interface Fraction {
   gangwarAttackCooldown: boolean;
   gangwarDefendCooldown: boolean;
   weapons: FractionWeapon[];
+  /** FRAKVERW 17.12.2026: archiviert (stillgelegt, Daten bleiben) – archivierte stehen nicht in fractionById */
+  archived?: boolean;
 }
 interface BaseEntrance extends Vec3 {
   id: number;
@@ -81,12 +83,59 @@ interface Point extends Vec3 {
 }
 
 const fractions = new Map<number, Fraction>();
+/** FRAKVERW 17.12.2026: archivierte Fraktionen – für alle Systeme „gibt es nicht“, nur für Verwaltung/Wiederherstellen */
+const archivedFractions = new Map<number, Fraction>();
 const bases = new Map<number, BaseEntrance>();
 const interactions: Point[] = [];
 const banks: Point[] = [];
 
 export const fractionById = (id: number): Fraction | undefined => fractions.get(id);
 export const allFractions = (): IterableIterator<Fraction> => fractions.values();
+export const archivedFractionById = (id: number): Fraction | undefined => archivedFractions.get(id);
+export const allArchivedFractions = (): IterableIterator<Fraction> => archivedFractions.values();
+
+/** Fraktion aus einer `fraction`-Zeile (ohne Ausrüstung) */
+export function fractionFromRow(r: Record<string, unknown>): Fraction {
+  return {
+    id: n(r.id),
+    name: String(r.name ?? ''),
+    storage: { x: n(r.storageX), y: n(r.storageY), z: n(r.storageZ) },
+    storageSize: n(r.storageSize),
+    money: n(r.money),
+    blipColor: n(r.blipColor),
+    vehColor: n(r.vehColor),
+    garageId: r.fractionGarage == null ? 6 : n(r.fractionGarage, 6),
+    inGangwar: false,
+    gangwarAttackCooldown: false,
+    gangwarDefendCooldown: false,
+    weapons: [],
+    archived: n(r.archived) === 1,
+  };
+}
+
+/** FRAKVERW: neu angelegte Fraktion ohne Neuladen aller Fraktionen übernehmen */
+export function addLoadedFraction(f: Fraction): void {
+  archivedFractions.delete(f.id);
+  fractions.set(f.id, { ...f, archived: false });
+}
+/** FRAKVERW: Fraktion ins Archiv verschieben (ab jetzt für alle Systeme nicht vorhanden) */
+export function archiveLoadedFraction(id: number): Fraction | undefined {
+  const f = fractions.get(id);
+  if (!f) return undefined;
+  fractions.delete(id);
+  f.archived = true;
+  archivedFractions.set(id, f);
+  return f;
+}
+/** FRAKVERW: archivierte Fraktion wieder aktivieren */
+export function restoreLoadedFraction(id: number): Fraction | undefined {
+  const f = archivedFractions.get(id);
+  if (!f) return undefined;
+  archivedFractions.delete(id);
+  f.archived = false;
+  fractions.set(id, f);
+  return f;
+}
 export const fractionBases = (): IterableIterator<BaseEntrance> => bases.values();
 export const baseById = (id: number): BaseEntrance | undefined => bases.get(id);
 
@@ -134,24 +183,13 @@ export function setFractionStoragePosition(fractionId: number, pos: Vec3): void 
 
 export async function loadFractions(q: Queryable): Promise<void> {
   fractions.clear();
+  archivedFractions.clear();
   bases.clear();
   interactions.length = 0;
   banks.length = 0;
   for (const r of await q.query('SELECT * FROM `fraction`')) {
-    fractions.set(n(r.id), {
-      id: n(r.id),
-      name: String(r.name ?? ''),
-      storage: { x: n(r.storageX), y: n(r.storageY), z: n(r.storageZ) },
-      storageSize: n(r.storageSize),
-      money: n(r.money),
-      blipColor: n(r.blipColor),
-      vehColor: n(r.vehColor),
-      garageId: r.fractionGarage == null ? 6 : n(r.fractionGarage, 6),
-      inGangwar: false,
-      gangwarAttackCooldown: false,
-      gangwarDefendCooldown: false,
-      weapons: [],
-    });
+    const f = fractionFromRow(r);
+    (f.archived ? archivedFractions : fractions).set(f.id, f);
   }
   for (const r of await q.query('SELECT * FROM `fraction_weapon`')) {
     fractions.get(n(r.fractionID))?.weapons.push({

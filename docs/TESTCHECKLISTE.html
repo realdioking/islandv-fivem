@@ -1307,9 +1307,23 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="ye883i"><input type="checkbox"><span class="box"></span><span class="txt">Fraktions-Discord: Fraktionsbereich je Fraktion angelegt (Rolle, Leader-Rolle, Kategorie mit allgemein/Sprachkanal/leitung)</span></label>
 <label class="item" data-id="1xuf4jx"><input type="checkbox"><span class="box"></span><span class="txt">Fraktions-Einladung ingame → DM mit Einladung; nach Beitritt Fraktionsrolle; Uninvite → Kick (Superadministrator/Fraktionsverwaltung ohne Fraktion bleibt)</span></label>
 <label class="item" data-id="1nabl1n"><input type="checkbox"><span class="box"></span><span class="txt">/sf ändert Fraktion → Discord-Rolle folgt (ohne Relog)</span></label>
+<label class="item" data-id="8f2m39"><input type="checkbox"><span class="box"></span><span class="txt">Fraktions-Discord: Leader bekommen „Leader“, Mitglieder „Staatsfraktion“ bzw. „Badfraktion“; „United States Army [NOCH NICHT!]“ wird als Army erkannt</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="86"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="86"><summary><span class="st">86. Fraktionen verwalten (17.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="rndpyx"><input type="checkbox"><span class="box"></span><span class="txt">Server startet mit V119 ohne Fehler (Spalten <code>fraction.archived</code>, <code>discord_fraction_map.color</code>)</span></label>
+<label class="item" data-id="1k6jkw"><input type="checkbox"><span class="box"></span><span class="txt">/settings → Fraktionen → „Fraktionen verwalten“: Liste aller Fraktionen; „Fraktion anlegen“ (Gang, Farbe Lila, Name) → nächste freie ID 15</span></label>
+<label class="item" data-id="1tkuayv"><input type="checkbox"><span class="box"></span><span class="txt">Neue Fraktion: /sf auf sie möglich; im Fraktions-Discord (scharf) Rolle in Lila + Kategorie „💬 | &lt;Name&gt;“ mit #informationen, #chat, Talk</span></label>
+<label class="item" data-id="yvh86y"><input type="checkbox"><span class="box"></span><span class="txt">Umbenennen → Name ingame sofort neu, Discord-Rolle und Kategorie folgen; doppelter Name wird abgelehnt</span></label>
+<label class="item" data-id="1r8rovp"><input type="checkbox"><span class="box"></span><span class="txt">Farbe ändern → Schutzgeld-Läden sofort in neuer Farbe, Discord-Rollenfarbe folgt</span></label>
+<label class="item" data-id="1pe9f30"><input type="checkbox"><span class="box"></span><span class="txt">Archivieren (nur Projektleiter): Mitglieder online bekommen Meldung und sind raus (Waffen weg), offline ebenso; Gebiete/Läden/Händler neutral; Discord-Rolle wird allen entzogen, Rolle und Kanäle bleiben</span></label>
+<label class="item" data-id="45ugsh"><input type="checkbox"><span class="box"></span><span class="txt">Archivieren einer Grundfraktion (1–7) und im Gangwar wird abgelehnt; /sf auf archivierte Fraktion: „gibt es nicht“</span></label>
+<label class="item" data-id="y46oj4"><input type="checkbox"><span class="box"></span><span class="txt">Wiederherstellen → Fraktion wieder da (ohne Mitglieder), Geld/Lager unverändert</span></label>
+<label class="item" data-id="19ukrrb"><input type="checkbox"><span class="box"></span><span class="txt">Ohne Recht (unter Manager, ohne Fraktionsverwaltung) kein Zugriff; Archivieren erst ab Projektleiter</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="87"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

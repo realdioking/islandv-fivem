@@ -1170,6 +1170,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Fraktions-Discord: Fraktionsbereich je Fraktion angelegt (Rolle, Leader-Rolle, Kategorie mit allgemein/Sprachkanal/leitung)
 - [ ] Fraktions-Einladung ingame → DM mit Einladung; nach Beitritt Fraktionsrolle; Uninvite → Kick (Superadministrator/Fraktionsverwaltung ohne Fraktion bleibt)
 - [ ] /sf ändert Fraktion → Discord-Rolle folgt (ohne Relog)
+- [ ] Fraktions-Discord: Leader bekommen „Leader“, Mitglieder „Staatsfraktion“ bzw. „Badfraktion“; „United States Army [NOCH NICHT!]“ wird als Army erkannt
+
+## 86. Fraktionen verwalten (17.12.2026)
+
+- [ ] Server startet mit V119 ohne Fehler (Spalten `fraction.archived`, `discord_fraction_map.color`)
+- [ ] /settings → Fraktionen → „Fraktionen verwalten“: Liste aller Fraktionen; „Fraktion anlegen“ (Gang, Farbe Lila, Name) → nächste freie ID 15
+- [ ] Neue Fraktion: /sf auf sie möglich; im Fraktions-Discord (scharf) Rolle in Lila + Kategorie „💬 | <Name>“ mit #informationen, #chat, Talk
+- [ ] Umbenennen → Name ingame sofort neu, Discord-Rolle und Kategorie folgen; doppelter Name wird abgelehnt
+- [ ] Farbe ändern → Schutzgeld-Läden sofort in neuer Farbe, Discord-Rollenfarbe folgt
+- [ ] Archivieren (nur Projektleiter): Mitglieder online bekommen Meldung und sind raus (Waffen weg), offline ebenso; Gebiete/Läden/Händler neutral; Discord-Rolle wird allen entzogen, Rolle und Kanäle bleiben
+- [ ] Archivieren einer Grundfraktion (1–7) und im Gangwar wird abgelehnt; /sf auf archivierte Fraktion: „gibt es nicht“
+- [ ] Wiederherstellen → Fraktion wieder da (ohne Mitglieder), Geld/Lager unverändert
+- [ ] Ohne Recht (unter Manager, ohne Fraktionsverwaltung) kein Zugriff; Archivieren erst ab Projektleiter
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

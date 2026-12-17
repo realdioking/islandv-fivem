@@ -5707,6 +5707,66 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "1nabl1n",
        "text": "/sf ändert Fraktion → Discord-Rolle folgt (ohne Relog)",
        "done": false
+      },
+      {
+       "id": "8f2m39",
+       "text": "Fraktions-Discord: Leader bekommen „Leader“, Mitglieder „Staatsfraktion“ bzw. „Badfraktion“; „United States Army [NOCH NICHT!]“ wird als Army erkannt",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "86. Fraktionen verwalten (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "rndpyx",
+       "text": "Server startet mit V119 ohne Fehler (Spalten `fraction.archived`, `discord_fraction_map.color`)",
+       "done": false
+      },
+      {
+       "id": "1k6jkw",
+       "text": "/settings → Fraktionen → „Fraktionen verwalten“: Liste aller Fraktionen; „Fraktion anlegen“ (Gang, Farbe Lila, Name) → nächste freie ID 15",
+       "done": false
+      },
+      {
+       "id": "1tkuayv",
+       "text": "Neue Fraktion: /sf auf sie möglich; im Fraktions-Discord (scharf) Rolle in Lila + Kategorie „💬 | <Name>“ mit #informationen, #chat, Talk",
+       "done": false
+      },
+      {
+       "id": "yvh86y",
+       "text": "Umbenennen → Name ingame sofort neu, Discord-Rolle und Kategorie folgen; doppelter Name wird abgelehnt",
+       "done": false
+      },
+      {
+       "id": "1r8rovp",
+       "text": "Farbe ändern → Schutzgeld-Läden sofort in neuer Farbe, Discord-Rollenfarbe folgt",
+       "done": false
+      },
+      {
+       "id": "1pe9f30",
+       "text": "Archivieren (nur Projektleiter): Mitglieder online bekommen Meldung und sind raus (Waffen weg), offline ebenso; Gebiete/Läden/Händler neutral; Discord-Rolle wird allen entzogen, Rolle und Kanäle bleiben",
+       "done": false
+      },
+      {
+       "id": "45ugsh",
+       "text": "Archivieren einer Grundfraktion (1–7) und im Gangwar wird abgelehnt; /sf auf archivierte Fraktion: „gibt es nicht“",
+       "done": false
+      },
+      {
+       "id": "y46oj4",
+       "text": "Wiederherstellen → Fraktion wieder da (ohne Mitglieder), Geld/Lager unverändert",
+       "done": false
+      },
+      {
+       "id": "19ukrrb",
+       "text": "Ohne Recht (unter Manager, ohne Fraktionsverwaltung) kein Zugriff; Archivieren erst ab Projektleiter",
+       "done": false
       }
      ]
     }

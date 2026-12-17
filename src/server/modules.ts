@@ -193,6 +193,7 @@ import type { LoadStep, RegisterStep, StartStep } from './core/modules';
 import { closeStaleActivitySessions, registerOrgActivity } from './fraction/org-activity';
 import { registerLaptopOrgActivity } from './laptop/org-activity';
 import { loadClothingPacks } from './assets/clothing-packs';
+import { registerFractionManage } from './fraction/manage';
 
 /**
  * Modul-Manifest des Servers (Architektur-Review 14.12.2026, Schwäche 4 „Modul-Manifest statt Handliste“).
@@ -425,6 +426,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'prison', register: () => registerPrison() },
   { name: 'player-states', register: () => registerPlayerStates() },
   { name: 'drug-dealers', register: () => registerDrugDealers() },
+  { name: 'fraction-manage', register: () => registerFractionManage() }, // 17.12.2026 FRAKVERW: /fraktionadmin + /settings (anlegen, bearbeiten, archivieren)
   { name: 'heat', register: () => registerHeat() },
   // F10-Kette (keypress/press-f10.ts): erster Handler mit true gewinnt, Bestand: Tuning vor Dealer-Erpressung/Razzia/Schutzgeld
   { name: 'gangwar', register: () => registerGangwar(), after: ['vehicles'] },

@@ -1,5 +1,6 @@
 import type { Queryable } from '../core/db';
 import { mergeAccounts, type AccountState, type FactionInfo } from './role-sync';
+import { rgbOfBlip } from '../../shared/fraction-colors';
 
 /**
  * DISCORDSYNC 17.12.2026: Spielstand für den Rollen-Abgleich aus der Datenbank lesen (nur SELECT, außer den beiden
@@ -59,7 +60,13 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
     'SELECT `account_id` AS `account_id`, `fractionID` AS `fractionID`, `fracRank` AS `fracRank` FROM `characters` WHERE `fractionID` > 0',
   );
   const history = await optional(q.query<{ account_id: number }>('SELECT `account_id` FROM `discord_team_history`'));
-  const factions = await q.query<{ id: number; name: string }>('SELECT `id`, `name` FROM `fraction` ORDER BY `id`');
+  // FRAKVERW: archived ab V119 – davor ohne (gilt dann als aktiv)
+  const factions = await q
+    .query<{ id: number; name: string; blipColor: number; archived?: number }>('SELECT `id`, `name`, `blipColor`, `archived` FROM `fraction` ORDER BY `id`')
+    .catch((e: { code?: string }) => {
+      if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e;
+      return q.query<{ id: number; name: string; blipColor: number; archived?: number }>('SELECT `id`, `name`, `blipColor` FROM `fraction` ORDER BY `id`');
+    });
 
   const rolesOf = new Map<number, string[]>();
   for (const r of roles) rolesOf.set(Number(r.account_id), [...(rolesOf.get(Number(r.account_id)) ?? []), String(r.role)]);
@@ -80,7 +87,10 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
   }
   const merged = new Map<string, AccountState>();
   for (const [id, list] of byDiscord) merged.set(id, mergeAccounts(list));
-  return { accounts: merged, factions: factions.map((f) => ({ id: Number(f.id), name: String(f.name).trim() })).filter((f) => f.name !== '') };
+  return { accounts: merged, factions: factions
+      .map((f) => ({ id: Number(f.id), name: String(f.name).trim(), archived: Number(f.archived) === 1, color: rgbOfBlip(Number(f.blipColor)) }))
+      .filter((f) => f.name !== ''),
+  };
 }
 
 /** Accounts als „war Team“ vermerken (Ingame-Team oder Team-Rolle im Haupt-Discord gesehen) */

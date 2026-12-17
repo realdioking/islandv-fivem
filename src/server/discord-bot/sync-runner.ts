@@ -47,6 +47,8 @@ interface FactionMapRow {
   category_id: string | null;
   name: string;
   archived: number;
+  /** V119: zuletzt übernommene Farbe (null = Rolle übernommen, Farbe nie vom Spiel gesetzt) */
+  color?: number | null;
 }
 
 export class DiscordSync {
@@ -172,11 +174,15 @@ export class DiscordSync {
    */
   private async ensureFactionAreas(guildId: string, roles: GuildRole[], factions: FactionInfo[]): Promise<boolean> {
     let rows: FactionMapRow[];
+    const select = (cols: string) => this.db.query<FactionMapRow & Record<string, unknown>>(`SELECT ${cols} FROM \`discord_fraction_map\` WHERE \`guild_id\` = ?`, [guildId]);
+    const base = '`fraction_id`, `role_id`, `leader_role_id`, `category_id`, `name`, `archived`';
+    let hasColor = true;
     try {
-      rows = await this.db.query<FactionMapRow & Record<string, unknown>>(
-        'SELECT `fraction_id`, `role_id`, `leader_role_id`, `category_id`, `name`, `archived` FROM `discord_fraction_map` WHERE `guild_id` = ?',
-        [guildId],
-      );
+      rows = await select(`${base}, \`color\``).catch(async (e: { code?: string }) => {
+        if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e;
+        hasColor = false; // V119 noch nicht ausgeführt
+        return select(base);
+      });
     } catch {
       return false; // V118 noch nicht ausgeführt
     }
@@ -191,16 +197,33 @@ export class DiscordSync {
 
     for (const f of factions) {
       const row = map.get(f.id);
+      // FRAKVERW: archiviert → nichts anlegen; Bereich nur als archiviert merken (Rollen/Kanäle bleiben, Rollen entzieht der Abgleich)
+      if (f.archived) {
+        if (row && Number(row.archived) !== 1) {
+          await this.db.execute('UPDATE `discord_fraction_map` SET `archived` = 1 WHERE `fraction_id` = ? AND `guild_id` = ?', [f.id, guildId]);
+          log.info(`Fraktions-Discord: Fraktion „${f.name}“ archiviert – Rolle wird allen entzogen, Rolle und Kanäle bleiben`);
+        }
+        continue;
+      }
       const renamed = Boolean(row && row.name !== f.name);
       let roleId = row && byId.has(row.role_id) ? row.role_id : index.get(norm(f.name));
       const leaderId = row?.leader_role_id && byId.has(row.leader_role_id) ? row.leader_role_id : factionLeaderRoleNames(f.name).map((n) => index.get(norm(n))).find(Boolean);
       if (!roleId) {
-        roleId = (await this.api.createRole(guildId, f.name, `${AUDIT} – Fraktion ${f.id}`)).id;
+        roleId = (await this.api.createRole(guildId, f.name, `${AUDIT} – Fraktion ${f.id}`, f.color ? { color: f.color } : {})).id;
         log.info(`Fraktions-Discord: Rolle „${f.name}“ angelegt`);
         changed = true;
       } else if (renamed) {
         await this.api.editRole(guildId, roleId, { name: f.name }, `${AUDIT} – Fraktion umbenannt`);
         log.info(`Fraktions-Discord: Rolle „${row!.name}“ → „${f.name}“ (Fraktion umbenannt)`);
+        changed = true;
+      }
+      // Farbe: nur übertragen, wenn sie im Spiel geändert wurde (gemerkte Farbe ≠ aktuelle) – von Hand gesetzte bleiben
+      const color = f.color ?? 0;
+      const created = !row || !byId.has(row.role_id);
+      const colorChanged = hasColor && row && row.color !== null && row.color !== undefined && Number(row.color) !== color && color > 0;
+      if (colorChanged && !created) {
+        await this.api.editRole(guildId, roleId, { color }, `${AUDIT} – Fraktionsfarbe geändert`);
+        log.info(`Fraktions-Discord: Farbe der Rolle „${f.name}“ geändert`);
         changed = true;
       }
       let categoryId = row?.category_id && categories.some((c) => c.id === row.category_id) ? row.category_id : findCategory(f.name);
@@ -210,11 +233,13 @@ export class DiscordSync {
       } else if (renamed) {
         await this.api.editChannel(categoryId, { name: categoryName(f.name) }, `${AUDIT} – Fraktion umbenannt`);
       }
-      if (!row || renamed || row.role_id !== roleId || row.category_id !== categoryId || (row.leader_role_id ?? null) !== (leaderId ?? null)) {
+      const colorStale = hasColor && (row?.color === null || row?.color === undefined || Number(row.color) !== color);
+      if (!row || renamed || colorStale || Number(row.archived) === 1 || row.role_id !== roleId || row.category_id !== categoryId || (row.leader_role_id ?? null) !== (leaderId ?? null)) {
+        const cols = hasColor ? ', `color`' : '';
         await this.db.execute(
-          'INSERT INTO `discord_fraction_map` (`fraction_id`, `guild_id`, `role_id`, `leader_role_id`, `category_id`, `name`, `archived`) VALUES (?, ?, ?, ?, ?, ?, 0) ' +
-            'ON DUPLICATE KEY UPDATE `role_id` = VALUES(`role_id`), `leader_role_id` = VALUES(`leader_role_id`), `category_id` = VALUES(`category_id`), `name` = VALUES(`name`), `archived` = 0',
-          [f.id, guildId, roleId, leaderId ?? null, categoryId ?? null, f.name],
+          `INSERT INTO \`discord_fraction_map\` (\`fraction_id\`, \`guild_id\`, \`role_id\`, \`leader_role_id\`, \`category_id\`, \`name\`, \`archived\`${cols}) VALUES (?, ?, ?, ?, ?, ?, 0${hasColor ? ', ?' : ''}) ` +
+            `ON DUPLICATE KEY UPDATE \`role_id\` = VALUES(\`role_id\`), \`leader_role_id\` = VALUES(\`leader_role_id\`), \`category_id\` = VALUES(\`category_id\`), \`name\` = VALUES(\`name\`), \`archived\` = 0${hasColor ? ', \`color\` = VALUES(\`color\`)' : ''}`,
+          hasColor ? [f.id, guildId, roleId, leaderId ?? null, categoryId ?? null, f.name, color] : [f.id, guildId, roleId, leaderId ?? null, categoryId ?? null, f.name],
         );
       }
     }

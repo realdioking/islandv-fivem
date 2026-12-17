@@ -272,6 +272,13 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/hypotheken': { group: 'Team', usage: '/hypotheken [Kredit-ID]', right: 'kredite.hypotheken' },
   '/hypothekverlaengern': { group: 'Team', usage: '/hypothekverlaengern <Kredit-ID> <Tage> <Grund>', right: 'kredite.hypothekverlaengern' },
   '/hehleradmin': { group: 'Team', usage: '/hehleradmin punkt add <Name> | …', right: 'fence.manage' },
+  '/fraktionadmin': {
+    group: 'Team',
+    usage: '/fraktionadmin liste | anlegen <staat|gang|waffengang> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe>',
+    right: 'fraction.manage',
+    desc: 'Fraktionen anlegen und bearbeiten (auch /settings → Fraktionen)',
+    variants: [{ usage: '/fraktionadmin archivieren|wiederherstellen <ID>', desc: 'Fraktion stilllegen (Mitglieder raus, Daten bleiben) oder wiederherstellen', right: 'fraction.archive' }],
+  },
   '/waschadmin': { group: 'Team', usage: '/waschadmin firma|punkt …', right: 'laundering.manage' },
   '/absturzadmin': { group: 'Team', usage: '/absturzadmin ort add|remove|list | start maz|heli | plan', right: 'crash.manage' },
   '/asservatenadmin': { group: 'Team', usage: '/asservatenadmin punkt <sapd|fib|army|humane> | list | bestand', right: 'evidence.manage' },
