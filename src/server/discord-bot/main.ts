@@ -32,7 +32,7 @@ const CONFIG_ERROR = 78;
 /** Gateway-Intent GUILD_MEMBERS (Beitritte → sofortiger Abgleich); in der Anwendung freigeschaltet */
 const GUILD_MEMBERS_INTENT = 1 << 1;
 /** Team- und Fraktions-Discord (Standard, per Convar änderbar); leer = nicht abgleichen */
-const DISCORD_GUILD_DEFAULTS = { team: '', faction: '' } as const;
+const DISCORD_GUILD_DEFAULTS = { team: '1427314189302763622', faction: '1427318423741796422' } as const;
 setLogColors(false); // systemd-Journal: keine FiveM-Farbcodes
 const log = createLogger('discord-bot');
 

@@ -441,8 +441,12 @@ Probelauf; Einladung per Einmal-Link als DM.
 - **„Ehrenmitglied“:** `discord_team_history` (V118) vermerkt jeden, den der Bot als Team sieht – ingame oder mit einer
   Team-Rolle im Haupt-Discord (so zählen auch Teammitglieder von vor dem Bot). Nicht mehr Team → Ehrenmitglied statt
   Teamrollen; wieder Team → Ehrenmitglied fällt weg.
-- **Fraktionsbereiche:** Rolle „<Fraktion>“, „<Fraktion> Leader“, private Kategorie (allgemein, Sprachkanal, leitung nur
-  für Leader); vorhandene Rollen/Kategorien gleichen Namens werden übernommen. `discord_fraction_map` merkt die IDs:
+- **Fraktions-Discord** (IslandV | Fraktions Discord, Stand 17.12.2026): Rolle je Fraktion (Name wie in `fraction`; ein
+  Zusatz in eckigen Klammern wie „[NOCH NICHT!]“ zählt nicht), Gruppenrolle „Staatsfraktion“ (SAMD, SAPD, FIB, DMV, GOV,
+  ARMY) bzw. „Badfraktion“ (ab 11), allgemeine Rolle „Leader“ ab Rang 10, dazu die dort vorhandenen Teamränge
+  (Projektleiter, Manager, Superadministrator, Fraktionsverwaltung). Fehlt einer Fraktion Rolle oder Bereich, legt der
+  Bot sie an: Rolle + private Kategorie „💬 | <Name>“ (#informationen, #chat, 🔊 Talk); vorhandene werden übernommen und
+  nicht umbenannt. Team-Discord: „Guide“ wird nicht verwaltet (siehe offene Frage Einreisebeamter). `discord_fraction_map` merkt die IDs:
   Umbenennung → Rolle/Kategorie folgen. **Der Bot löscht nie Rollen oder Kanäle** (Betreiber 17.12.2026: „löschen …
   sollte nicht funktionieren … das gesamte System soll sicher sein“): fehlt eine Fraktion in der Datenbank, steht nur ein
   Hinweis im Journal – ein Lesefehler darf keinen Discord leeren.

@@ -9,6 +9,7 @@ import {
   kicksAllowed,
   removalsAllowed,
   planGuild,
+  norm,
   roleIndex,
   type FactionInfo,
   type GuildKind,
@@ -160,10 +161,14 @@ export class DiscordSync {
   }
 
   /**
-   * Fraktionsbereiche (Betreiber 17.12.2026: „jede Fraktion hat ihren eigenen Bereich“; Fraktionen anlegen/bearbeiten/
-   * löschen wirkt auf den Discord): je Fraktion eine Rolle mit ihrem Namen, eine Leader-Rolle und eine private Kategorie.
-   * Vorhandene Rollen/Kategorien gleichen Namens werden übernommen, nicht doppelt angelegt. Umbenennung der Fraktion →
-   * Rolle und Kategorie folgen. Der Bot löscht nie Rollen oder Kanäle (Sicherheit) – fehlt eine Fraktion, nur ein Hinweis.
+   * Fraktionsbereiche (Betreiber 17.12.2026: „jede Fraktion hat ihren eigenen Bereich“; Fraktionen anlegen/bearbeiten
+   * wirkt auf den Discord): je Fraktion eine Rolle mit ihrem Namen und eine private Kategorie „💬 | <Name>“
+   * (#informationen, #chat, 🔊 Talk) – im Stil der vorhandenen Kategorien. Vorhandene Rollen/Kategorien gleichen Namens
+   * werden übernommen (ein Zusatz in eckigen Klammern zählt nicht, z. B. „[NOCH NICHT!]“) und NICHT umbenannt.
+   * Umbenannt wird nur, wenn die Fraktion selbst umbenannt wurde (gespeicherter Name ≠ Name in der Datenbank).
+   * Leader bekommen die allgemeine Rolle „Leader“ (gibt es auf dem Fraktions-Discord); eigene Leader-Rollen je Fraktion
+   * werden genutzt, wenn jemand sie anlegt, aber nicht vom Bot erzeugt.
+   * Der Bot löscht nie Rollen oder Kanäle (Sicherheit) – fehlt eine Fraktion, nur ein Hinweis.
    */
   private async ensureFactionAreas(guildId: string, roles: GuildRole[], factions: FactionInfo[]): Promise<boolean> {
     let rows: FactionMapRow[];
@@ -180,42 +185,38 @@ export class DiscordSync {
     const index = roleIndex(roles);
     const channels = await this.api.channels(guildId);
     const categories = channels.filter((c) => c.type === 4);
+    const categoryName = (name: string) => `💬 | ${name}`;
+    const findCategory = (name: string) => categories.find((c) => norm(c.name) === norm(categoryName(name)) || norm(c.name) === norm(name))?.id;
     let changed = false;
 
     for (const f of factions) {
       const row = map.get(f.id);
-      let roleId = row && byId.has(row.role_id) ? row.role_id : index.get(f.name.toLowerCase());
-      let leaderId = row?.leader_role_id && byId.has(row.leader_role_id) ? row.leader_role_id : factionLeaderRoleNames(f.name).map((n) => index.get(n.toLowerCase())).find(Boolean);
+      const renamed = Boolean(row && row.name !== f.name);
+      let roleId = row && byId.has(row.role_id) ? row.role_id : index.get(norm(f.name));
+      const leaderId = row?.leader_role_id && byId.has(row.leader_role_id) ? row.leader_role_id : factionLeaderRoleNames(f.name).map((n) => index.get(norm(n))).find(Boolean);
       if (!roleId) {
-        roleId = (await this.api.createRole(guildId, f.name, `${AUDIT} – Fraktion ${f.id}`, { hoist: true })).id;
+        roleId = (await this.api.createRole(guildId, f.name, `${AUDIT} – Fraktion ${f.id}`)).id;
         log.info(`Fraktions-Discord: Rolle „${f.name}“ angelegt`);
         changed = true;
-      } else if (byId.get(roleId)!.name !== f.name) {
+      } else if (renamed) {
         await this.api.editRole(guildId, roleId, { name: f.name }, `${AUDIT} – Fraktion umbenannt`);
-        log.info(`Fraktions-Discord: Rolle „${byId.get(roleId)!.name}“ → „${f.name}“`);
+        log.info(`Fraktions-Discord: Rolle „${row!.name}“ → „${f.name}“ (Fraktion umbenannt)`);
         changed = true;
       }
-      const leaderName = `${f.name} Leader`;
-      if (!leaderId) {
-        leaderId = (await this.api.createRole(guildId, leaderName, `${AUDIT} – Leader Fraktion ${f.id}`)).id;
-        log.info(`Fraktions-Discord: Rolle „${leaderName}“ angelegt`);
-        changed = true;
-      } else if (row && byId.get(leaderId) && byId.get(leaderId)!.name !== leaderName && row.name !== f.name) {
-        await this.api.editRole(guildId, leaderId, { name: leaderName }, `${AUDIT} – Fraktion umbenannt`);
-        changed = true;
-      }
-      let categoryId = row?.category_id && categories.some((c) => c.id === row.category_id) ? row.category_id : categories.find((c) => c.name.toLowerCase() === f.name.toLowerCase())?.id;
+      let categoryId = row?.category_id && categories.some((c) => c.id === row.category_id) ? row.category_id : findCategory(f.name);
       if (!categoryId) {
-        categoryId = await this.createFactionCategory(guildId, f.name, roleId, leaderId);
+        categoryId = await this.createFactionCategory(guildId, categoryName(f.name), roleId, leaderId);
         changed = true;
-      } else if (row && row.name !== f.name) {
-        await this.api.editChannel(categoryId, { name: f.name }, `${AUDIT} – Fraktion umbenannt`);
+      } else if (renamed) {
+        await this.api.editChannel(categoryId, { name: categoryName(f.name) }, `${AUDIT} – Fraktion umbenannt`);
       }
-      await this.db.execute(
-        'INSERT INTO `discord_fraction_map` (`fraction_id`, `guild_id`, `role_id`, `leader_role_id`, `category_id`, `name`, `archived`) VALUES (?, ?, ?, ?, ?, ?, 0) ' +
-          'ON DUPLICATE KEY UPDATE `role_id` = VALUES(`role_id`), `leader_role_id` = VALUES(`leader_role_id`), `category_id` = VALUES(`category_id`), `name` = VALUES(`name`), `archived` = 0',
-        [f.id, guildId, roleId, leaderId ?? null, categoryId ?? null, f.name],
-      );
+      if (!row || renamed || row.role_id !== roleId || row.category_id !== categoryId || (row.leader_role_id ?? null) !== (leaderId ?? null)) {
+        await this.db.execute(
+          'INSERT INTO `discord_fraction_map` (`fraction_id`, `guild_id`, `role_id`, `leader_role_id`, `category_id`, `name`, `archived`) VALUES (?, ?, ?, ?, ?, ?, 0) ' +
+            'ON DUPLICATE KEY UPDATE `role_id` = VALUES(`role_id`), `leader_role_id` = VALUES(`leader_role_id`), `category_id` = VALUES(`category_id`), `name` = VALUES(`name`), `archived` = 0',
+          [f.id, guildId, roleId, leaderId ?? null, categoryId ?? null, f.name],
+        );
+      }
     }
 
     // SICHERHEIT (Betreiber 17.12.2026: „löschen … sollte nicht funktionieren“, „das gesamte System soll sicher sein“):
@@ -232,16 +233,18 @@ export class DiscordSync {
     return changed;
   }
 
-  /** Private Kategorie: nur Fraktion (und Team mit Administrator-Recht) sieht sie; Leitungskanal nur für Leader */
+  /** Private Kategorie: nur die Fraktion (und wer Administrator-Recht hat) sieht sie; Leitungskanal nur mit eigener Leader-Rolle */
   private async createFactionCategory(guildId: string, name: string, roleId: string, leaderId: string | undefined): Promise<string> {
     const member = (VIEW | SEND | CONNECT).toString();
+    const reason = `${AUDIT} – Fraktionsbereich`;
     const cat = await this.api.createChannel(
       guildId,
       { name, type: 4, permission_overwrites: [{ id: guildId, type: 0, allow: '0', deny: VIEW.toString() }, { id: roleId, type: 0, allow: member, deny: '0' }] },
-      `${AUDIT} – Fraktionsbereich`,
+      reason,
     );
-    await this.api.createChannel(guildId, { name: 'allgemein', type: 0, parent_id: cat.id }, `${AUDIT} – Fraktionsbereich`);
-    await this.api.createChannel(guildId, { name: 'Sprachkanal', type: 2, parent_id: cat.id }, `${AUDIT} – Fraktionsbereich`);
+    await this.api.createChannel(guildId, { name: 'informationen', type: 0, parent_id: cat.id }, reason);
+    await this.api.createChannel(guildId, { name: 'chat', type: 0, parent_id: cat.id }, reason);
+    await this.api.createChannel(guildId, { name: 'Talk', type: 2, parent_id: cat.id }, reason);
     if (leaderId) {
       await this.api.createChannel(
         guildId,
@@ -255,7 +258,7 @@ export class DiscordSync {
             { id: leaderId, type: 0, allow: member, deny: '0' },
           ],
         },
-        `${AUDIT} – Fraktionsbereich`,
+        reason,
       );
     }
     log.info(`Fraktions-Discord: Bereich „${name}“ angelegt`);

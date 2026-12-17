@@ -141,6 +141,47 @@ describe('Fraktions-Discord', () => {
   });
 });
 
+describe('Fraktions-Discord wie im IslandV-Fraktions-Discord (17.12.2026)', () => {
+  const ROLES = [
+    role('pl', 'Projektleiter'),
+    role('sa', 'Superadministrator'),
+    role('fv', 'Fraktionsverwaltung'),
+    role('army', 'United States Army [NOCH NICHT!]'),
+    role('pd', 'San Andreas Police Department'),
+    role('vagos', 'Los Santos Vagos'),
+    role('gl', 'Leader'),
+    role('st', 'Staatsfraktion'),
+    role('bad', 'Badfraktion'),
+  ];
+  const FACTIONS = [
+    { id: 2, name: 'San Andreas Police Department' },
+    { id: 7, name: 'United States Army' },
+    { id: 13, name: 'Los Santos Vagos' },
+    { id: 5, name: 'Newsreporter' },
+  ];
+  it('Gruppenrolle Staat/Bad, Leader allgemein, Zusatz in eckigen Klammern egal, Teamränge nur soweit vorhanden', () => {
+    const members: GuildMember[] = [
+      { userId: D(50), roles: [] },
+      { userId: D(51), roles: [] },
+      { userId: D(52), roles: [] },
+    ];
+    const p = planGuild(
+      'faction',
+      ROLES,
+      members,
+      accounts(acc({ discordId: D(50), factions: [{ id: 7, rank: 10 }] }), acc({ discordId: D(51), factions: [{ id: 13, rank: 3 }] }), acc({ discordId: D(52), adminLevel: 8 })),
+      FACTIONS,
+      OPTS,
+    );
+    const by = new Map(p.changes.map((c) => [c.userId, c.add.map((r) => r.name).sort()]));
+    expect(by.get(D(50))).toEqual(['Leader', 'Staatsfraktion', 'United States Army [NOCH NICHT!]']);
+    expect(by.get(D(51))).toEqual(['Badfraktion', 'Los Santos Vagos']);
+    expect(by.get(D(52))).toEqual(['Projektleiter']);
+    expect(p.kicks).toHaveLength(0);
+    expect(p.missingRoles).toEqual([]);
+  });
+});
+
 describe('Sicherungen', () => {
   it('Massen-Kick-Sperre, mehrere Accounts je Discord-ID zusammengefasst, Plan als Text', () => {
     const plan = { kind: 'team' as const, changes: [], kicks: Array.from({ length: 4 }, (_, i) => ({ userId: D(i), accountId: i, reason: 'x' })), invites: [], seenTeam: [], missingRoles: [], unlinked: 0 };

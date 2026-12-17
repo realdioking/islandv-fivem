@@ -16,6 +16,8 @@
  *              außer Fraktionsverwaltung oder Adminrang ≥ exemptAdminLevel (Betreiber: „sollen weiterhin überwachen“).
  */
 
+import { isBadFraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions';
+
 /** Ingame-Adminränge (core/permissions.ts adminLevelName) → Discord-Rollenname */
 export const RANK_ROLE_NAMES: Readonly<Record<number, string>> = {
   1: 'Gamedesigner',
@@ -37,6 +39,11 @@ export const EXTRA_ROLE_NAMES: Readonly<Record<string, string>> = {
 export const TEAM_ROLE_NAME = 'Team';
 export const LEADER_ROLE_NAME = 'Leader';
 export const HONORARY_ROLE_NAME = 'Ehrenmitglied';
+/** Fraktions-Discord: Gruppenrollen (Zugang zu den Staats- bzw. Badfrak-Kanälen) */
+export const STATE_GROUP_ROLE = 'Staatsfraktion';
+export const BAD_GROUP_ROLE = 'Badfraktion';
+/** Gruppe einer Fraktion: Staat = öffentlicher Dienst (SAMD, SAPD, FIB, DMV, GOV, ARMY), Bad = ab 11, sonst keine */
+export const factionGroupRole = (id: number): string | null => (PUBLIC_SERVICE_FRACTIONS.includes(id) ? STATE_GROUP_ROLE : isBadFraction(id) ? BAD_GROUP_ROLE : null);
 /** Fraktionsrang ab dem jemand Leader ist (fraction/member-rights.ts LEADER_RANK) */
 export const LEADER_RANK = 10;
 
@@ -96,7 +103,9 @@ export const isTeam = (a: AccountState): boolean => a.adminLevel >= 1 || a.extra
 const inFaction = (a: AccountState): boolean => a.factions.some((f) => f.id > 0);
 export const isLeader = (a: AccountState): boolean => a.factions.some((f) => f.id > 0 && f.rank >= LEADER_RANK);
 
-const norm = (s: string) => s.trim().toLowerCase();
+/** Vergleichsform eines Rollennamens: Groß-/Kleinschreibung und ein Zusatz in eckigen Klammern am Ende egal
+ * („United States Army [NOCH NICHT!]“ = „United States Army“) */
+export const norm = (s: string) => s.replace(/\s*\[[^\]]*\]\s*$/, '').trim().toLowerCase();
 
 /** Rollen-ID je Name (Groß-/Kleinschreibung egal; verwaltete Integrationsrollen ausgenommen) */
 export function roleIndex(roles: readonly GuildRole[]): Map<string, string> {
@@ -113,7 +122,8 @@ export function managedRoleNames(kind: GuildKind, factions: readonly FactionInfo
   const team = [...Object.values(RANK_ROLE_NAMES), ...Object.values(EXTRA_ROLE_NAMES), TEAM_ROLE_NAME];
   if (kind === 'main') return [...team, LEADER_ROLE_NAME, HONORARY_ROLE_NAME];
   if (kind === 'team') return team;
-  return [LEADER_ROLE_NAME, ...factions.flatMap((f) => [f.name, ...factionLeaderRoleNames(f.name)])];
+  // Fraktions-Discord: auch die dort vorhandenen Teamränge (z. B. Projektleiter, Superadministrator, Fraktionsverwaltung)
+  return [...team, LEADER_ROLE_NAME, STATE_GROUP_ROLE, BAD_GROUP_ROLE, ...factions.flatMap((f) => [f.name, ...factionLeaderRoleNames(f.name)])];
 }
 
 /** Gewünschte Rollen (Namen) eines verknüpften Accounts in diesem Discord */
@@ -130,11 +140,16 @@ export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: rea
     }
     return out;
   }
+  // Teamränge nur, soweit es sie auf dem Fraktions-Discord gibt (dort nur die Leitung) – fehlende sind kein Fehler
+  const team = [RANK_ROLE_NAMES[a.adminLevel], ...[...a.extraRoles].map((r) => EXTRA_ROLE_NAMES[r])].filter((n): n is string => Boolean(n) && index.has(norm(n!)));
+  out.push(...team);
   const byId = new Map(factions.map((f) => [f.id, f]));
   for (const m of a.factions) {
     const f = byId.get(m.id);
     if (!f) continue;
     out.push(f.name);
+    const group = factionGroupRole(f.id);
+    if (group) out.push(group);
     if (m.rank >= LEADER_RANK) {
       // eigene Leader-Rolle der Fraktion, sonst die allgemeine „Leader“-Rolle
       const own = factionLeaderRoleNames(f.name).find((n) => index.has(norm(n)));
