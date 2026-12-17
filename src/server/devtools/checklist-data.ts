@@ -5773,44 +5773,57 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
-   "title": "87. Adminränge verwalten (17.12.2026)",
+   "title": "87. Adminränge verwalten – Rangleiter (17.12.2026)",
    "groups": [
     {
      "title": "",
      "items": [
       {
-       "id": "u66znk",
-       "text": "Server startet mit V120 ohne Fehler (`admin_rank` mit 8 Grundrängen, `account.adminRankId`, `discord_rank_map`)",
+       "id": "15w772j",
+       "text": "Server startet mit V120 + V121 ohne Fehler; `/adminrang liste`: 7 Einreisebeamter … 1 … Projektleiter oben (Stufe 1 Einreisebeamter … 7 Projektleiter)",
+       "done": false,
+       "run": [
+        "/adminrang liste"
+       ]
+      },
+      {
+       "id": "1e11575",
+       "text": "Gamedesigner ist kein Rang mehr: /rechte → Zusatzrolle „Gamedesign“ vergeben → Spieler hat die Rechte „ab allen Teamrängen“ (z. B. /goto, /t), aber nicht /kick",
        "done": false
       },
       {
-       "id": "5adb7w",
-       "text": "/settings → Server & Betrieb → Adminränge: Liste der 8 Grundränge; „Rang anlegen“ (Stufe 3, Grün, „Senior Supporter“) → Rang-ID 9",
+       "id": "qjl9nd",
+       "text": "/settings → Server & Betrieb → Adminränge → „Rang einfügen“ über Moderator, Farbe Grün, Name „Senior Moderator“ → Stufe 4, Administrator bis Projektleiter je eine Stufe höher",
        "done": false
       },
       {
-       "id": "1vo66yo",
-       "text": "/sa <Name> 9 → Meldung „auf Senior Supporter gesetzt“, Rechte wie Supporter (z. B. kein Moderator-Befehl); /sa <Name> 3 → wieder Supporter",
+       "id": "7dv2wd",
+       "text": "/sa <Name> 4 → „Senior Moderator“; hat alle Moderator-Rechte, keine Administrator-Rechte; Noclip geht (wie Moderator)",
        "done": false
       },
       {
-       "id": "cyeb77",
-       "text": "Discord (scharf): Rolle „Senior Supporter“ in Grün im Haupt- und Team-Discord angelegt und vergeben, „Supporter“ entzogen",
+       "id": "1x9mut7",
+       "text": "/rechte: Auswahl zeigt „Senior Moderator · Stufe 4“; Recht auf „ab Senior Moderator“ stellen → Moderator verliert es, Senior Moderator und höher haben es",
        "done": false
       },
       {
-       "id": "18e2h3f",
-       "text": "Grundrang umbenennen → ingame-Name und Discord-Rolle folgen; Farbe ändern → Discord-Rollenfarbe folgt",
+       "id": "wjhhxj",
+       "text": "Danach weiteren Rang unter „Senior Moderator“ einfügen → Recht bleibt bei „Senior Moderator“ (wandert mit), Stufen stimmen",
        "done": false
       },
       {
-       "id": "1q28imy",
-       "text": "Archivieren: mit Träger abgelehnt; ohne Träger archiviert, Rolle bleibt auf Discord; Grundrang nicht archivierbar",
+       "id": "1hl6k4k",
+       "text": "Archivieren: mit Träger oder mit Recht, das auf ihn zeigt, abgelehnt; sonst archiviert, Ränge darüber rücken herunter; Wiederherstellen mit Platzwahl",
        "done": false
       },
       {
-       "id": "1tm9qz2",
-       "text": "Nur Projektleiter sieht/nutzt „Adminränge“ bzw. /adminrang; /sa mit archiviertem Rang oder Stufe 8 durch Nicht-Projektleiter abgelehnt",
+       "id": "edp9ow",
+       "text": "/sa: nur unter eigener Stufe, Manager und höher nur Projektleitung; /sa <Name> 0 entfernt den Rang",
+       "done": false
+      },
+      {
+       "id": "kyj23l",
+       "text": "Discord (scharf): Rolle „Senior Moderator“ in Grün im Haupt- und Team-Discord; Umbenennen/Farbe folgen; Gamedesigner-Rolle kommt über die Zusatzrolle",
        "done": false
       }
      ]

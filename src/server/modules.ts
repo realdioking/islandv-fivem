@@ -224,8 +224,8 @@ const log = createLogger('main'); // gleicher Bereich wie bisher in main.ts – 
 
 /** Ladephase (Bestand: Load-Ordner, *.cs) – nach den Migrationen, vor den Verbindungen; Spieler brauchen die Daten. */
 export const LOAD_STEPS: readonly LoadStep[] = [
-  { name: 'rank-rights', load: (db) => loadRankRights(db) },
   { name: 'admin-ranks-load', optional: true, failMessage: 'Adminränge nicht geladen (Grundränge gelten)', load: async (db) => log.info(`Adminränge: ${await loadAdminRanks(db)} geladen`) }, // ADMINRANG 17.12.2026
+  { name: 'rank-rights', load: (db) => loadRankRights(db) }, // nach admin-ranks-load: Mindestränge sind Rang-IDs (ADMINLEITER)
   { name: 'member-rights', load: async (db) => log.info(`Fraktions-Einzelrechte: ${await loadMemberRights(db)} vergeben`) },
   { name: 'fraction-rank-rights', optional: true, failMessage: 'Fraktions-Rangrechte nicht geladen (Vorgaben gelten)', load: async (db) => log.info(`Fraktions-Rangrechte: ${await loadFractionRankRights(db)} abweichende Schwellen`) }, // FRAKRECHTE 16.12.2026
   // DUTY: offene Dienstabschnitte eines Absturzes mit dem letzten Herzschlag schließen (keine Phantomstunden)

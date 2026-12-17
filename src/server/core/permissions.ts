@@ -1,4 +1,5 @@
 import type { IvPlayer } from './player';
+import { rankIdFor } from './admin-ladder';
 
 /**
  * Objects/Account.cs – getAdminLevel / isTeamVer / isFrakVer.
@@ -13,6 +14,14 @@ export function adminLevel(p: IvPlayer | null | undefined): number {
 export function setAdminLevel(p: IvPlayer, level: number): void {
   p.data.set('adminlevel', level);
   p.setShared('adminRank', level);
+}
+/**
+ * ADMINLEITER 17.12.2026: Rang-ID des Spielers (eigener Rang oder Grundrang seines Levels; 0 = kein Rang).
+ * `adminLevel` bleibt die Vergleichsstufe für feste Abfragen; Rechte prüfen über die Rang-ID (core/admin-ladder.ts).
+ */
+export function adminRankId(p: IvPlayer | null | undefined): number {
+  if (!p) return 0;
+  return rankIdFor(adminLevel(p), Number(p.data.get('adminRankId')) || null);
 }
 
 /** isTeamVer: "teamVer" == 1 (seit OPEN-08 beim Login aus `account.teamver` geladen). */

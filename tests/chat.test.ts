@@ -88,7 +88,7 @@ beforeAll(async () => {
   (await import('../src/server/chat')).registerChatSystem();
   (await import('../src/server/admin/commands')).registerAdminCommands();
   made.admin = addPlayer(1, 'Chef', 'Anna', 'Admin', 7, [0, 0, 0]);
-  made.sup = addPlayer(2, 'Helfer', 'Sam', 'Support', 1, [5, 0, 0]);
+  made.sup = addPlayer(2, 'Helfer', 'Sam', 'Support', 2, [5, 0, 0]); // ADMINLEITER: niedrigster Rang (Einreisebeamter)
   made.user = addPlayer(3, 'Spieler', 'Max', 'Muster', 0, [100, 100, 0]);
 });
 beforeEach(() => {
@@ -150,12 +150,13 @@ describe('Chat-Kern (PLY-07)', () => {
   });
 
   it('/sa ändert Rang online und offline, aber nie über das eigene Level', async () => {
-    await say(1, '/sa max muster 3');
+    // ADMINLEITER 17.12.2026: Zahl = Stufe der Leiter (Stufe 2 = Supporter, Vergleichs-Level 3)
+    await say(1, '/sa max muster 2');
     expect(playerMod.players.find(3)!.data.get('adminlevel')).toBe(3);
     // PLAYERARG 16.12.2026: Update über die Account-ID des gefundenen Ziels (Name oder Accountname)
     expect(executed.at(-2)!.params).toEqual([3, 1, null, made.user!.accountId, 7]); // ADMINRANG: adminRankId NULL = Grundrang
-    await say(1, '/sa max muster 7');
-    expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Level 7+ vergeben.');
+    await say(1, '/sa max muster 6');
+    expect(notes(1).at(-1)!.text).toBe('Nur die Projektleitung kann Manager und höher vergeben.');
     playerMod.players.find(3)!.data.set('adminlevel', 0);
   });
 
@@ -165,7 +166,7 @@ describe('Chat-Kern (PLY-07)', () => {
     executeResult = 0;
     try {
       await say(1, '/sa max muster 99');
-      expect(notes(1).at(-1)!.text).toBe('Ungültiger Rang (Stufe 0–8 oder Rang-ID eines eigenen Rangs, siehe /adminrang liste).');
+      expect(notes(1).at(-1)!.text).toBe('Ungültige Stufe (0–7, siehe /adminrang liste).');
       expect(executed.some((e) => e.sql.startsWith('UPDATE `account`'))).toBe(false);
       await say(1, '/sa niemand 2');
     } finally {

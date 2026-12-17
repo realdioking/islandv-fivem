@@ -1184,15 +1184,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Wiederherstellen → Fraktion wieder da (ohne Mitglieder), Geld/Lager unverändert
 - [ ] Ohne Recht (unter Manager, ohne Fraktionsverwaltung) kein Zugriff; Archivieren erst ab Projektleiter
 
-## 87. Adminränge verwalten (17.12.2026)
+## 87. Adminränge verwalten – Rangleiter (17.12.2026)
 
-- [ ] Server startet mit V120 ohne Fehler (`admin_rank` mit 8 Grundrängen, `account.adminRankId`, `discord_rank_map`)
-- [ ] /settings → Server & Betrieb → Adminränge: Liste der 8 Grundränge; „Rang anlegen“ (Stufe 3, Grün, „Senior Supporter“) → Rang-ID 9
-- [ ] /sa <Name> 9 → Meldung „auf Senior Supporter gesetzt“, Rechte wie Supporter (z. B. kein Moderator-Befehl); /sa <Name> 3 → wieder Supporter
-- [ ] Discord (scharf): Rolle „Senior Supporter“ in Grün im Haupt- und Team-Discord angelegt und vergeben, „Supporter“ entzogen
-- [ ] Grundrang umbenennen → ingame-Name und Discord-Rolle folgen; Farbe ändern → Discord-Rollenfarbe folgt
-- [ ] Archivieren: mit Träger abgelehnt; ohne Träger archiviert, Rolle bleibt auf Discord; Grundrang nicht archivierbar
-- [ ] Nur Projektleiter sieht/nutzt „Adminränge“ bzw. /adminrang; /sa mit archiviertem Rang oder Stufe 8 durch Nicht-Projektleiter abgelehnt
+- [ ] Server startet mit V120 + V121 ohne Fehler; `/adminrang liste`: 7 Einreisebeamter … 1 … Projektleiter oben (Stufe 1 Einreisebeamter … 7 Projektleiter)
+- [ ] Gamedesigner ist kein Rang mehr: /rechte → Zusatzrolle „Gamedesign“ vergeben → Spieler hat die Rechte „ab allen Teamrängen“ (z. B. /goto, /t), aber nicht /kick
+- [ ] /settings → Server & Betrieb → Adminränge → „Rang einfügen“ über Moderator, Farbe Grün, Name „Senior Moderator“ → Stufe 4, Administrator bis Projektleiter je eine Stufe höher
+- [ ] /sa <Name> 4 → „Senior Moderator“; hat alle Moderator-Rechte, keine Administrator-Rechte; Noclip geht (wie Moderator)
+- [ ] /rechte: Auswahl zeigt „Senior Moderator · Stufe 4“; Recht auf „ab Senior Moderator“ stellen → Moderator verliert es, Senior Moderator und höher haben es
+- [ ] Danach weiteren Rang unter „Senior Moderator“ einfügen → Recht bleibt bei „Senior Moderator“ (wandert mit), Stufen stimmen
+- [ ] Archivieren: mit Träger oder mit Recht, das auf ihn zeigt, abgelehnt; sonst archiviert, Ränge darüber rücken herunter; Wiederherstellen mit Platzwahl
+- [ ] /sa: nur unter eigener Stufe, Manager und höher nur Projektleitung; /sa <Name> 0 entfernt den Rang
+- [ ] Discord (scharf): Rolle „Senior Moderator“ in Grün im Haupt- und Team-Discord; Umbenennen/Farbe folgen; Gamedesigner-Rolle kommt über die Zusatzrolle
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

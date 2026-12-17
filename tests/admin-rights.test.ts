@@ -178,7 +178,7 @@ describe('Rechte-Panel (/rechte)', () => {
     expect(rights.rankAllowed('moderation.tban', 2)).toBe(false);
     await fire('rights_setMinRank', 1, 'moderation.tban', 2);
     expect([1, 2, 3, 4, 7].map((r) => rights.rankAllowed('moderation.tban', r))).toEqual([false, true, true, true, true]);
-    expect(logRows().at(-1)!.params[2]).toMatch(/Zeitbann.*von ab .*\(Rang 4\) auf ab Einreisebeamter \(Rang 2\)/);
+    expect(logRows().at(-1)!.params[2]).toMatch(/Zeitbann.*von ab Moderator \(Stufe 3\) auf ab Einreisebeamter \(Stufe 1\)/); // ADMINLEITER: Stufen
     expect(to(1, 'rights_setData')).toHaveLength(1);
     // die Befehlsprüfung (chat/registry canUse → can) nutzt dasselbe Modell
     perm.setAdminLevel(target.player, 3);

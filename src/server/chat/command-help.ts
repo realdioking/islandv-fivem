@@ -2,7 +2,8 @@ import type { Character } from '../character/character';
 import { notify } from '../core/notify';
 import { adminLevelName } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
-import { MAX_RANK, rankAllowed, rightDef } from '../core/rights';
+import { minRankOf, rankAllowed, rightDef } from '../core/rights';
+import { ladderName, ladderRanks, stageOf, TEAM_THRESHOLD_ID } from '../core/admin-ladder';
 import { defineSetting } from '../core/server-settings';
 import {
   COMMAND_HELP_DESC_MAX,
@@ -90,7 +91,8 @@ function descFromRight(right: string | readonly string[] | undefined): string {
 function lowestRank(right: string | readonly string[] | undefined): number | null {
   const keys = asList(right);
   if (keys.length === 0) return null;
-  for (let r = 1; r <= MAX_RANK; r++) if (keys.some((k) => rankAllowed(k, r))) return r;
+  // ADMINLEITER: Leiter von unten; Schwelle „alle Teamränge“ (ID 1) zuerst
+  for (const id of [TEAM_THRESHOLD_ID, ...ladderRanks().map((r) => r.id)]) if (keys.some((k) => (id === TEAM_THRESHOLD_ID ? minRankOf(k) === TEAM_THRESHOLD_ID : rankAllowed(k, id)))) return id;
   return null;
 }
 
@@ -98,7 +100,9 @@ function sectionOf(group: CommandGroup, right: string | readonly string[] | unde
   const base = COMMAND_GROUPS.indexOf(group) * 100;
   if (group !== 'Team') return { section: group, order: base };
   const rank = rankOf(right);
-  return rank === null ? { section: 'Team', order: base + 99 } : { section: `Team · ab Rang ${rank} (${adminLevelName(rank)})`, order: base + rank };
+  if (rank === null) return { section: 'Team', order: base + 99 };
+  if (rank === TEAM_THRESHOLD_ID) return { section: 'Team · alle Teamränge', order: base };
+  return { section: `Team · ab Stufe ${stageOf(rank)} (${ladderName(rank) ?? adminLevelName(rank)})`, order: base + stageOf(rank) };
 }
 
 /**

@@ -3,7 +3,8 @@ import { command } from '../chat/registry';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
-import { adminLevel, adminLevelName, setFrakVer, setTeamVer } from '../core/permissions';
+import { adminLevel, adminLevelName, adminRankId, setFrakVer, setTeamVer } from '../core/permissions';
+import { isLadderRank, ladderName, ladderRanks, OWNER_ID, stageOf, TEAM_THRESHOLD_ID } from '../core/admin-ladder';
 import type { IvPlayer } from '../core/player';
 import { allRights, defaultMinRank, isRole, MAX_RANK, minRankOf, NOBODY_RANK, rightDef, ROLES, setMinRank, type Role } from '../core/rights';
 import { arg } from '../../shared/validation';
@@ -18,9 +19,19 @@ import { logAdmin } from './log';
  * Rang 8 ist fest (hat immer alle Rechte) – so kann sich niemand aus dem Panel aussperren.
  */
 export const RIGHTS_WINDOW = 'RightsPanel';
-const EDITABLE_RANKS = Array.from({ length: MAX_RANK - 1 }, (_, i) => i + 1);
+/**
+ * ADMINLEITER 17.12.2026: wählbare Mindestränge = Rang-IDs in Leiter-Reihenfolge (Projektleiter = „niemand“),
+ * vorne die Schwelle „alle Teamränge + Gamedesigner“ (ID 1). Rechte zeigen auf IDs und wandern beim Einfügen mit.
+ */
+const editableRanks = () => [
+  { rank: TEAM_THRESHOLD_ID, name: 'allen Teamrängen + Gamedesigner' },
+  ...ladderRanks()
+    .filter((r) => r.id !== OWNER_ID)
+    .map((r) => ({ rank: r.id, name: `${r.name} · Stufe ${stageOf(r.id)}` })),
+];
+const rankLabel = (id: number): string => (id === TEAM_THRESHOLD_ID ? 'allen Teamrängen + Gamedesigner' : (ladderName(id) ?? `Rang-ID ${id}`));
 
-const isOwner = (p: IvPlayer) => adminLevel(p) >= MAX_RANK;
+const isOwner = (p: IvPlayer) => adminRankId(p) === OWNER_ID || adminLevel(p) >= MAX_RANK;
 
 function adminName(p: IvPlayer): string {
   const c = characterOf(p);
@@ -49,10 +60,10 @@ async function roleHolders(): Promise<RoleHolder[]> {
 
 export async function panelData(): Promise<string> {
   return JSON.stringify({
-    ranks: EDITABLE_RANKS.map((rank) => ({ rank, name: adminLevelName(rank) })),
+    ranks: editableRanks(),
     /** RIGHTS: Mindestrang 8 = „niemand“ (nur Projektleiter) */
     nobodyRank: NOBODY_RANK,
-    ownerName: adminLevelName(MAX_RANK),
+    ownerName: ladderName(OWNER_ID) ?? adminLevelName(MAX_RANK),
     rights: allRights().map((d) => ({
       key: d.key,
       label: d.label,
@@ -70,7 +81,7 @@ async function refresh(p: IvPlayer): Promise<void> {
   p.triggerEvent('rights_setData', await panelData());
 }
 
-const rankText = (rank: number): string => (rank >= NOBODY_RANK ? 'niemand (nur Projektleiter)' : `ab ${adminLevelName(rank)} (Rang ${rank})`);
+const rankText = (rank: number): string => (rank === NOBODY_RANK ? 'niemand (nur Projektleiter)' : rank === TEAM_THRESHOLD_ID ? `ab ${rankLabel(rank)}` : `ab ${rankLabel(rank)} (Stufe ${stageOf(rank)})`);
 
 /**
  * RIGHTS (Welle 4, 14.12.2026): Mindestrang eines Rechts setzen (nur Rang 8). Ersetzt die Häkchen je Rang
@@ -79,7 +90,7 @@ const rankText = (rank: number): string => (rank >= NOBODY_RANK ? 'niemand (nur 
 export async function setRightMinRank(p: IvPlayer, key: string, minRank: number): Promise<void> {
   if (!isOwner(p)) return;
   const def = rightDef(key);
-  if (!def || !Number.isInteger(minRank) || minRank < 1 || minRank > NOBODY_RANK) return;
+  if (!def || !Number.isInteger(minRank) || (minRank !== TEAM_THRESHOLD_ID && !isLadderRank(minRank))) return;
   const before = minRankOf(key);
   if (before === minRank) return refresh(p);
   await setMinRank(db(), key, minRank, p.accountId);
@@ -136,7 +147,7 @@ export function registerRightsPanel(): void {
     p.triggerEvent('window_show', RIGHTS_WINDOW, await panelData());
   });
   // RIGHTS 14.12.2026: Mindestrang je Recht statt Häkchen je Rang (ersetzt rights_toggle / rights_resetRank)
-  onClient('rights_setMinRank', [arg.str(64, 1), arg.int(1, NOBODY_RANK)] as const, setRightMinRank);
+  onClient('rights_setMinRank', [arg.str(64, 1), arg.int(1, 1_000_000)] as const, setRightMinRank); // Rang-ID (ADMINLEITER)
   onClient('rights_reset', [arg.str(64, 1)] as const, (p, key) => resetToDefault(p, 'right', key));
   onClient('rights_resetCategory', [arg.str(64, 1)] as const, (p, category) => resetToDefault(p, 'category', category));
   onClient('rights_role', [arg.str(64, 1), arg.str(32, 1), arg.bool()] as const, async (p, target, role, grant) => {

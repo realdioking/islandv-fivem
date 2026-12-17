@@ -1,10 +1,11 @@
 import { type Character } from '../../character/character';
 import { hooks } from '../../core/hooks';
-import { adminRankName, resolveRankArg } from '../ranks';
+import { adminRankName, resolveStageArg } from '../ranks';
+import { ladderName, OWNER_ID, stageOf } from '../../core/admin-ladder';
 import { findPlayer, resolveTargetArgs, selfTarget, takeOnlinePlayer, type TargetRef } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { adminLevel, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
+import { adminLevel, adminRankId, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
 import { players, type IvPlayer } from '../../core/player';
 import { characterOf } from '../../character/character';
 import { parseDbDate, toDbDateTime } from '../../../shared/datetime';
@@ -13,12 +14,15 @@ import { liftSuspension, loadSuspensionTarget } from '../../fraction/suspension'
 import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
-import { can, defineRights, MAX_RANK } from '../../core/rights';
+import { can, defineRights } from '../../core/rights';
 import { applyDutyStatus, fractionById, releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
 import { announceRankChange } from '../../fraction/rank-names';
 import { memberCap, memberCapState, memberCapText } from '../../fraction/member-cap';
 import { actorOf, releaseServiceIdentity } from '../../fraction/service-identity';
+
+/** Manager (Grundrang-ID 7): ab hier vergibt nur die Projektleitung */
+const MANAGER_ID = 7;
 
 const R = defineRights('Team', {
   setRank: { label: '/sa – Adminrang setzen (Rang 7+ vergibt nur die Projektleitung)', minRank: 7, roles: ['teamver'] },
@@ -49,25 +53,25 @@ export function registerRightsCommands(): void {
     const found = await resolveTargetArgs(check);
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
     const ref = found.target;
-    const rankArg = tryInt(check[1 + ref.used]);
-    if (rankArg === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Level 0–8 | Rang-ID]');
-    // ADMINRANG 17.12.2026: ab 9 = eigener Rang (Name/Farbe auf einer Stufe 1–7); alle Prüfungen laufen über die Stufe
-    const resolved = resolveRankArg(rankArg);
+    const stageArg = tryInt(check[1 + ref.used]);
+    if (stageArg === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Stufe] (0 = kein Rang, Stufen: /adminrang liste)');
+    // ADMINLEITER 17.12.2026: Zahl = Stufe in der Rangleiter (rückt beim Einfügen eines Rangs mit); geprüft wird über
+    // die Stufe, gespeichert Vergleichs-Level (adminLevel) + Rang-ID (adminRankId, NULL bei Grundrängen)
+    const resolved = resolveStageArg(stageArg);
     if ('error' in resolved) return notify(p, 'red', 'Fehler', resolved.error);
-    const newLevel = resolved.level;
-    const newRankId = resolved.rankId;
-    if (newLevel >= 7 && myLevel < 8) return notify(p, 'red', 'Fehler', 'Nur die Projektleitung kann Level 7+ vergeben.');
-    // Audit 12.12.2026: nie negativ und (außer Projektleitung) nur unter den eigenen Rang
-    // Gesamtprüfung 13.12.2026: auch nach oben begrenzt (/sa Name 99 setzte einen Rang über der Projektleitung)
-    if (newLevel < 0 || newLevel > MAX_RANK) return notify(p, 'red', 'Fehler', `Ungültiges Level (0–${MAX_RANK}).`);
-    if (myLevel < 8 && newLevel >= myLevel) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
+    const { level: newLevel, rankId: newRankId, stage: newStage } = resolved;
+    const myStage = stageOf(adminRankId(p));
+    const owner = adminRankId(p) === OWNER_ID;
+    if (!owner && newStage >= stageOf(MANAGER_ID)) return notify(p, 'red', 'Fehler', `Nur die Projektleitung kann ${ladderName(MANAGER_ID) ?? 'Manager'} und höher vergeben.`);
+    // Audit 12.12.2026: (außer Projektleitung) nur unter den eigenen Rang
+    if (!owner && newStage >= myStage) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
 
     const isInTeam = newLevel >= 1 ? 1 : 0;
-    const rankName = adminRankName(newLevel, newRankId);
+    const rankName = newStage === 0 ? 'Spieler' : adminRankName(newLevel, newRankId);
     let foundOnline = false;
     const target = playerOfRef(ref);
     if (target) {
-      if (adminLevel(target) >= myLevel && myLevel < MAX_RANK) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
+      if (!owner && stageOf(adminRankId(target)) >= myStage && adminRankId(target) !== 0) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
       setAdminLevel(target, newLevel);
       target.data.set('adminRankId', newRankId);
       notify(target, 'blue', 'Team', `Dein Rang wurde von ${p.accountName ?? ''} auf ${rankName} gesetzt.`);
@@ -75,14 +79,15 @@ export function registerRightsCommands(): void {
     }
     // Gesamtprüfung 13.12.2026: DB-Bedingung wie die Online-Prüfung (Projektleitung darf jeden Rang ändern) – sonst
     // änderte /sa bei einem Rang-8-Ziel nur den Speicher und meldete Erfolg; ohne Treffer wird das gemeldet
-    const pl = myLevel >= MAX_RANK;
+    // offline: Vergleich über das Vergleichs-Level (bei eigenen Rängen auf gleicher Vergleichsstufe eher zu streng)
+    const pl = owner;
     const affected = (
       await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ?, `adminRankId` = ? WHERE `id` = ?' + (pl ? '' : ' AND `adminLevel` < ?'), pl ? [newLevel, isInTeam, newRankId, ref.accountId] : [newLevel, isInTeam, newRankId, ref.accountId, myLevel])
     ).affectedRows;
     const label = ref.displayName;
     if (!foundOnline && affected === 0) return notify(p, 'red', 'Team', `${label}: nicht geändert (nicht gefunden, Rang bereits gesetzt oder zu hoher Rang).`);
     notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline'}).`);
-    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${newLevel}${newRankId ? ` (${rankName}, Rang ${newRankId})` : ''} gesetzt.`, true);
+    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${rankName} (Stufe ${newStage}${newRankId ? `, Rang-ID ${newRankId}` : ''}) gesetzt.`, true);
   });
 
   // /settv – Team-Verwaltung

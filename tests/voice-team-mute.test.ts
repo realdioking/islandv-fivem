@@ -102,8 +102,8 @@ beforeAll(async () => {
     adminLevels[p.accountId] = level;
     return c;
   };
-  sup = mk(1, 'Sara', 'Support', 1);
-  sup2 = mk(2, 'Sven', 'Support', 1);
+  sup = mk(1, 'Sara', 'Support', 2); // ADMINLEITER: niedrigster Rang (Einreisebeamter)
+  sup2 = mk(2, 'Sven', 'Support', 2);
   mod = mk(3, 'Mona', 'Mod', 4);
   pl = mk(4, 'Paul', 'Spieler', 0);
 });
@@ -117,7 +117,7 @@ beforeEach(() => {
 describe('Recht voice.teammute', () => {
   it('ist angemeldet: Standard ab Rang 1, im Rechte-Panel als Mindestrang einstellbar, in /befehle (Team)', () => {
     expect(rights.rightDef('voice.teammute')).toMatchObject({ minRank: 1, category: 'Voice' });
-    expect([0, 1, 7].map((r) => rights.rankAllowed('voice.teammute', r))).toEqual([false, true, true]);
+    expect([0, 2, 7].map((r) => rights.rankAllowed('voice.teammute', r))).toEqual([false, true, true]);
     for (const n of ['/vmute', '/vunmute', '/vmutes']) {
       expect(registry.commandMeta(n)).toMatchObject({ group: 'Team', right: 'voice.teammute' });
       expect(registry.canUse(pl.player, pl, n)).toBe(false);
@@ -126,7 +126,8 @@ describe('Recht voice.teammute', () => {
   });
 
   it('Mindestrang 2 im Panel → Rang 1 darf nicht mehr (sofort)', async () => {
-    await rights.setMinRank(fakeDb, 'voice.teammute', 2);
+    // ADMINLEITER: niedrigster Rang ist Einreisebeamter (ID 2); Mindestrang Supporter (ID 3) sperrt ihn aus
+    await rights.setMinRank(fakeDb, 'voice.teammute', 3);
     await run(sup, '/vmute 4 5 Test');
     expect(lastNote(1)).toMatch(/keine Berechtigung/);
     expect(mutes).toHaveLength(0);
@@ -137,7 +138,7 @@ describe('Recht voice.teammute', () => {
 describe('/vmute', () => {
   it('per Spieler-ID: Mumble-Mute, State-Bag, HUD mit Restzeit, Nachricht mit Grund, Admin-Log', async () => {
     await run(sup, '/vmute 4 10 Störgeräusche im Funk');
-    expect(mutes[0]).toMatchObject({ account_id: 40, admin_account: 10, admin_rank: 1, reason: 'Störgeräusche im Funk' });
+    expect(mutes[0]).toMatchObject({ account_id: 40, admin_account: 10, admin_rank: 2, reason: 'Störgeräusche im Funk' });
     expect(mumble.get(4)).toBe(true);
     expect(pl.player.serverShared('voiceMuted')).toBe(true);
     expect(to(4, 'stats_voiceMuted').at(-1)!.args).toEqual([true, 600]);

@@ -494,24 +494,35 @@ Reihenfolge Fraktionen → Adminränge → Website/UCP → ACP → GOV.
 Archivierung einer großen Fraktion kann die Massen-Entzug-Sperre (ADR-045) greifen; dann Rollen von Hand entziehen oder
 den Abgleich einmal mit Blick ins Journal laufen lassen.
 
-## ADR-047 · Adminränge verwalten: eigene Ränge auf festen Rechte-Stufen (17.12.2026)
+## ADR-047 · Adminränge als Rangleiter: einfügen, Stufen rücken, Rechte wandern mit (17.12.2026)
 
-**Anlass (Betreiber):** Adminränge per /settings bzw. ACP bearbeiten, ein neuer Rang bekommt „auch da eine neue Rolle in
-Team und Main Discord“. Löschen von Adminrängen „sollte doch nicht funktionieren … das gesamte System soll sicher sein“.
-Danach: „Ne mach weiter“.
+**Anlass (Betreiber):** Adminränge per /settings bzw. ACP bearbeiten, ein neuer Rang bekommt eine Rolle in Team- und
+Haupt-Discord, und Löschen darf nicht funktionieren. Danach: „Gamedesigner soll kein Adminrang sein sondern Zusatzrang wie
+frakver, teamver … neue Adminränge eigene Stufen bekommen und man auswählen kann wo sie zwischen gepackt werden … die
+Ränge die hoch gehen verschieben sich um eine Stufe hoch und die Rechtkopplung soll das mitmachen“.
 
 **Entscheidung:**
-- Die Rechte hängen weiter nur an der **Stufe** 0–8 (`account.adminLevel`, rund 280 Mindestrang-Rechte, Vererbung nach
-  oben, ADR „RIGHTS“). Ein Rang zwischen zwei Stufen würde alle Schwellen verschieben, deshalb nicht. Ein eigener Rang ist
-  ein Name und eine Farbe auf einer Stufe 1–7. Die Stufe 8 (Projektleitung) bleibt einmalig, und kein bestehendes Recht
-  ändert sich.
-- V120: `admin_rank` (Grundränge 1–8 mit id = Stufe, eigene ab id 9), `account.adminRankId` (NULL = Grundrang),
-  `discord_rank_map`. Der Grundrang 1 heißt jetzt einheitlich „Gamedesigner“ (wie die Discord-Rolle).
-- Vergabe über /sa: 0–8 = Stufe, ab 9 = eigener Rang. Es gelten dieselben Schutzregeln (nur unter dem eigenen Rang, 7+ nur
-  durch die Projektleitung).
-- Grundränge: umbenennen und umfärben, archivieren nie. Eigene Ränge: archivieren nur ohne Träger, wiederherstellen
-  jederzeit. Gelöscht wird nie. Verwalten darf nur die Projektleitung (`admin.ranks`, fest Rang 8).
-- Discord: Der Bot legt im Haupt- und Team-Discord je Rang eine Rolle an (eigene in ihrer Farbe) oder übernimmt eine
-  vorhandene. Umbenennung und im Spiel geänderte Farbe folgen. Archivierte Ränge werden entzogen, die Rolle bleibt.
-  Einreisebeamter entsteht jetzt über diesen Weg.
-- ACP ruft später dieselben Funktionen (admin/ranks.ts) über den Spielserver auf.
+- **Rangleiter** (core/admin-ladder.ts): Jeder Rang hat eine feste ID und eine Stufe (`admin_rank.position`, V121).
+  - Grundränge behalten die IDs ihrer alten Level: 2 Einreisebeamter … 8 Projektleiter.
+  - Eigene Ränge bekommen IDs ab 9.
+  - Ein neuer Rang wird „über Rang X“ eingefügt, alle Stufen darüber rücken eins hoch.
+  - Der Projektleiter steht immer oben und bleibt einmalig.
+- **Rechte über Rang-IDs:** Mindestränge (Code-Standard und `admin_right_min_rank`) sind Rang-IDs, verglichen wird die
+  Stufe. Wer ein Recht „ab Senior Moderator“ setzt, behält diese Kopplung, wenn darunter oder darüber eingefügt wird.
+  Die bisherigen Werte 1–8 sind bereits IDs, deshalb ist keine Umrechnung nötig.
+- **Gamedesigner** ist eine Zusatzrolle (`account_roles.gamedesign`). ID 1 ist keine Stufe mehr, sondern die Schwelle
+  „alle Teamränge + Gamedesigner“ (der bisherige Mindestrang 1). So behalten Gamedesigner genau ihre bisherigen Rechte.
+  V121 stellt Accounts mit Level 1 um (Sicherung in `mig121_gamedesign_backup`).
+- **Vergleichs-Level:** `account.adminLevel` bleibt als „höchster Grundrang ≤ eigener Rang“ bestehen. Damit behalten
+  feste Abfragen (`adminLevel >= 6`, Noclip ab 4 im Client, Discord-Ausnahme ab 6) ihre Bedeutung, auch bei eigenen
+  Rängen. Der eigene Rang steht in `account.adminRankId`.
+- **/sa <Ziel> <Stufe>:** Es gelten dieselben Schutzregeln, geprüft über die Stufe (nur unter der eigenen, Manager und
+  höher nur durch die Projektleitung). Offline vergleicht die DB-Bedingung das Vergleichs-Level; bei eigenen Rängen auf
+  derselben Vergleichsstufe ist das eher zu streng, nie zu locker.
+- **Nie löschen:** Grundränge lassen sich nur umbenennen und umfärben. Eigene Ränge lassen sich nur archivieren, wenn sie
+  niemand trägt und kein Recht auf sie zeigt; dann rücken die Stufen darüber herunter. Wiederherstellen geht mit Platzwahl.
+  Verwalten darf nur die Projektleitung.
+- **Discord:** eine Rolle je Rang im Haupt- und Team-Discord (`discord_rank_map`); Umbenennung und Farbe folgen,
+  archivierte Ränge werden entzogen. Gamedesigner kommt über die Zusatzrolle.
+- **ACP:** ruft später dieselben Funktionen (admin/ranks.ts) über den Spielserver auf.
+- **Bewusste Vereinfachung:** Rangvergleiche zwischen zwei Personen, also Ziele wie bei /kick oder /vmute und das Aufheben eines Mutes, nutzen weiter das Vergleichs-Level. Ein eigener Rang zählt dort wie der Grundrang direkt unter ihm. Rechte (can) nutzen dagegen die genaue Stufe.

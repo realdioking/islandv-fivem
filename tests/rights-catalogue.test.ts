@@ -46,8 +46,9 @@ const player = (rank: number, extra: Record<string, unknown> = {}) => {
   return { data } as unknown as IvPlayer;
 };
 /** Ränge 0–8, denen ein Recht standardmäßig zusteht */
-const ranksWith = (key: string) => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((r) => R.can(player(r), key));
-const from = (n: number) => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((r) => r >= n);
+// ADMINLEITER 17.12.2026: Level 1 ist kein Adminrang mehr (Gamedesigner = Zusatzrolle); Mindestrang 1 = alle Teamränge
+const ranksWith = (key: string) => [0, 2, 3, 4, 5, 6, 7, 8].filter((r) => R.can(player(r), key));
+const from = (n: number) => [2, 3, 4, 5, 6, 7, 8].filter((r) => r >= n);
 
 function filesWithRights(dir: string): string[] {
   const out: string[] = [];
@@ -152,6 +153,9 @@ describe('Rechtekatalog', () => {
     expect(R.can(player(0, { frakVer: 1 }), 'fraktionen.remfs')).toBe(true);
     expect(R.can(player(0, { roles: ['gamedesign'] }), 'bauen.createshop')).toBe(true);
     expect(R.can(player(0, { roles: ['gamedesign'] }), 'bauen.refreshvehicles')).toBe(false);
+    // ADMINLEITER: Gamedesigner (Zusatzrolle) behält alle Rechte „ab Team“ (bisher Adminrang 1), aber nicht mehr
+    expect(R.can(player(0, { roles: ['gamedesign'] }), 'teleport.goto')).toBe(true);
+    expect(R.can(player(0, { roles: ['gamedesign'] }), 'moderation.kick')).toBe(false);
     expect(R.can(player(0, { roles: ['eventver'] }), 'events.event')).toBe(true);
     expect(R.can(player(6, { roles: ['eventver'] }), 'moderation.kick')).toBe(true);
     expect(R.can(player(2, { roles: ['eventver'] }), 'moderation.kick')).toBe(false);

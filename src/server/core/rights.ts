@@ -1,6 +1,7 @@
 import { createLogger } from './logger';
 import type { Queryable } from './db';
-import { adminLevel, isFrakVer, isTeamVer } from './permissions';
+import { adminRankId, isFrakVer, isTeamVer } from './permissions';
+import { isLadderRank, OWNER_ID, ownerPos, stageOf, TEAM_THRESHOLD_ID } from './admin-ladder';
 import type { IvPlayer } from './player';
 
 /**
@@ -87,22 +88,28 @@ export function minRankOf(key: string): number {
   return minRanks.get(key) ?? defaultMinRank(def);
 }
 
+/**
+ * ADMINLEITER 17.12.2026: Ränge und Mindestränge sind Rang-IDs; verglichen wird ihre Stufe in der Leiter
+ * (core/admin-ladder.ts). Mindestrang 1 = „alle Teamränge“ (+ Zusatzrolle Gamedesigner, siehe can).
+ */
+const stageAllowed = (rankId: number, minRankId: number): boolean => {
+  if (rankId <= 0 || !isLadderRank(rankId)) return false;
+  if (rankId === OWNER_ID || stageOf(rankId) >= ownerPos()) return true;
+  return stageOf(rankId) >= stageOf(minRankId);
+};
+
 export function defaultAllowed(def: RightDef, rank: number): boolean {
-  if (rank >= MAX_RANK) return true;
-  if (rank <= 0) return false;
-  return rank >= defaultMinRank(def);
+  return stageAllowed(rank, defaultMinRank(def));
 }
 
-/** Darf ein Rang das Recht? Rang ≥ Mindestrang (höhere Ränge erben), Rang 8 immer, Rang 0 nie */
+/** Darf ein Rang (ID) das Recht? Stufe ≥ Stufe des Mindestrangs (höhere erben), Projektleiter immer, kein Rang nie */
 export function rankAllowed(key: string, rank: number): boolean {
   const def = defs.get(key);
   if (!def) {
     log.warn(`Unbekanntes Recht abgefragt: ${key}`);
-    return rank >= MAX_RANK;
+    return rank === OWNER_ID;
   }
-  if (rank >= MAX_RANK) return true;
-  if (rank <= 0) return false;
-  return rank >= minRankOf(key);
+  return stageAllowed(rank, minRankOf(key));
 }
 
 /** Zusatzrollen eines Spielers (beim Login geladen) */
@@ -121,9 +128,11 @@ export function hasRole(p: IvPlayer | null | undefined, role: Role): boolean {
 /** Zentrale Prüfung: Rang laut Häkchen oder eine Zusatzrolle, die das Recht gibt */
 export function can(p: IvPlayer | null | undefined, key: string): boolean {
   if (!p) return false;
-  if (rankAllowed(key, adminLevel(p))) return true;
+  if (rankAllowed(key, adminRankId(p))) return true;
   const roles = defs.get(key)?.roles;
-  return !!roles && roles.some((r) => hasRole(p, r));
+  if (roles && roles.some((r) => hasRole(p, r))) return true;
+  // ADMINLEITER: Gamedesigner (Zusatzrolle, bisher Adminrang 1) hat alle Rechte „ab Team“ wie zuvor
+  return defs.has(key) && minRankOf(key) === TEAM_THRESHOLD_ID && hasRole(p, 'gamedesign');
 }
 
 /* ---------- Datenbank ---------- */
@@ -137,7 +146,7 @@ export async function loadRankRights(q: Queryable): Promise<void> {
   minRanks.clear();
   for (const r of rows) {
     const rank = Number(r.min_rank);
-    if (Number.isInteger(rank) && rank >= 1 && rank <= MAX_RANK) minRanks.set(String(r.right_key), rank);
+    if (Number.isInteger(rank) && (rank === TEAM_THRESHOLD_ID || isLadderRank(rank))) minRanks.set(String(r.right_key), rank); // Rang-ID (ADMINLEITER)
     else log.warn(`Ungültiger Mindestrang ${String(r.min_rank)} für ${String(r.right_key)} ignoriert`);
   }
   log.info(`Rechte geladen (${defs.size} Rechte, ${minRanks.size} abweichende Mindestränge)`);
@@ -151,7 +160,7 @@ export async function loadRankRights(q: Queryable): Promise<void> {
 export async function setMinRank(q: Queryable, key: string, minRank: number, changedBy: number | null = null): Promise<void> {
   const def = defs.get(key);
   if (!def) throw new Error(`Unbekanntes Recht ${key}`);
-  if (!Number.isInteger(minRank) || minRank < 1 || minRank > MAX_RANK) throw new Error(`Mindestrang ${minRank} ist ungültig`);
+  if (!Number.isInteger(minRank) || (minRank !== TEAM_THRESHOLD_ID && !isLadderRank(minRank))) throw new Error(`Mindestrang ${minRank} ist ungültig`);
   if (minRank === defaultMinRank(def)) {
     await q.execute('DELETE FROM `admin_right_min_rank` WHERE `right_key` = ?', [key]);
     minRanks.delete(key);

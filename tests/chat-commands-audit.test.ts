@@ -166,7 +166,8 @@ beforeAll(async () => {
     C[key] = c;
   };
   mk('Spieler', 1, 0);
-  mk('Gd', 2, 1);
+  mk('Gd', 2, 0); // ADMINLEITER 17.12.2026: Gamedesigner = Zusatzrolle (Rechte „ab allen Teamrängen“), kein Adminrang
+  players.get(2).data.set('roles', ['gamedesign']);
   mk('Sup', 3, 3, { aduty: true });
   mk('Mod', 4, 4);
   mk('Admin', 5, 5);

@@ -20,7 +20,7 @@ import { isBadFraction, PUBLIC_SERVICE_FRACTIONS } from '../../shared/fractions'
 
 /** Ingame-Adminränge (core/permissions.ts adminLevelName) → Discord-Rollenname */
 export const RANK_ROLE_NAMES: Readonly<Record<number, string>> = {
-  1: 'Gamedesigner',
+  // ADMINLEITER 17.12.2026: Gamedesigner ist kein Adminrang mehr, sondern Zusatzrolle (EXTRA_ROLE_NAMES.gamedesign)
   2: 'Einreisebeamter',
   3: 'Supporter',
   4: 'Moderator',
@@ -52,23 +52,25 @@ export const CREATE_IF_MISSING: readonly string[] = ['Eventverwaltung'];
 
 /**
  * ADMINRANG 17.12.2026: Adminränge aus `admin_rank` (V120). Grundränge 1–8 (builtin) plus eigene Ränge mit Name, Farbe und
- * Rechte-Stufe (level 1–7). Ohne Tabelle gelten die Grundränge (RANK_ROLE_NAMES).
+ * Stufe in der Leiter (ADMINLEITER, core/admin-ladder.ts). Ohne Tabelle gelten die Grundränge (RANK_ROLE_NAMES).
  */
 export interface RankInfo {
   id: number;
   name: string;
-  level: number;
+  /** Stufe in der Leiter (nur Anzeige) */
+  position?: number | null;
   color?: number;
   archived?: boolean;
   builtin?: boolean;
 }
-export const BUILTIN_RANKS: readonly RankInfo[] = Object.entries(RANK_ROLE_NAMES).map(([l, name]) => ({ id: Number(l), name, level: Number(l), builtin: true }));
+export const BUILTIN_RANKS: readonly RankInfo[] = Object.entries(RANK_ROLE_NAMES).map(([l, name], i) => ({ id: Number(l), name, position: i + 1, builtin: true }));
 
 /** Rangname eines Accounts: eigener Rang (aktiv) vor Grundrang seiner Stufe */
 export function rankNameOf(a: Pick<AccountState, 'adminLevel' | 'rankId'>, ranks: readonly RankInfo[]): string | undefined {
   if (a.adminLevel < 1) return undefined;
-  const own = a.rankId ? ranks.find((r) => r.id === a.rankId && !r.archived && r.level === a.adminLevel) : undefined;
-  return (own ?? ranks.find((r) => r.builtin && r.level === a.adminLevel))?.name ?? RANK_ROLE_NAMES[a.adminLevel];
+  // eigener Rang (aktiv) vor Grundrang seines Vergleichs-Levels (Grundrang-ID = Level)
+  const own = a.rankId ? ranks.find((r) => r.id === a.rankId && !r.archived) : undefined;
+  return (own ?? ranks.find((r) => r.builtin && !r.archived && r.id === a.adminLevel))?.name ?? RANK_ROLE_NAMES[a.adminLevel];
 }
 
 export type GuildKind = 'main' | 'team' | 'faction';

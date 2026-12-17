@@ -194,12 +194,12 @@ describe('CMDS – /befehle zeigt nur erlaubte Befehle', () => {
   });
 
   it('Adminrang 1 sieht Rang-1-Befehle, aber keine Rang-2/3-Befehle', () => {
-    const p = player(1);
+    const p = player(2); // ADMINLEITER: niedrigster Rang (Einreisebeamter) – Level 1 ist kein Adminrang mehr
     const n = names(p, char(p));
     for (const x of ['/aduty', '/t', '/togglechat', '/goto', '/gethere', '/back', '/aveh', '/hypotheken', '/gotohouse']) expect(n.has(x), x).toBe(true);
     for (const x of ['/kick', '/w', '/veh', '/heal', '/ban', '/a', '/ev']) expect(n.has(x), x).toBe(false);
     const team = H.helpEntries(p, char(p)).filter((e) => e.group === 'Team');
-    expect(new Set(team.map((e) => e.section))).toEqual(new Set(['Team · ab Rang 1 (Gamedesigner)']));
+    expect(new Set(team.map((e) => e.section))).toEqual(new Set(['Team · alle Teamränge']));
   });
 
   it('Adminrang 3 sieht Rang-1- und Rang-3-Befehle gruppiert nach Rang, nicht Rang 4', () => {
@@ -208,15 +208,15 @@ describe('CMDS – /befehle zeigt nur erlaubte Befehle', () => {
     for (const x of ['/t', '/kick', '/w', '/veh', '/acinfo', '/warn']) expect(n.has(x), x).toBe(true);
     for (const x of ['/ban', '/heal', '/tban']) expect(n.has(x), x).toBe(false);
     const sections = [...new Set(H.helpEntries(p, char(p)).filter((e) => e.group === 'Team').map((e) => e.section))];
-    expect(sections).toEqual(['Team · ab Rang 1 (Gamedesigner)', 'Team · ab Rang 3 (Supporter)']);
+    expect(sections).toEqual(['Team · alle Teamränge', 'Team · ab Stufe 2 (Supporter)']);
   });
 
   it('Mindestrang im Rechte-Panel wirkt sofort (Rang 1 bekommt /kick)', async () => {
     await RT.loadRankRights({ query: async () => [{ right_key: 'moderation.kick', min_rank: 1 }] } as never); // RIGHTS 14.12.2026: Mindestrang statt Häkchen
-    const p = player(1);
+    const p = player(2);
     expect(names(p, char(p)).has('/kick')).toBe(true);
     // Gruppe richtet sich nach dem niedrigsten Rang mit dem Recht
-    expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · ab Rang 1 (Gamedesigner)');
+    expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · alle Teamränge');
   });
 
   it('Rang 8 sieht alle nicht versteckten Befehle außer exakten Rang-7-Befehlen und Testserver', () => {
@@ -273,7 +273,7 @@ describe('CMDS – Seiten und Suchwort', () => {
   const entries = Array.from({ length: 11 }, (_, i) => ({
     name: `/b${i}`,
     group: 'Allgemein' as const,
-    section: i < 6 ? 'Allgemein' : 'Team · ab Rang 1 (Gamedesigner)',
+    section: i < 6 ? 'Allgemein' : 'Team · alle Teamränge',
     order: i < 6 ? 0 : 401,
     usage: `/b${i}`,
     desc: i === 3 ? 'Spieler heilen' : `Beschreibung ${i}`,
@@ -283,7 +283,7 @@ describe('CMDS – Seiten und Suchwort', () => {
     expect(p1).toMatchObject({ page: 1, pages: 2, total: 11 });
     expect(p1.sections.map((s) => [s.title, s.lines.length])).toEqual([
       ['Allgemein', 6],
-      ['Team · ab Rang 1 (Gamedesigner)', 2],
+      ['Team · alle Teamränge', 2],
     ]);
     expect(H.helpPage(entries, '', 2, 8).sections[0]!.lines).toHaveLength(3);
     expect(H.helpPage(entries, '', 99, 8).page).toBe(2); // über das Ende → letzte Seite
@@ -334,7 +334,7 @@ describe('CMDS – Sperre vor der Ausführung und /befehle im Chat', () => {
     const admin = player(3);
     await handleChat({ p: admin, c: char(admin), message: '/befehle kick' });
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.header).toBe('Befehle „kick“ 1/1 · Team · ab Rang 3 (Supporter)');
+    expect(notes[0]!.header).toBe('Befehle „kick“ 1/1 · Team · ab Stufe 2 (Supporter)');
     expect(notes[0]!.text).toBe('/kick <Vorname Nachname|Accountname> <Grund> – Spieler kicken');
     expect(opened).toEqual([]);
   });
@@ -373,7 +373,7 @@ describe('CMDSUI – /befehle öffnet das Fenster mit der erlaubten Liste', () =
     const groups = [...new Set(d.sections.map((s) => s.group))];
     expect(groups).toEqual(R.COMMAND_GROUPS.filter((g) => groups.includes(g)));
     expect(groups).toEqual(expect.arrayContaining(['Allgemein', 'Fraktion', 'Team']));
-    expect(d.sections.filter((s) => s.group === 'Team').map((s) => s.title)).toEqual(['Team · ab Rang 1 (Gamedesigner)', 'Team · ab Rang 3 (Supporter)']);
+    expect(d.sections.filter((s) => s.group === 'Team').map((s) => s.title)).toEqual(['Team · alle Teamränge', 'Team · ab Stufe 2 (Supporter)']);
     // jede Überschrift genau einmal (zusammenhängend)
     expect(new Set(d.sections.map((s) => s.title)).size).toBe(d.sections.length);
     const all = flat(d);
@@ -438,8 +438,10 @@ describe('CMDSUI – /befehle öffnet das Fenster mit der erlaubten Liste', () =
 
 describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem Katalog', () => {
   let adminLevelName: (r: number) => string;
+  let AL: typeof import('../src/server/core/admin-ladder');
   beforeAll(async () => {
     ({ adminLevelName } = await import('../src/server/core/permissions'));
+    AL = await import('../src/server/core/admin-ladder');
   });
   const descOf = (right: string | readonly string[] | undefined): string => {
     const first = right === undefined ? '' : typeof right === 'string' ? right : right[0] ?? '';
@@ -452,7 +454,8 @@ describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem 
     const lowest = (right: string | readonly string[] | undefined): number | null => {
       const keys = right === undefined ? [] : typeof right === 'string' ? [right] : right;
       if (keys.length === 0) return null;
-      for (let r = 1; r <= RT.MAX_RANK; r++) if (keys.some((k) => RT.rankAllowed(k, r))) return r;
+      // ADMINLEITER 17.12.2026: Schwelle „alle Teamränge“ (ID 1), dann die Leiter von unten
+      for (const id of [AL.TEAM_THRESHOLD_ID, ...AL.ladderRanks().map((r) => r.id)]) if (keys.some((k) => (id === AL.TEAM_THRESHOLD_ID ? RT.minRankOf(k) === id : RT.rankAllowed(k, id)))) return id;
       return null;
     };
     const out: { name: string; order: number; section: string; usage: string; desc: string }[] = [];
@@ -460,7 +463,7 @@ describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem 
       const group = meta?.group ?? 'Allgemein';
       const base = R.COMMAND_GROUPS.indexOf(group) * 100;
       const rank = group === 'Team' ? lowest(right) : null;
-      const sec = group !== 'Team' ? { section: group, order: base } : rank === null ? { section: 'Team', order: base + 99 } : { section: `Team · ab Rang ${rank} (${adminLevelName(rank)})`, order: base + rank };
+      const sec = group !== 'Team' ? { section: group, order: base } : rank === null ? { section: 'Team', order: base + 99 } : rank === AL.TEAM_THRESHOLD_ID ? { section: 'Team · alle Teamränge', order: base } : { section: `Team · ab Stufe ${AL.stageOf(rank)} (${AL.ladderName(rank) ?? adminLevelName(rank)})`, order: base + AL.stageOf(rank) };
       out.push({ name, ...sec, usage, desc });
     };
     for (const name of R.registeredCommands()) {
@@ -474,7 +477,7 @@ describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem 
   it('gleiche Liste wie die bisherige Berechnung (Rang 0, 1, 3, 8, Rolle Eventverwaltung, Fraktion im Dienst)', () => {
     const cases: [IvPlayer, Partial<Character>][] = [
       [player(0), {}],
-      [player(1), {}],
+      [player(2), {}],
       [player(3), {}],
       [player(8), { aduty: true }],
       [player(0, ['eventver']), {}],
@@ -489,12 +492,12 @@ describe('Gesamtprüfung 13.12.2026 (Perf.): /befehle mit zwischengespeichertem 
   });
   it('Katalog wird nur bei neuen Befehlen neu aufgebaut; Rechte-Häkchen wirken weiter sofort', async () => {
     H.resetHelpCatalog();
-    const p = player(1);
+    const p = player(2);
     const first = H.helpEntries(p, char(p)).length;
     expect(H.helpEntries(p, char(p)).length).toBe(first);
     R.command('/perftestbefehl', () => undefined, { group: 'Allgemein', usage: '/perftestbefehl', desc: 'Test' });
     expect(H.helpEntries(p, char(p)).some((e) => e.name === '/perftestbefehl')).toBe(true);
     await RT.loadRankRights({ query: async () => [{ right_key: 'moderation.kick', min_rank: 1 }] } as never); // RIGHTS 14.12.2026: Mindestrang statt Häkchen
-    expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · ab Rang 1 (Gamedesigner)');
+    expect(H.helpEntries(p, char(p)).find((e) => e.name === '/kick')!.section).toBe('Team · alle Teamränge');
   });
 });

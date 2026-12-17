@@ -8,99 +8,124 @@ import { notify } from '../core/notify';
 import { setBuiltinRankNames } from '../core/permissions';
 import type { IvPlayer } from '../core/player';
 import { can, defineRights, MAX_RANK } from '../core/rights';
+import {
+  compatLevel,
+  isLadderRank,
+  ladderName,
+  ladderRanks,
+  OWNER_ID,
+  rankAtStage,
+  rankIdFor,
+  resetLadder,
+  setLadder,
+  stageOf,
+  TEAM_THRESHOLD_ID,
+  type LadderRank,
+} from '../core/admin-ladder';
 import { colorByKey, FRACTION_COLORS } from '../../shared/fraction-colors';
 import { cleanFractionName as cleanName, nameFormatError } from '../../shared/fraction-manage-rules';
 
 /**
- * ADMINRANG 17.12.2026 (Betreiber: Adminränge per /settings bzw. ACP anlegen/bearbeiten, neue Ränge → neue Rolle im
- * Team- und Haupt-Discord; „löschen von adminrängen … sollte doch nicht funktionieren … das gesamte System soll sicher
- * sein“).
+ * ADMINRANG/ADMINLEITER 17.12.2026 (Betreiber: Adminränge per /settings bzw. ACP anlegen/bearbeiten, neuer Rang → Rolle in
+ * Team- und Haupt-Discord; „neue Adminränge eigene Stufen bekommen und man auswählen kann wo sie zwischen gepackt werden …
+ * die Ränge die hoch gehen verschieben sich um eine Stufe hoch und die Rechtkopplung soll das mitmachen“; Löschen darf
+ * nicht funktionieren).
  *
- * Modell (ADR-047): Die Rechte hängen weiter nur an der **Stufe** 0–8 (`account.adminLevel`, rund 280 Rechte mit
- * Mindestrang) – daran ändert sich nichts. Ein eigener Rang ist ein Name + Farbe auf einer Stufe 1–7 (z. B. „Senior
- * Supporter“ = Stufe 3, Rechte wie Supporter, eigene Discord-Rolle). Stufe 8 (Projektleitung) bleibt einmalig.
- * - Grundränge 1–8: umbenennen und Farbe ja, archivieren nie.
- * - Eigene Ränge: anlegen, umbenennen, Farbe, archivieren nur ohne Träger, wiederherstellen. Gelöscht wird nie etwas.
- * - Vergabe: /sa <Ziel> <Stufe 0–8 | Rang-ID ab 9> – dieselben Schutzregeln wie bisher (nur unter dem eigenen Rang).
- * - Verwalten nur Projektleitung (`admin.ranks`, fest Rang 8).
- * Der Discord-Bot liest `admin_rank` und `account.adminRankId` aus der Datenbank (discord-bot/sync-*.ts).
+ * Modell (ADR-047, core/admin-ladder.ts): Rangleiter aus festen Rang-IDs mit Stufen (Position). Ein neuer Rang wird
+ * „über Rang X“ eingefügt; alle darüber rücken eine Stufe hoch. Rechte und Accounts zeigen auf Rang-IDs und wandern mit.
+ * - Grundränge (ID 2–8): umbenennen und Farbe ja, archivieren nie. Projektleiter bleibt oben und einmalig.
+ * - Eigene Ränge: einfügen, umbenennen, Farbe, archivieren nur ohne Träger und ohne Rechte, die auf ihn zeigen,
+ *   wiederherstellen (mit Platz in der Leiter). Gelöscht wird nie etwas.
+ * - Vergabe: /sa <Ziel> <Stufe> (gleiche Schutzregeln wie bisher, über die Stufe geprüft).
+ * - Verwalten nur Projektleitung (`admin.ranks`).
  */
 const log = createLogger('admin-ranks');
 const HEADER = 'Adminränge';
 
 export const ADMIN_RANK_RIGHTS = defineRights('Team', {
-  ranks: { key: 'admin.ranks', label: '/adminrang – Adminränge anlegen, umbenennen, Farbe, archivieren', minRank: MAX_RANK },
+  ranks: { key: 'admin.ranks', label: '/adminrang – Adminränge einfügen, umbenennen, Farbe, archivieren', minRank: MAX_RANK },
 });
 
 export interface AdminRank {
   id: number;
   name: string;
-  level: number;
   color: number | null;
   builtin: boolean;
   archived: boolean;
+  position: number | null;
+  /** Vergleichs-Level (für eigene Ränge ohne Position aus V120: Platz über diesem Grundrang) */
+  level?: number;
 }
-
-/** Höchste Stufe eines eigenen Rangs (8 = Projektleitung bleibt einmalig) */
-export const CUSTOM_LEVEL_MAX = MAX_RANK - 1;
-const BUILTIN_DEFAULTS: readonly [number, string][] = [
-  [1, 'Gamedesigner'],
-  [2, 'Einreisebeamter'],
-  [3, 'Supporter'],
-  [4, 'Moderator'],
-  [5, 'Administrator'],
-  [6, 'Superadministrator'],
-  [7, 'Manager'],
-  [8, 'Projektleiter'],
-];
 
 const ranks = new Map<number, AdminRank>();
 let tableReady = false;
 
-export const allAdminRanks = (): AdminRank[] => [...ranks.values()].sort((a, b) => a.level - b.level || a.id - b.id);
 export const adminRankById = (id: number): AdminRank | undefined => ranks.get(id);
+export const archivedAdminRanks = (): AdminRank[] => [...ranks.values()].filter((r) => r.archived && r.id !== TEAM_THRESHOLD_ID);
 
-function publishNames(): void {
-  setBuiltinRankNames(new Map([...ranks.values()].filter((r) => r.builtin).map((r) => [r.level, r.name])));
+function publish(): void {
+  setBuiltinRankNames(new Map([...ranks.values()].filter((r) => r.builtin && r.id !== TEAM_THRESHOLD_ID).map((r) => [r.id, r.name])));
 }
 
-function useDefaults(): void {
-  ranks.clear();
-  for (const [id, name] of BUILTIN_DEFAULTS) ranks.set(id, { id, name, level: id, color: null, builtin: true, archived: false });
-  publishNames();
+/** Leiter aus den geladenen Rängen bauen: aktive (ohne ID 1) nach Position; Projektleiter immer oben */
+export function buildLadder(list: readonly AdminRank[]): LadderRank[] {
+  const active = list.filter((r) => !r.archived && r.id !== TEAM_THRESHOLD_ID && r.id !== OWNER_ID);
+  // ohne Position (eigene Ränge aus V120): direkt über dem Grundrang ihres Levels
+  const builtinPos = new Map(active.filter((r) => r.builtin && r.position !== null).map((r) => [r.id, r.position!]));
+  const key = (r: AdminRank) => r.position ?? (builtinPos.get(r.level ?? 0) ?? 0) + 0.5;
+  active.sort((a, b) => key(a) - key(b) || a.id - b.id);
+  const owner = list.find((r) => r.id === OWNER_ID);
+  return [...active, { id: OWNER_ID, name: owner?.name ?? 'Projektleiter', builtin: true } as AdminRank].map((r) => ({ id: r.id, name: r.name, builtin: r.builtin }));
 }
 
 export async function loadAdminRanks(q: Queryable): Promise<number> {
+  let rows: Record<string, unknown>[];
   try {
-    const rows = await q.query<Record<string, unknown>>('SELECT `id`, `name`, `level`, `color`, `builtin`, `archived` FROM `admin_rank`');
-    ranks.clear();
-    for (const r of rows) {
-      const rank: AdminRank = {
-        id: Number(r.id),
-        name: String(r.name ?? ''),
-        level: Number(r.level),
-        color: r.color == null ? null : Number(r.color),
-        builtin: Number(r.builtin) === 1,
-        archived: Number(r.archived) === 1,
-      };
-      if (rank.level >= 1 && rank.level <= MAX_RANK && rank.name) ranks.set(rank.id, rank);
-    }
-    for (const [id, name] of BUILTIN_DEFAULTS) if (!ranks.has(id)) ranks.set(id, { id, name, level: id, color: null, builtin: true, archived: false });
-    tableReady = true;
-    publishNames();
-    return ranks.size;
+    rows = await q.query<Record<string, unknown>>('SELECT `id`, `name`, `level`, `color`, `builtin`, `archived`, `position` FROM `admin_rank`');
   } catch (e) {
-    if ((e as { code?: string }).code !== 'ER_NO_SUCH_TABLE') throw e;
-    useDefaults();
+    const code = (e as { code?: string }).code;
+    if (code !== 'ER_NO_SUCH_TABLE' && code !== 'ER_BAD_FIELD_ERROR') throw e;
+    ranks.clear();
+    tableReady = false;
+    resetLadder();
     return 0;
+  }
+  ranks.clear();
+  for (const r of rows) {
+    const rank: AdminRank = {
+      id: Number(r.id),
+      name: String(r.name ?? ''),
+      color: r.color == null ? null : Number(r.color),
+      builtin: Number(r.builtin) === 1,
+      archived: Number(r.archived) === 1,
+      position: r.position == null ? null : Number(r.position),
+      level: Number(r.level) || 0,
+    };
+    if (rank.name) ranks.set(rank.id, rank);
+  }
+  if (!setLadder(buildLadder([...ranks.values()]))) {
+    log.error('Rangleiter ungültig – Grundränge gelten');
+    resetLadder();
+  } else await normalizePositions(q);
+  tableReady = true;
+  publish();
+  return ladderRanks().length;
+}
+
+/** Positionen in der DB dicht 1…n wie die Leiter (selbstheilend, z. B. nach V120-Rängen ohne Position) */
+async function normalizePositions(q: Queryable): Promise<void> {
+  for (const [i, r] of ladderRanks().entries()) {
+    const rank = ranks.get(r.id);
+    if (!rank || rank.position === i + 1) continue;
+    await q.execute('UPDATE `admin_rank` SET `position` = ? WHERE `id` = ?', [i + 1, r.id]);
+    rank.position = i + 1;
   }
 }
 
-/** Rangname zur Anzeige: aktiver eigener Rang auf derselben Stufe vor Grundrang */
+/** Rangname zur Anzeige (eigener Rang oder Grundrang des Levels) */
 export function adminRankName(level: number, rankId: number | null | undefined): string {
-  const own = rankId ? ranks.get(rankId) : undefined;
-  if (own && !own.archived && own.level === level) return own.name;
-  return [...ranks.values()].find((r) => r.builtin && r.level === level)?.name ?? (level > 0 ? `Stufe ${level}` : 'Spieler');
+  const id = rankIdFor(level, rankId);
+  return (id && ladderName(id)) || 'Spieler';
 }
 export const playerRankId = (p: IvPlayer): number | null => Number(p.data.get('adminRankId')) || null;
 
@@ -111,61 +136,75 @@ export async function loadPlayerRankId(q: Queryable, p: IvPlayer): Promise<void>
   p.data.set('adminRankId', Number(rows[0]?.adminRankId) || null);
 }
 
-/** /sa: Zahl 0–8 = Grundrang dieser Stufe, ab 9 = eigener Rang (aktiv). Fehlertext oder Stufe + Rang-ID */
-export function resolveRankArg(n: number): { level: number; rankId: number | null } | { error: string } {
-  if (n >= 0 && n <= MAX_RANK) return { level: n, rankId: null };
-  const r = ranks.get(n);
-  if (!r || r.builtin) return { error: `Ungültiger Rang (Stufe 0–${MAX_RANK} oder Rang-ID eines eigenen Rangs, siehe /adminrang liste).` };
-  if (r.archived) return { error: `Rang „${r.name}“ ist archiviert.` };
-  return { level: r.level, rankId: r.id };
+/** /sa: Stufe 0 = kein Rang, sonst Rang dieser Stufe. Ergebnis: Vergleichs-Level, Rang-ID (NULL bei Grundrang), Stufe */
+export function resolveStageArg(stage: number): { level: number; rankId: number | null; stage: number } | { error: string } {
+  if (stage === 0) return { level: 0, rankId: null, stage: 0 };
+  const r = rankAtStage(stage);
+  if (!r || stage < 0) return { error: `Ungültige Stufe (0–${ladderRanks().length}, siehe /adminrang liste).` };
+  return { level: compatLevel(r.id), rankId: r.builtin ? null : r.id, stage };
 }
 
 type Result = { ok: true; text: string } | { ok: false; text: string };
 const fail = (text: string): Result => ({ ok: false, text });
-const needTable = (): Result | null => (tableReady ? null : fail('Die Rang-Tabelle fehlt noch (Server-Neustart mit V120 nötig).'));
+const needTable = (): Result | null => (tableReady ? null : fail('Die Rang-Tabelle fehlt noch (Server-Neustart mit V120/V121 nötig).'));
 
 function nameError(name: string, exceptId = 0): string | null {
   const f = nameFormatError(name);
   if (f) return f;
   const taken = [...ranks.values()].find((r) => r.id !== exceptId && r.name.toLowerCase() === name.toLowerCase());
-  return taken ? `Den Namen hat schon Rang ${taken.id}${taken.archived ? ' (archiviert)' : ''}.` : null;
+  return taken ? `Den Namen hat schon ${taken.archived ? 'ein archivierter Rang' : `Rang „${taken.name}“`}.` : null;
 }
 
-export async function createAdminRank(rawName: string, level: number, colorKey: string): Promise<Result> {
+/** Platz „über Rang X“ prüfen: X muss in der Leiter stehen und darf nicht der Projektleiter sein. Neue Stufe = Stufe(X)+1 */
+function slotAbove(aboveId: number): number | string {
+  if (!isLadderRank(aboveId)) return 'Unbekannter Rang für den Platz (siehe /adminrang liste).';
+  if (aboveId === OWNER_ID) return 'Über dem Projektleiter kann kein Rang stehen.';
+  return stageOf(aboveId) + 1;
+}
+
+/** Positionen ab `stage` um eins hoch (Platz schaffen) und Rang dort einsetzen – in einer Transaktion */
+async function placeAt(tx: Queryable, stage: number): Promise<void> {
+  await tx.execute('UPDATE `admin_rank` SET `position` = `position` + 1 WHERE `archived` = 0 AND `position` >= ?', [stage]);
+}
+
+export async function createAdminRank(rawName: string, aboveId: number, colorKey: string): Promise<Result> {
   const missing = needTable();
   if (missing) return missing;
-  if (!Number.isInteger(level) || level < 1 || level > CUSTOM_LEVEL_MAX) return fail(`Stufe 1–${CUSTOM_LEVEL_MAX} (die Projektleitung bleibt einmalig).`);
+  const stage = slotAbove(aboveId);
+  if (typeof stage === 'string') return fail(stage);
   const color = colorByKey(colorKey);
   if (!color) return fail(`Farbe: ${FRACTION_COLORS.map((c) => c.key).join(', ')}.`);
   const name = cleanName(rawName);
   const err = nameError(name);
   if (err) return fail(err);
-  const res = await db().execute('INSERT INTO `admin_rank` (`name`, `level`, `color`, `builtin`, `archived`) VALUES (?, ?, ?, 0, 0)', [name, level, color.rgb]);
-  const id = Number(res.insertId);
-  ranks.set(id, { id, name, level, color: color.rgb, builtin: false, archived: false });
-  return { ok: true, text: `Rang ${id} „${name}“ angelegt (Rechte wie ${adminRankName(level, null)}, ${color.label}). Vergeben mit /sa <Name> ${id}.` };
+  const level = compatLevel(aboveId);
+  await db().transaction(async (tx) => {
+    await placeAt(tx, stage);
+    await tx.execute('INSERT INTO `admin_rank` (`name`, `level`, `color`, `builtin`, `archived`, `position`) VALUES (?, ?, ?, 0, 0, ?)', [name, level, color.rgb, stage]);
+  });
+  await loadAdminRanks(db());
+  return { ok: true, text: `Rang „${name}“ auf Stufe ${stage} eingefügt (über ${ladderName(aboveId)}); alle darüber eine Stufe höher, Rechte wandern mit. Vergabe: /sa <Name> ${stage}.` };
 }
 
 export async function renameAdminRank(id: number, rawName: string): Promise<Result> {
   const missing = needTable();
   if (missing) return missing;
   const r = ranks.get(id);
-  if (!r) return fail(`Rang ${id} gibt es nicht.`);
+  if (!r || id === TEAM_THRESHOLD_ID) return fail(`Rang ${id} gibt es nicht.`);
   const name = cleanName(rawName);
   const err = nameError(name, id);
   if (err) return fail(err);
   await db().execute('UPDATE `admin_rank` SET `name` = ? WHERE `id` = ?', [name, id]);
   const old = r.name;
-  r.name = name;
-  publishNames();
-  return { ok: true, text: `Rang ${id}: „${old}“ → „${name}“.` };
+  await loadAdminRanks(db());
+  return { ok: true, text: `Rang „${old}“ heißt jetzt „${name}“.` };
 }
 
 export async function setAdminRankColor(id: number, colorKey: string): Promise<Result> {
   const missing = needTable();
   if (missing) return missing;
   const r = ranks.get(id);
-  if (!r) return fail(`Rang ${id} gibt es nicht.`);
+  if (!r || id === TEAM_THRESHOLD_ID) return fail(`Rang ${id} gibt es nicht.`);
   const color = colorByKey(colorKey);
   if (!color) return fail(`Farbe: ${FRACTION_COLORS.map((c) => c.key).join(', ')}.`);
   await db().execute('UPDATE `admin_rank` SET `color` = ? WHERE `id` = ?', [color.rgb, id]);
@@ -177,64 +216,100 @@ export async function archiveAdminRank(id: number): Promise<Result> {
   const missing = needTable();
   if (missing) return missing;
   const r = ranks.get(id);
-  if (!r) return fail(`Rang ${id} gibt es nicht.`);
+  if (!r || id === TEAM_THRESHOLD_ID) return fail(`Rang ${id} gibt es nicht.`);
   if (r.builtin) return fail(`„${r.name}“ ist ein Grundrang und kann nicht archiviert werden.`);
   if (r.archived) return fail(`„${r.name}“ ist schon archiviert.`);
-  // Nur ohne Träger – niemand verliert so unbemerkt seinen Rang (erst per /sa umstufen)
-  const [row] = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `account` WHERE `adminRankId` = ? AND `adminLevel` > 0', [id]);
-  const holders = Number(row?.n ?? 0);
-  if (holders > 0) return fail(`„${r.name}“ tragen noch ${holders} Account(s) – erst per /sa umstufen.`);
-  await db().execute('UPDATE `admin_rank` SET `archived` = 1 WHERE `id` = ? AND `builtin` = 0', [id]);
-  r.archived = true;
-  return { ok: true, text: `Rang „${r.name}“ archiviert (Discord-Rolle bleibt bestehen, wird niemandem mehr gegeben).` };
+  // Nur ohne Träger und ohne Rechte, die auf ihn zeigen – niemand verliert unbemerkt Rang oder Rechte
+  const [holders] = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `account` WHERE `adminRankId` = ? AND `adminLevel` > 0', [id]);
+  if (Number(holders?.n ?? 0) > 0) return fail(`„${r.name}“ tragen noch ${Number(holders!.n)} Account(s) – erst per /sa umstufen.`);
+  const [rights] = await db().query<{ n: number }>('SELECT COUNT(*) AS `n` FROM `admin_right_min_rank` WHERE `min_rank` = ?', [id]);
+  if (Number(rights?.n ?? 0) > 0) return fail(`An „${r.name}“ hängen noch ${Number(rights!.n)} Recht(e) – im Rechte-Panel (/rechte) erst umstellen.`);
+  const stage = stageOf(id);
+  await db().transaction(async (tx) => {
+    await tx.execute('UPDATE `admin_rank` SET `archived` = 1, `position` = NULL WHERE `id` = ? AND `builtin` = 0', [id]);
+    await tx.execute('UPDATE `admin_rank` SET `position` = `position` - 1 WHERE `archived` = 0 AND `position` > ?', [stage]);
+  });
+  await loadAdminRanks(db());
+  return { ok: true, text: `Rang „${r.name}“ archiviert; die Ränge darüber rücken eine Stufe herunter. Die Discord-Rolle bleibt bestehen.` };
 }
 
-export async function restoreAdminRank(id: number): Promise<Result> {
+export async function restoreAdminRank(id: number, aboveId: number): Promise<Result> {
   const missing = needTable();
   if (missing) return missing;
   const r = ranks.get(id);
-  if (!r || !r.archived) return fail(r ? `„${r.name}“ ist nicht archiviert.` : `Rang ${id} gibt es nicht.`);
-  await db().execute('UPDATE `admin_rank` SET `archived` = 0 WHERE `id` = ?', [id]);
-  r.archived = false;
-  return { ok: true, text: `Rang „${r.name}“ wiederhergestellt.` };
+  if (!r || !r.archived || id === TEAM_THRESHOLD_ID) return fail(r && !r.archived ? `„${r.name}“ ist nicht archiviert.` : `Rang ${id} gibt es nicht.`);
+  const stage = slotAbove(aboveId);
+  if (typeof stage === 'string') return fail(stage);
+  const err = nameError(r.name, id);
+  if (err) return fail(`${err} Bitte zuerst umbenennen.`);
+  await db().transaction(async (tx) => {
+    await placeAt(tx, stage);
+    await tx.execute('UPDATE `admin_rank` SET `archived` = 0, `position` = ?, `level` = ? WHERE `id` = ?', [stage, compatLevel(aboveId), id]);
+  });
+  await loadAdminRanks(db());
+  return { ok: true, text: `Rang „${r.name}“ wiederhergestellt auf Stufe ${stage}.` };
 }
 
 const colorChoices = FRACTION_COLORS.map((c) => [c.key, c.label] as const);
-const levelChoices = Array.from({ length: CUSTOM_LEVEL_MAX }, (_, i) => [String(i + 1), `Stufe ${i + 1} – Rechte wie ${BUILTIN_DEFAULTS[i]![1]}`] as const);
-const USAGE = '/adminrang liste | anlegen <Stufe 1–7> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe> | archivieren <ID> | wiederherstellen <ID>';
+/** Plätze für „einfügen über“: alle Ränge außer dem Projektleiter */
+const slotChoices = () =>
+  ladderRanks()
+    .filter((r) => r.id !== OWNER_ID)
+    .map((r) => [String(r.id), `über ${r.name} (Stufe ${stageOf(r.id)})`] as const);
+const USAGE = '/adminrang liste | einfuegen <über Rang-ID> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe> | archivieren <ID> | wiederherstellen <ID> <über Rang-ID>';
 
-function rowActions(r: AdminRank): ToolAction[] {
-  if (r.archived) return [{ id: `restore:${r.id}`, label: 'Wiederherstellen', command: `/adminrang wiederherstellen ${r.id}` }];
+function rowActions(r: LadderRank | AdminRank, archived: boolean): ToolAction[] {
+  if (archived)
+    return [
+      {
+        id: `restore:${r.id}`,
+        label: 'Wiederherstellen',
+        command: `/adminrang wiederherstellen ${r.id} {platz}`,
+        fields: [{ name: 'platz', label: 'Einfügen', type: 'choice', choices: slotChoices() }],
+      },
+    ];
   const out: ToolAction[] = [
     { id: `rename:${r.id}`, label: 'Umbenennen', command: `/adminrang umbenennen ${r.id} {name}`, fields: [{ name: 'name', label: 'Neuer Name', type: 'text' }] },
     { id: `color:${r.id}`, label: 'Farbe', command: `/adminrang farbe ${r.id} {farbe}`, fields: [{ name: 'farbe', label: 'Farbe', type: 'choice', choices: colorChoices }] },
   ];
   if (!r.builtin)
-    out.push({ id: `archive:${r.id}`, label: 'Archivieren', command: `/adminrang archivieren ${r.id}`, confirm: `Rang „${r.name}“ archivieren? Nur möglich, wenn ihn niemand trägt.`, danger: true });
+    out.push({
+      id: `archive:${r.id}`,
+      label: 'Archivieren',
+      command: `/adminrang archivieren ${r.id}`,
+      confirm: `Rang „${r.name}“ archivieren? Nur möglich, wenn ihn niemand trägt und kein Recht an ihm hängt. Die Ränge darüber rücken eine Stufe herunter.`,
+      danger: true,
+    });
   return out;
 }
 
-const label = (r: AdminRank) => `${r.id}: ${r.name} (Stufe ${r.level}${r.builtin ? ', Grundrang' : ''}${r.archived ? ', archiviert' : ''})`;
+const ladderLabel = (r: LadderRank) => `Stufe ${stageOf(r.id)}: ${r.name}${r.builtin ? '' : ' (eigener Rang)'}`;
+const listText = () =>
+  [...ladderRanks()].reverse().map((r) => `${stageOf(r.id)} ${r.name} [ID ${r.id}]`).join(' · ') +
+  (archivedAdminRanks().length ? ` · archiviert: ${archivedAdminRanks().map((r) => `${r.name} [ID ${r.id}]`).join(', ')}` : '');
 
 export function registerAdminRanks(): void {
   defineSettingTool({
     key: 'admin.ranks',
     category: 'Adminränge',
     label: 'Adminränge verwalten',
-    hint: 'Eigener Rang = Name + Farbe auf einer Stufe 1–7 (Rechte dieser Stufe). Vergabe: /sa <Name> <Rang-ID>. Löschen gibt es nicht. Discord folgt automatisch.',
+    hint: 'Neuer Rang wird „über“ einem Rang eingefügt; alle darüber rücken eine Stufe hoch, Rechte wandern mit. Vergabe: /sa <Name> <Stufe>. Löschen gibt es nicht. Gamedesigner ist ein Zusatzrang (/rechte). Discord folgt automatisch.',
     actions: () => [
       {
         id: 'create',
-        label: 'Rang anlegen',
-        command: '/adminrang anlegen {stufe} {farbe} {name}',
+        label: 'Rang einfügen',
+        command: '/adminrang einfuegen {platz} {farbe} {name}',
         fields: [
-          { name: 'stufe', label: 'Rechte-Stufe', type: 'choice', choices: levelChoices },
+          { name: 'platz', label: 'Einfügen', type: 'choice', choices: slotChoices() },
           { name: 'farbe', label: 'Farbe', type: 'choice', choices: colorChoices },
           { name: 'name', label: 'Name', type: 'text' },
         ],
       },
     ],
-    rows: () => allAdminRanks().map((r) => ({ label: label(r), actions: rowActions(r) })),
+    rows: () => [
+      ...[...ladderRanks()].reverse().map((r) => ({ label: ladderLabel(r), actions: rowActions(r, false) })),
+      ...archivedAdminRanks().map((r) => ({ label: `${r.name} (archiviert)`, actions: rowActions(r, true) })),
+    ],
   });
 
   command('/adminrang', async ({ p, c, check, words }) => {
@@ -244,12 +319,12 @@ export function registerAdminRanks(): void {
     const id = tryInt(check[2]);
     try {
       let r: Result;
-      if (action === 'liste') return say(true, allAdminRanks().map(label).join(' · '));
-      if (action === 'anlegen') r = await createAdminRank(joinFrom(words, 4), id ?? -1, check[3] ?? '');
+      if (action === 'liste') return say(true, listText());
+      if ((action === 'einfuegen' || action === 'einfügen') && id !== null) r = await createAdminRank(joinFrom(words, 4), id, check[3] ?? '');
       else if (action === 'umbenennen' && id !== null) r = await renameAdminRank(id, joinFrom(words, 3));
       else if (action === 'farbe' && id !== null) r = await setAdminRankColor(id, check[3] ?? '');
       else if (action === 'archivieren' && id !== null) r = await archiveAdminRank(id);
-      else if (action === 'wiederherstellen' && id !== null) r = await restoreAdminRank(id);
+      else if (action === 'wiederherstellen' && id !== null) r = await restoreAdminRank(id, tryInt(check[3]) ?? -1);
       else return say(false, USAGE);
       if (r.ok) logAdmin(p, 'Adminrang', `${c ? rpLabel(c) : (p.accountName ?? '')}: ${r.text}`);
       say(r.ok, r.text);
@@ -262,6 +337,7 @@ export function registerAdminRanks(): void {
 
 /** Für Tests */
 export function resetAdminRanks(): void {
+  ranks.clear();
   tableReady = false;
-  useDefaults();
+  resetLadder();
 }

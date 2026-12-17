@@ -105,7 +105,7 @@ beforeAll(async () => {
   };
   lead = mk(1, 'Lea', 8);
   mod = mk(2, 'Mo', 6);
-  sup = mk(3, 'Sue', 1);
+  sup = mk(3, 'Sue', 2); // ADMINLEITER: niedrigster Rang (Einreisebeamter)
   pl = mk(4, 'Paul', 0);
 });
 

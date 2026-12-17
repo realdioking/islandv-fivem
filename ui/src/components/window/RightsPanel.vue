@@ -43,7 +43,7 @@
                                     </td>
                                     <td class="rp-min-col">
                                         <select class="rp-min" :class="{ changed: right.minRank !== right.defaultMinRank }" @change="setMinRank(right, Number($event.target.value))">
-                                            <option v-for="r in panel.ranks" :key="r.rank" :value="r.rank" :selected="r.rank === right.minRank">ab {{ r.name }} ({{ r.rank }}){{ r.rank === right.defaultMinRank ? ' · Standard' : '' }}</option>
+                                            <option v-for="r in panel.ranks" :key="r.rank" :value="r.rank" :selected="r.rank === right.minRank">ab {{ r.name }}{{ r.rank === right.defaultMinRank ? ' · Standard' : '' }}</option>
                                             <option :value="panel.nobodyRank" :selected="panel.nobodyRank === right.minRank">Niemand (nur {{ panel.ownerName }}){{ panel.nobodyRank === right.defaultMinRank ? ' · Standard' : '' }}</option>
                                         </select>
                                     </td>

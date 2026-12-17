@@ -63,10 +63,10 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
     return q.query<AccRow>(accSql(''));
   });
   const rankRows = await optional(
-    q.query<{ id: number; name: string; level: number; color: number | null; builtin: number; archived: number }>('SELECT `id`, `name`, `level`, `color`, `builtin`, `archived` FROM `admin_rank`'),
+    q.query<{ id: number; name: string; color: number | null; builtin: number; archived: number }>('SELECT `id`, `name`, `color`, `builtin`, `archived` FROM `admin_rank`'),
   );
   const ranks: RankInfo[] = rankRows.length
-    ? rankRows.map((r) => ({ id: Number(r.id), name: String(r.name).trim(), level: Number(r.level), color: r.color == null ? undefined : Number(r.color), builtin: Number(r.builtin) === 1, archived: Number(r.archived) === 1 }))
+    ? rankRows.map((r) => ({ id: Number(r.id), name: String(r.name).trim(), color: r.color == null ? undefined : Number(r.color), builtin: Number(r.builtin) === 1, archived: Number(r.archived) === 1 }))
     : [...BUILTIN_RANKS];
   const roles = await optional(q.query<{ account_id: number; role: string }>('SELECT `account_id`, `role` FROM `account_roles`'));
   const chars = await q.query<{ account_id: number; fractionID: number; fracRank: number }>(

@@ -74,6 +74,7 @@ import { STARTER_MIGRATIONS } from './v117-starter-alpha';
 import { DISCORD_SYNC_MIGRATIONS } from './v118-discord-sync';
 import { FRACTION_ARCHIVE_MIGRATIONS } from './v119-fraction-archive';
 import { ADMIN_RANK_MIGRATIONS } from './v120-admin-ranks';
+import { ADMIN_LADDER_MIGRATIONS } from './v121-admin-ladder';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1070,4 +1071,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...DISCORD_SYNC_MIGRATIONS,
   ...FRACTION_ARCHIVE_MIGRATIONS,
   ...ADMIN_RANK_MIGRATIONS,
+  ...ADMIN_LADDER_MIGRATIONS,
 ];
