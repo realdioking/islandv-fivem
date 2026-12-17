@@ -2,7 +2,7 @@
   <footer class="footer">
     <div class="container cols">
       <div class="about">
-        <RouterLink to="/" class="brand"><img src="/logo.png" alt="" width="32" height="32" /><span>Island<b>V</b> Roleplay</span></RouterLink>
+        <RouterLink to="/" class="brand"><img src="/logo-islandv-small.webp" alt="IslandV Roleplay" width="177" height="80" /></RouterLink>
         <p class="muted">Deutscher GTA-V-Roleplay-Server auf FiveM.</p>
       </div>
       <div>
@@ -41,8 +41,8 @@ const year = new Date().getFullYear();
 .footer { background: var(--bg-2); border-top: 1px solid var(--border); padding: 3.5rem 0 1.5rem; }
 .cols { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 2rem; }
 @media (max-width: 760px) { .cols { grid-template-columns: 1fr 1fr; } .about { grid-column: 1 / -1; } }
-.brand { display: flex; align-items: center; gap: 0.55rem; color: #fff; font-weight: 700; }
-.brand b { color: var(--accent-light); }
+.brand { display: inline-block; margin-bottom: 0.6rem; }
+.brand img { height: 44px; width: auto; }
 h4 { margin: 0 0 0.8rem; color: #fff; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .cols a, .cols span { display: block; margin-bottom: 0.45rem; font-size: 0.93rem; }
 .cols a { color: var(--text-2); }

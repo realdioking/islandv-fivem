@@ -2,8 +2,7 @@
   <header class="header" :class="{ solid: scrolled || route.path !== '/' || open }">
     <div class="container bar">
       <RouterLink to="/" class="brand" @click="open = false">
-        <img src="/logo.png" alt="" width="36" height="36" />
-        <span>Island<b>V</b></span>
+        <img src="/logo-islandv-small.webp" alt="IslandV" width="177" height="80" />
       </RouterLink>
       <button class="burger" :aria-expanded="open" aria-label="Menü" @click="open = !open"><span /><span /><span /></button>
       <nav :class="{ open }" @click="open = false">
@@ -38,8 +37,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 .header { position: fixed; inset: 0 0 auto; z-index: 50; border-bottom: 1px solid transparent; transition: background 0.2s, border-color 0.2s; }
 .header.solid { background: rgba(22, 23, 27, 0.94); backdrop-filter: blur(10px); border-color: var(--border); }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 66px; }
-.brand { display: flex; align-items: center; gap: 0.55rem; color: #fff; font-weight: 700; font-size: 1.25rem; }
-.brand b { color: var(--accent-light); }
+.brand { display: flex; align-items: center; }
+.brand img { height: 40px; width: auto; }
 nav { display: flex; align-items: center; gap: 1.6rem; }
 nav a:not(.btn) { color: var(--text-2); font-size: 0.95rem; }
 nav a:not(.btn):hover, nav a.pg.router-link-active { color: #fff; }

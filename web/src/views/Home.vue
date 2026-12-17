@@ -4,7 +4,7 @@
     <div class="container hero-inner">
       <span class="tag">GTA-V-Roleplay auf FiveM</span>
       <p class="welcome">Willkommen auf</p>
-      <h1 class="logo" aria-label="IslandV"><span class="word" aria-hidden="true">Island</span><img src="/logo.png" alt="" width="170" height="170" /></h1>
+      <h1 class="logo"><img src="/logo-islandv.webp" alt="IslandV" width="1000" height="452" /></h1>
       <p class="lead">Schreib deine eigene Geschichte in Los Santos – als Polizist, Sanitäter, Unternehmer oder auf der anderen Seite des Gesetzes. Seit RageMP-Zeiten dabei, jetzt neu auf FiveM.</p>
       <div class="cta">
         <a v-if="site.connectUrl" :href="site.connectUrl" class="btn btn-primary"><span class="i" v-html="ICONS.play" />Jetzt spielen</a>
@@ -193,9 +193,8 @@ const faq = [
 .hero { position: relative; min-height: 100vh; display: flex; align-items: center; text-align: center; padding: 120px 0 90px; background: radial-gradient(900px 480px at 50% 35%, rgba(79, 108, 130, 0.38), transparent 65%), linear-gradient(180deg, rgba(22, 23, 27, 0.2), var(--bg) 92%), var(--page-image) center / cover, url(/cover.webp) center / cover, var(--bg-3); }
 .hero-inner { display: flex; flex-direction: column; align-items: center; }
 .welcome { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.logo { display: flex; align-items: flex-end; justify-content: center; margin: 0.3rem 0 1.2rem; }
-.word { font-family: Impact, 'Arial Black', Haettenschweiler, sans-serif; font-weight: 400; font-size: clamp(3.4rem, 11vw, 8rem); line-height: 0.95; text-transform: uppercase; background: linear-gradient(160deg, #ffffff 0%, #d9dee3 40%, #aab3bc 60%, #f5f7f9 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6)); margin-bottom: 0.4rem; }
-.logo img { width: clamp(90px, 15vw, 170px); height: auto; margin-left: -0.8rem; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); }
+.logo { margin: 0.4rem 0 1.4rem; line-height: 0; }
+.logo img { width: min(620px, 88vw); height: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); }
 .lead { color: var(--text-2); font-size: clamp(1.05rem, 2vw, 1.25rem); max-width: 680px; margin: 0 0 2rem; }
 .cta { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
 .cta.center { margin-top: 2.5rem; }

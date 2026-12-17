@@ -591,8 +591,12 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
   - Streaming-Partner, Blog und Trailer.
   - „Kostenlos?“ in der FAQ, weil es dazu keine Betreiberaussage gibt.
   - Impressum und Datenschutzerklärung: vor der Veröffentlichung Pflicht, Inhalte vom Betreiber.
-- **Noch nicht im Original vorhanden:** Der Schriftzug „ISLAND“ ist mit CSS nachgebaut (Impact mit Silberverlauf) neben
-  dem echten V-Logo. Das Hintergrundfoto fehlt; `--page-image` ist dafür vorbereitet.
+- **Original-Logo** (Betreiber: „verwende die Original-Logos von IslandV“): Der Schriftzug „ISLAND V“ mit Dreiecksmuster
+  stammt aus dem RageMP-Frontend (`IslandV-Frontend/src/assets/window/Login/logo_huge.png`, nur gelesen). Er ist
+  zugeschnitten und als WebP abgelegt: `web/public/logo-islandv.webp` (1000 px) für den Einstieg und
+  `logo-islandv-small.webp` (80 px hoch) für Kopf- und Fußzeile. Der CSS-Nachbau ist entfernt. Favicon und
+  Apple-Icon bleiben das V aus dem Forum-Style.
+- Das Hintergrundfoto fehlt weiterhin; `--page-image` ist dafür vorbereitet.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.
