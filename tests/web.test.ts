@@ -139,7 +139,10 @@ describe('WEBSITE: HTTP-Handler', () => {
     const rules = await get('/api/rules');
     expect(rules.headers.get('x-frame-options')).toBe('DENY');
     expect(rules.headers.get('content-security-policy')).toContain("script-src 'self'");
-    expect(((await rules.json()) as unknown[]).length).toBeGreaterThan(3);
+    // REGELWERK2 18.12.2026: vier Kategorien mit Abschnitten und Regeln
+    const book = (await rules.json()) as { id: string; sections: { rules: string[] }[] }[];
+    expect(book.map((c) => c.id)).toEqual(['allgemein', 'discord', 'ingame', 'fraktionen']);
+    expect(book.every((c) => c.sections.length > 0 && c.sections.every((x) => x.rules.length > 0))).toBe(true);
     expect(await (await get('/api/server')).json()).toEqual({ online: true, players: 3, maxPlayers: 64 });
     expect(await (await get('/api/stats')).json()).toEqual({ accounts: 30, characters: 40, factions: 13, team: 2 });
     expect((await get('/ucp')).headers.get('content-type')).toContain('text/html');

@@ -6071,6 +6071,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "91. Regelwerk-Seite in Kategorien (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "llfqcj",
+       "text": "/regelwerk: vier Reiter (Allgemein, Discord, Ingame, Fraktionen); Reiter wechselt den Inhalt, Adresse ?kategorie=… bleibt beim Neuladen",
+       "done": false
+      },
+      {
+       "id": "1r2i8we",
+       "text": "Suche (z. B. „RDM“, „Account“) zeigt Treffer aus allen Kategorien mit Nummer und Fundstelle",
+       "done": false
+      },
+      {
+       "id": "un18kx",
+       "text": "Direktlink auf eine Regel (z. B. /regelwerk?kategorie=ingame#I-3.1) hebt sie hervor",
+       "done": false
+      },
+      {
+       "id": "1jwo14q",
+       "text": "Handy-Ansicht: Reiter umbrechen, Regeln lesbar",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

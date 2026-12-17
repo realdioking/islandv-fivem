@@ -1,7 +1,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Queryable } from '../core/db';
-import { RULES_SECTIONS } from '../auth/rules-text';
+import { RULEBOOK } from './rulebook';
 import { accountIdByDiscord, loadStats, loadTeam, loadUcp, parseDynamic, type ServerStatus, type SiteStats, type TeamGroup } from './data';
 import {
   authorizeUrl,
@@ -116,7 +116,8 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
         season: seasonFor(new Date(), d.config.season),
       });
     }
-    if (method === 'GET' && path === '/api/rules') return json(res, 200, RULES_SECTIONS);
+    // REGELWERK2 18.12.2026: kategorisiertes Regelwerk der Website (web/rulebook.ts)
+    if (method === 'GET' && path === '/api/rules') return json(res, 200, RULEBOOK);
     if (method === 'GET' && path === '/api/team') {
       if (!d.db) return json(res, 503, { error: 'Datenbank nicht verbunden' });
       const db = d.db;

@@ -1,5 +1,13 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Regelwerk in Kategorien
+
+- Neu: Die Regelwerk-Seite hat vier Kategorien: Allgemeines Regelwerk, Discord-Regelwerk, Ingame-Regelwerk und Fraktions-Regelwerk.
+  - Gängige Regeln aus dem bisherigen Regelwerk, ergänzt um weitere übliche RP-Regeln (Safezones, Charaktertod, Staatsfraktionen, Gangs). Feinschliff folgt.
+  - Jede Regel hat eine Nummer zum Zitieren (z. B. I-3.2) und lässt sich direkt verlinken.
+  - Suche über alle Kategorien.
+- Offen: Die Discord-Regelwerk-Nachricht zeigt künftig nur noch einen Link zur Regelwerk-Seite mit kurzem Text, darunter weiterhin „Akzeptieren“. Umgestellt wird erst, wenn die Website über den Webhost öffentlich erreichbar ist.
+
 ## 18.12.2026 – Website-Design nach Forum und Spiel-UI (Probe)
 
 - Geändert: Die Website übernimmt Bausteine aus dem alten Forum und der Spieloberfläche, der Aufbau bleibt gleich:

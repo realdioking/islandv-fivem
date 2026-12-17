@@ -747,3 +747,11 @@ User ändern können sowie Business, Fahrzeuge, Fraktionen – anhand des Rechts
 
 **Folgen:** Migration V123. Event `charselect_create` hat ein optionales 5. Argument (Werbe-Code). Ingame nicht getestet.
 
+**Nachtrag 18.12.2026 – Regelwerk und Website-Design:**
+- Regelwerk der Website in vier Kategorien (`src/server/web/rulebook.ts`): Allgemein (A), Discord (D), Ingame (I), Fraktionen (F),
+  Nummern wie „I-3.2“ entstehen aus der Reihenfolge. Die Discord-Nachricht bleibt vorerst beim bisherigen Text (`auth/rules-text.ts`).
+  Sobald die Website öffentlich erreichbar ist, wird sie auf einen Link zur Regelwerk-Seite mit kurzem Text und dem Knopf
+  „Akzeptieren“ umgestellt (Betreiber). Danach ist rulebook.ts die einzige Quelle.
+- Website-Design nach Forum „IslandV V2“ und Spiel-UI als eigene Ebene `web/src/skin.css` (Probe, eigener Commit,
+  rücknehmbar). Aufbau der Seiten unverändert.
+
