@@ -8,6 +8,7 @@ import Regelwerk from './views/Regelwerk.vue';
 import Team from './views/Team.vue';
 import NotFound from './views/NotFound.vue';
 import './theme.css';
+import './skin.css';
 import { reveal } from './motion';
 
 const router = createRouter({

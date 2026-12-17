@@ -45,14 +45,15 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 .header { position: fixed; inset: 0 0 auto; z-index: 50; border-bottom: 1px solid transparent; transition: background 0.35s, border-color 0.35s, box-shadow 0.35s; animation: drop 0.7s var(--ease) both; }
 @keyframes drop { from { transform: translateY(-100%); opacity: 0; } }
 .progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; transform-origin: 0 50%; background: var(--accent-bright); }
-.header.solid { background: rgba(22, 23, 27, 0.78); backdrop-filter: blur(14px) saturate(140%); border-color: var(--border); box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.8); }
+/* WEBDESIGN2: Leiste wie Forum-Kopfmenü (#1e272e) mit blauer Unterkante wie die Spiel-UI-Fenster */
+.header.solid { background: rgba(30, 39, 46, 0.94); backdrop-filter: blur(10px); border-color: #4f6c82; box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.8); }
 .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 68px; }
 .brand { display: flex; align-items: center; justify-self: start; }
 .brand img { height: 44px; width: auto; transition: transform 0.4s var(--ease), filter 0.3s; }
 .brand:hover img { transform: scale(1.05); }
 nav { display: flex; align-items: center; gap: 1.6rem; }
-nav a:not(.btn) { position: relative; transition: color 0.2s; color: rgba(255, 255, 255, 0.82); font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-nav a:not(.btn):hover, nav a.pg.router-link-active { color: #fff; }
+nav a:not(.btn) { position: relative; transition: color 0.2s; color: rgba(255, 255, 255, 0.82); font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7); }
+nav a:not(.btn):hover, nav a.pg.router-link-active { color: #afc2d0; }
 nav a:not(.btn)::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 2px; background: var(--accent-bright); transform: scaleX(0); transition: transform 0.3s var(--ease); }
 nav a:not(.btn):hover::after, nav a.pg.router-link-active::after { transform: scaleX(1); }
 .login { justify-self: end; }

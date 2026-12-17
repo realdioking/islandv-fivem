@@ -38,14 +38,15 @@ const year = new Date().getFullYear();
 </script>
 
 <style scoped>
-.footer { background: var(--bg-2); border-top: 1px solid var(--border); padding: 3.5rem 0 1.5rem; }
+/* WEBDESIGN2: Fußbereich wie im Forum (#263038, Leiste #1e272e) mit blauer Oberkante */
+.footer { background: #263038; border-top: 2px solid #4f6c82; padding: 3.5rem 0 0; }
 .cols { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 2rem; }
 @media (max-width: 760px) { .cols { grid-template-columns: 1fr 1fr; } .about { grid-column: 1 / -1; } }
 .brand { display: inline-block; margin-bottom: 0.6rem; }
 .brand img { height: 44px; width: auto; }
-h4 { margin: 0 0 0.8rem; color: #fff; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; }
+h4 { margin: 0 0 0.8rem; color: #afc2d0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.08em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7); padding-bottom: 0.5rem; border-bottom: 2px solid rgba(175, 194, 208, 0.15); }
 .cols a, .cols span { display: block; margin-bottom: 0.45rem; font-size: 0.93rem; }
 .cols a { color: var(--text-2); }
 .cols a:hover { color: #fff; }
-.legal { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; border-top: 1px solid var(--border); margin-top: 2.5rem; padding-top: 1.2rem; color: var(--text-3); font-size: 0.82rem; }
+.legal { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; background: #1e272e; box-shadow: 0 0 0 100vmax #1e272e; clip-path: inset(0 -100vmax); margin-top: 2.5rem; padding: 1.1rem 0; color: var(--text-3); font-size: 0.82rem; }
 </style>

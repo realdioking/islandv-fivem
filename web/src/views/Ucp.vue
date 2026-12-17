@@ -274,10 +274,11 @@ onBeforeUnmount(() => {
 .pill.rank { background: var(--accent); color: var(--on-accent); }
 .pill.warn { background: var(--danger); color: #fff; }
 .small { font-size: 0.86rem; font-weight: 400; }
-.tabs { display: flex; gap: 0.2rem; border-bottom: 1px solid var(--border); margin-bottom: 1.4rem; overflow-x: auto; }
-.tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; font-weight: 600; padding: 0.7rem 1rem; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+/* WEBDESIGN2: Reiter als Leiste wie in der Spiel-UI */
+.tabs { display: flex; gap: 0; margin-bottom: 1.4rem; overflow-x: auto; background: #4f6c82 linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.1) 110%); border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 3px; }
+.tab { background: none; border: 0; border-bottom: 2px solid transparent; color: #afc2d0; font: inherit; font-size: 0.84rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7); padding: 0.65rem 1.1rem; cursor: pointer; white-space: nowrap; }
 .tab:hover { color: #fff; }
-.tab.active { color: #fff; border-bottom-color: var(--accent-bright); }
+.tab.active { color: #fff; background: rgba(0, 0, 0, 0.18); border-bottom-color: #afc2d0; }
 .badge { margin-left: 0.4rem; background: var(--danger); color: #fff; font-size: 0.72rem; padding: 0 0.4rem; border-radius: 8px; }
 .charpick { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .chip { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); font: inherit; font-size: 0.92rem; padding: 0.4rem 0.8rem; border-radius: var(--radius); cursor: pointer; }

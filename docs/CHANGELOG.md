@@ -1,5 +1,14 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Website-Design nach Forum und Spiel-UI (Probe)
+
+- Geändert: Die Website übernimmt Bausteine aus dem alten Forum und der Spieloberfläche, der Aufbau bleibt gleich:
+  - bläuliche Dunkeltöne des Forums
+  - blaue Kopfleisten mit hellblauer Großschrift wie die Spielfenster (ACP-Kästen, UCP-Reiter, Hauptknöpfe)
+  - Pfeil-Tags und Karten mit Lichtkante beim Überfahren wie im Forum
+  - Kopfmenü und Fußbereich in Forumfarben
+  Zurücknehmbar in einem Schritt (web/src/skin.css).
+
 ## 18.12.2026 – UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung, Teamfarben
 
 - Neu: UCP mit Reitern Charaktere, Freunde werben und Verwarnungen. Je Charakter:
