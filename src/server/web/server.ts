@@ -194,7 +194,18 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
         const r = await callGame(sub, { accountId: s.accountId });
         return json(res, r.status, r.data);
       }
-      if (method === 'POST' && sub === 'settings') {
+      if (method === 'GET' && sub === 'ranks') {
+        const r = await callGame('ranks', { accountId: s.accountId, fractionId: Number(url.searchParams.get('fraktion')) });
+        return json(res, r.status, r.data);
+      }
+      // POST: Einstellung setzen, Werkzeug ausführen, Rangbezeichnungen speichern
+      const POSTS: Record<string, (b: Record<string, unknown>) => Record<string, unknown>> = {
+        settings: (b) => ({ key: b.key, value: b.value ?? null }),
+        tool: (b) => ({ key: b.key, actionId: b.actionId, values: b.values }),
+        ranks: (b) => ({ fractionId: b.fractionId, names: b.names }),
+      };
+      const GAME_PATH: Record<string, string> = { settings: 'settings/set', tool: 'tool', ranks: 'ranks/save' };
+      if (method === 'POST' && POSTS[sub]) {
         if (foreignOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Nur JSON' });
         const raw = await readBody(req, 8 * 1024);
@@ -206,7 +217,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
           b = null;
         }
         if (!b) return json(res, 400, { error: 'Ungültige Eingabe.' });
-        const r = await callGame('settings/set', { accountId: s.accountId, key: b.key, value: b.value ?? null });
+        const r = await callGame(GAME_PATH[sub]!, { ...POSTS[sub]!(b), accountId: s.accountId });
         return json(res, r.status, r.data);
       }
       return json(res, 404, { error: 'Nicht gefunden' });

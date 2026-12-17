@@ -6,7 +6,6 @@ import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
 import { allSettings, currentValue, isOverridden, setSetting, type SettingSpec, type SettingValue } from '../core/server-settings';
 import { arg } from '../../shared/validation';
-import { logAdmin } from './log';
 import { actorOfPlayer, canActor, logActor, type AdminActor } from './actor';
 import { buildToolCommand, toolsByCategory } from './settings-tools';
 import { handleChat } from '../chat/chat';
@@ -89,6 +88,18 @@ export async function changeSettingAs(a: AdminActor, key: string, raw: string | 
   return null;
 }
 
+/** RANKNAMES: speichern für Spieler und Web-ACP (gleiches Recht, gleiches Admin-Log) */
+export async function saveRankNamesAs(a: AdminActor, fractionId: number, names: Record<string, unknown>): Promise<{ ok: boolean; changed: number; text: string }> {
+  if (!canActor(a, R.settings)) return { ok: false, changed: 0, text: 'Dazu fehlt dir das Recht.' };
+  const snapshot = () => Object.fromEntries(rankTable(fractionId).map((r) => [r.rank, r.name]));
+  const before = snapshot();
+  const res = await saveRankNames(fractionId, names, a.accountId);
+  if (typeof res === 'string') return { ok: false, changed: 0, text: res };
+  if (res === 0) return { ok: true, changed: 0, text: 'Keine Änderung.' };
+  logActor(a, 'Einstellungen', `${a.name}${a.player ? '' : ' (ACP)'} hat ${res} Rangbezeichnung(en) der Fraktion ${fractionId} geändert.`, true, { before, after: snapshot() });
+  return { ok: true, changed: res, text: `${res} Bezeichnung(en) gespeichert – gilt ab sofort.` };
+}
+
 /** ACP: Recht für /settings (für die Brücke) */
 export const SETTINGS_RIGHT = R.settings;
 
@@ -137,15 +148,8 @@ export function registerSettingsPanel(): void {
     } catch {
       return notify(p, 'red', 'Rangbezeichnungen', 'Ungültige Eingabe.');
     }
-    const snapshot = () => Object.fromEntries(rankTable(fractionId).map((r) => [r.rank, r.name]));
-    const before = snapshot();
-    const res = await saveRankNames(fractionId, names, p.accountId ?? 0);
-    if (typeof res === 'string') notify(p, 'red', 'Rangbezeichnungen', res);
-    else if (res === 0) notify(p, 'grey', 'Rangbezeichnungen', 'Keine Änderung.');
-    else {
-      logAdmin(p, 'Einstellungen', `${p.accountName ?? `Spieler ${p.id}`} hat ${res} Rangbezeichnung(en) der Fraktion ${fractionId} geändert.`, true, { before, after: snapshot() });
-      notify(p, 'green', 'Rangbezeichnungen', `${res} Bezeichnung(en) gespeichert – gilt ab sofort.`);
-    }
+    const res = await saveRankNamesAs(actorOfPlayer(p), fractionId, names);
+    notify(p, res.ok ? (res.changed ? 'green' : 'grey') : 'red', 'Rangbezeichnungen', res.text);
     sendRanks(p, fractionId);
   }, { cost: 2 });
 }

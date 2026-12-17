@@ -5902,6 +5902,26 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
+       "id": "tf60tz",
+       "text": "ACP „Adminränge“: Testrang einfügen, umbenennen, Farbe ändern, archivieren → ingame /adminrang liste zeigt dasselbe, Admin-Log mit „(ACP)“",
+       "done": false
+      },
+      {
+       "id": "1dvbgw",
+       "text": "ACP „Fraktionen“: Testfraktion anlegen und archivieren → Mitglieder raus, Discord folgt; Grundfraktionen 1–7 lassen sich nicht archivieren",
+       "done": false
+      },
+      {
+       "id": "1jzdlfu",
+       "text": "ACP „Rangbezeichnungen“: Fraktion wählen, Rang umbenennen → ingame sofort sichtbar; Feld leeren = Standard",
+       "done": false
+      },
+      {
+       "id": "14h12jz",
+       "text": "Supporter ohne /settings-Recht: ACP verweigert Werkzeuge und Rangbezeichnungen",
+       "done": false
+      },
+      {
        "id": "drofq0",
        "text": "`islandv_acp_secret` (gleicher Wert, mind. 32 Zeichen) in der secrets.cfg; FXServer neu starten → Konsole „ACP-Brücke aktiv“; Website neu starten",
        "done": false

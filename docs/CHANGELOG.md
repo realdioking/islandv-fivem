@@ -13,6 +13,8 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 17.12.2026 – Discord folgt dem Spiel
 
+- Neu: Im Web-ACP lassen sich jetzt Adminränge und Fraktionen verwalten (einfügen, umbenennen, Farbe, archivieren, wiederherstellen) und Rangbezeichnungen bearbeiten. Es gelten dieselben Rechte, Prüfungen und Admin-Log-Einträge wie bei /settings ingame; im Log steht der Zusatz „(ACP)“.
+- Neu: Werkzeuge, die eine Spielerposition brauchen (z. B. Absturz-, Asservaten-, Hehler- und Schmuggelorte), zeigt das ACP an, aber mit dem Hinweis „nur ingame (/settings)“.
 - Geändert: Wer sich auf der Website mit Discord anmeldet, bleibt angemeldet, bis er sich abmeldet, auch über Neustarts hinweg. Nur wer die Seite über 400 Tage nicht öffnet, muss sich neu anmelden.
 - Neu: Admin Control Panel auf der Website (erster Teil): Alle Einstellungen aus /settings lassen sich im Browser suchen, ändern und auf Standard zurücksetzen. Es gelten dieselben Rechte wie ingame, jede Änderung wirkt sofort und steht im Admin-Log mit dem Vermerk „(ACP)“. Das ACP läuft über den Spielserver und funktioniert nur, wenn er läuft.
 - Neu: Das UCP zeigt jetzt je Charakter die eigenen Fahrzeuge (Kennzeichen, Garage, Kilometer) und Häuser (Eigentum, Schlüssel, Miete), dazu deine Verwarnungen mit Datum und eine aktive Sperre.

@@ -694,3 +694,14 @@ im Spielserver umgehen. Eine Verbindung zwischen den Prozessen gab es bisher nic
 - **Ohne Tabelle** (FXServer noch nicht neu gestartet) laufen die Sitzungen nur im Speicher weiter, mit Warnung im Log.
 - **Einzige Schreibstelle:** Damit schreibt das Website-Backend genau eine Tabelle. Alles Spielrelevante bleibt beim
   Spielserver.
+
+**Nachtrag ACP-Werkzeuge** (Betreiber: „egal ob via ACP oder ingame /settings … alles übernehmen“):
+- **Eine Logik für beide Wege:** `/adminrang` und `/fraktionadmin` laufen ingame wie im Web über
+  `adminRankCommand` bzw. `fractionAdminCommand`. Beide bekommen einen `AdminActor`, prüfen selbst die Rechte
+  (`canActor`) und schreiben selbst ins Admin-Log.
+- **Werkzeuge:** Ein Werkzeug ist im Web nur nutzbar, wenn es `run` hat. Der Server baut den Befehl wie bisher aus der
+  Vorlage (`buildToolCommand`, gleiche strenge Prüfung der Feldwerte). Werkzeuge ohne `run` brauchen die Position
+  der Spielfigur und bleiben „nur ingame“.
+- **Rangbezeichnungen:** Ingame und im Web läuft das Speichern über `saveRankNamesAs`.
+- **Account:** Den Account bestimmt immer die Sitzung der Website; eine `accountId` im Body wird überschrieben.
+- **Dienstausweis-Protokoll:** Beim Archivieren steht als Akteur „ACP <Account>“.

@@ -65,6 +65,8 @@ h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; margin: 0 0 0.5em;
 .btn-outline:hover { border-color: var(--accent-light); }
 .btn-ghost { background: rgba(255, 255, 255, 0.04); border-color: var(--border); color: var(--text-2); font-weight: 600; }
 .btn-ghost:hover { color: #fff; border-color: var(--accent-light); }
+.btn-danger { background: rgba(214, 84, 84, 0.12); border-color: rgba(214, 84, 84, 0.55); color: #f0a3a3; font-weight: 600; }
+.btn-danger:hover { background: rgba(214, 84, 84, 0.25); color: #fff; }
 .btn-discord { background: rgba(79, 108, 130, 0.22); border-color: rgba(79, 153, 195, 0.5); color: var(--accent-light); font-weight: 600; }
 .btn-discord:hover { background: var(--accent); color: #fff; }
 .btn-cta { background: var(--accent); color: #fff; border-color: var(--accent-hover); }

@@ -3,7 +3,9 @@ import { db, type Queryable } from '../core/db';
 import { registerHttpRoute, type HttpReply, type HttpRequest } from '../core/http';
 import { createLogger } from '../core/logger';
 import { canActor, loadAccountActor, type AdminActor } from '../admin/actor';
-import { SETTINGS_RIGHT, changeSettingAs, panelData } from '../admin/settings-panel';
+import { SETTINGS_RIGHT, changeSettingAs, panelData, saveRankNamesAs } from '../admin/settings-panel';
+import { runToolAs } from '../admin/settings-tools';
+import { rankTable } from '../fraction/rank-names';
 
 /**
  * ACP 17.12.2026 (ADR-049): Brücke Web-ACP → Spielserver.
@@ -28,11 +30,32 @@ type Handler = (a: AdminActor, body: Record<string, unknown>) => Promise<HttpRep
 const HANDLERS: Record<string, Handler> = {
   /** Wer bin ich, was darf ich im ACP */
   '/acp/me': (a) => reply(200, { accountId: a.accountId, name: a.name, rights: { settings: canActor(a, SETTINGS_RIGHT) } }),
-  /** Einstellungen wie /settings (ohne Werkzeuge/Rangbezeichnungen – die brauchen noch eine Spielfigur bzw. folgen) */
+  /** Alles wie /settings: Einstellungen, Werkzeuge (web: false = nur ingame), Rangbezeichnungen */
   '/acp/settings': (a) => {
     if (!canActor(a, SETTINGS_RIGHT)) return reply(403, { error: 'Dazu fehlt dir das Recht.' });
-    const data = JSON.parse(panelData()) as { areas: unknown; categories: { name: string; area: string; settings: unknown[] }[] };
-    return reply(200, { areas: data.areas, categories: data.categories.filter((c) => c.settings.length > 0).map((c) => ({ name: c.name, area: c.area, settings: c.settings })) });
+    return { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, body: panelData() };
+  },
+  '/acp/tool': async (a, b) => {
+    if (!canActor(a, SETTINGS_RIGHT)) return reply(403, { error: 'Dazu fehlt dir das Recht.' });
+    const key = typeof b.key === 'string' ? b.key.slice(0, 64) : '';
+    const actionId = typeof b.actionId === 'string' ? b.actionId.slice(0, 64) : '';
+    const values = b.values && typeof b.values === 'object' && !Array.isArray(b.values) ? (b.values as Record<string, unknown>) : {};
+    if (!key || !actionId) return reply(400, { error: 'Ungültige Eingabe.' });
+    const r = await runToolAs(a, key, actionId, values);
+    return reply(r.ok ? 200 : 400, r.ok ? { ok: true, text: r.text } : { error: r.text });
+  },
+  '/acp/ranks': (a, b) => {
+    if (!canActor(a, SETTINGS_RIGHT)) return reply(403, { error: 'Dazu fehlt dir das Recht.' });
+    const fractionId = Number(b.fractionId);
+    if (!Number.isInteger(fractionId) || fractionId < 1 || fractionId > 10_000) return reply(400, { error: 'Ungültige Fraktion.' });
+    return reply(200, { fractionId, ranks: rankTable(fractionId) });
+  },
+  '/acp/ranks/save': async (a, b) => {
+    const fractionId = Number(b.fractionId);
+    const names = b.names && typeof b.names === 'object' && !Array.isArray(b.names) ? (b.names as Record<string, unknown>) : null;
+    if (!Number.isInteger(fractionId) || fractionId < 1 || fractionId > 10_000 || !names) return reply(400, { error: 'Ungültige Eingabe.' });
+    const r = await saveRankNamesAs(a, fractionId, names);
+    return reply(r.ok ? 200 : 400, r.ok ? { ok: true, text: r.text } : { error: r.text });
   },
   '/acp/settings/set': async (a, b) => {
     const key = typeof b.key === 'string' ? b.key : '';

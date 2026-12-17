@@ -7,7 +7,17 @@
  * derselben Zugangsprüfung, denselben Rechten (z. B. crash.manage), Prüfungen und Admin-Logs wie getippt. Der Client
  * schickt nur Werkzeug, Aktion und Feldwerte; der Server sucht die Aktion selbst, prüft jeden Wert streng (Auswahl aus
  * der Liste, Ganzzahl im Bereich, Text ohne Sonderzeichen) und baut daraus den Befehl.
+ *
+ * ACP 17.12.2026 (ADR-049): Werkzeuge mit `run` gehen auch im Web-ACP. `run` bekommt denselben Befehl (gleiche Vorlage,
+ * gleiche Prüfung) und führt ihn mit derselben Logik wie der Chat-Befehl aus, nur mit einem Account statt einer Spielfigur.
+ * Werkzeuge ohne `run` (z. B. „an meiner Position“) bleiben ingame.
  */
+import type { AdminActor } from './actor';
+
+export interface ToolResult {
+  ok: boolean;
+  text: string;
+}
 export interface ToolField {
   name: string;
   label: string;
@@ -38,6 +48,8 @@ export interface SettingTool {
   info?: () => string;
   actions?: () => readonly ToolAction[];
   rows?: () => readonly ToolRow[];
+  /** ACP: Befehl ohne Spielfigur ausführen (prüft selbst die Rechte, schreibt selbst ins Admin-Log) */
+  run?: (a: AdminActor, words: string[]) => Promise<ToolResult>;
 }
 
 const tools = new Map<string, SettingTool>();
@@ -58,6 +70,7 @@ export function toolsByCategory(): Map<string, unknown[]> {
       info: t.info?.() ?? '',
       actions: (t.actions?.() ?? []).map(view),
       listed: !!t.rows,
+      web: !!t.run,
       rows: (t.rows?.() ?? []).map((r) => ({ label: r.label, actions: r.actions.map(view) })),
     };
     out.set(t.category, [...(out.get(t.category) ?? []), entry]);
@@ -92,6 +105,15 @@ export function buildToolCommand(toolKey: string, actionId: string, values: Reco
     cmd = cmd.split(`{${f.name}}`).join(v);
   }
   return { command: cmd };
+}
+
+/** ACP: Werkzeug-Aktion für einen Account (gleiche Vorlage und Prüfung wie /settings) */
+export async function runToolAs(a: AdminActor, toolKey: string, actionId: string, values: Record<string, unknown>): Promise<ToolResult> {
+  const t = tools.get(toolKey);
+  if (t && !t.run) return { ok: false, text: 'Dieses Werkzeug geht nur ingame (/settings).' };
+  const res = buildToolCommand(toolKey, actionId, values);
+  if ('error' in res) return { ok: false, text: res.error };
+  return t!.run!(a, res.command.split(' ').filter((w) => w !== ''));
 }
 
 /** Für Tests */

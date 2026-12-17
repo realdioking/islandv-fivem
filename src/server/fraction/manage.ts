@@ -1,4 +1,4 @@
-import { logAdmin } from '../admin/log';
+import { actorOfPlayer, canActor, logActor, type AdminActor } from '../admin/actor';
 import { defineSettingTool, type ToolAction } from '../admin/settings-tools';
 import { characters, type Character } from '../character/character';
 import { rpLabel } from '../character/lookup';
@@ -211,6 +211,7 @@ export function registerFractionManage(): void {
   defineSettingTool({
     key: 'fraction.manage',
     category: 'Fraktionen',
+    run: (a, words) => fractionAdminCommand(a, words, `${a.name} (ACP)`, { characterId: 0, firstname: 'ACP', lastname: a.name }),
     label: 'Fraktionen verwalten',
     hint: 'Löschen gibt es nicht: „Archivieren“ legt still (Mitglieder raus, Daten bleiben). Grundfraktionen 1–7 sind geschützt. Discord folgt automatisch.',
     actions: () => [
@@ -235,25 +236,37 @@ export function registerFractionManage(): void {
     const [, action = ''] = check;
     const archiveAction = action === 'archivieren' || action === 'wiederherstellen';
     if (!can(p, archiveAction ? FRACTION_MANAGE_RIGHTS.archive : FRACTION_MANAGE_RIGHTS.manage)) return;
-    const say = (ok: boolean, t: string) => notify(p, ok ? 'green' : 'red', HEADER, t, 15);
-    const id = tryInt(check[2]);
-    try {
-      let r: Result;
-      if (action === 'liste') {
-        const list = [...allFractions(), ...allArchivedFractions()].sort((a, b) => a.id - b.id);
-        return say(true, list.map((f) => `${f.id}: ${f.name}${f.archived ? ' (archiviert)' : ''}`).join(' · '));
-      } else if (action === 'anlegen') r = await createFraction(check[2] ?? '', check[3] ?? '', joinFrom(words, 4));
-      else if (action === 'umbenennen' && id !== null) r = await renameFraction(id, joinFrom(words, 3));
-      else if (action === 'farbe' && id !== null) r = await setFractionColor(id, check[3] ?? '');
-      else if (action === 'archivieren' && id !== null) r = await archiveFraction(id, c);
-      else if (action === 'wiederherstellen' && id !== null) r = await restoreFraction(id);
-      else return say(false, USAGE);
-      if (r.ok) logAdmin(p, 'Fraktion', `${rpLabel(c)}: ${r.text}`);
-      say(r.ok, r.text);
-    } catch (e) {
-      log.error('/fraktionadmin', e);
-      say(false, 'Speichern fehlgeschlagen – nichts geändert oder nur teilweise, bitte Log prüfen.');
-    }
+    const r = await fractionAdminCommand(actorOfPlayer(p), words, rpLabel(c), c);
+    notify(p, r.ok ? 'green' : 'red', HEADER, r.text, 15);
   });
+}
+
+/**
+ * /fraktionadmin für Spieler und Web-ACP: gleiche Rechte (anlegen/umbenennen/farbe: manage, archivieren/wiederherstellen:
+ * archive), gleiche Logik, gleiches Admin-Log. `by` steht im Dienstausweis-Protokoll (Web: „ACP <Account>“).
+ */
+export async function fractionAdminCommand(a: AdminActor, words: string[], label: string, by: Pick<Character, 'characterId' | 'firstname' | 'lastname'>): Promise<{ ok: boolean; text: string }> {
+  const check = words.map((w) => w.toLowerCase());
+  const [, action = ''] = check;
+  const archiveAction = action === 'archivieren' || action === 'wiederherstellen';
+  if (!canActor(a, archiveAction ? FRACTION_MANAGE_RIGHTS.archive : FRACTION_MANAGE_RIGHTS.manage)) return { ok: false, text: 'Dazu fehlt dir das Recht.' };
+  const id = tryInt(check[2]);
+  try {
+    let r: Result;
+    if (action === 'liste') {
+      const list = [...allFractions(), ...allArchivedFractions()].sort((x, y) => x.id - y.id);
+      return { ok: true, text: list.map((f) => `${f.id}: ${f.name}${f.archived ? ' (archiviert)' : ''}`).join(' · ') };
+    } else if (action === 'anlegen') r = await createFraction(check[2] ?? '', check[3] ?? '', joinFrom(words, 4));
+    else if (action === 'umbenennen' && id !== null) r = await renameFraction(id, joinFrom(words, 3));
+    else if (action === 'farbe' && id !== null) r = await setFractionColor(id, check[3] ?? '');
+    else if (action === 'archivieren' && id !== null) r = await archiveFraction(id, by);
+    else if (action === 'wiederherstellen' && id !== null) r = await restoreFraction(id);
+    else return { ok: false, text: USAGE };
+    if (r.ok) logActor(a, 'Fraktion', `${label}: ${r.text}`);
+    return { ok: r.ok, text: r.text };
+  } catch (e) {
+    log.error('/fraktionadmin', e);
+    return { ok: false, text: 'Speichern fehlgeschlagen – nichts geändert oder nur teilweise, bitte Log prüfen.' };
+  }
 }
 

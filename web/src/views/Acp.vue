@@ -19,8 +19,12 @@
           <nav v-for="a in areas" :key="a.name" class="area">
             <div class="area-name">{{ a.name }}</div>
             <button v-for="c in catsOf(a.name)" :key="c.name" class="cat" :class="{ active: !search && c.name === current }" @click="pick(c.name)">
-              {{ c.name }} <span class="count">{{ c.settings.length }}</span>
+              {{ c.name }} <span class="count">{{ c.settings.length + c.tools.length }}</span>
             </button>
+          </nav>
+          <nav v-if="rankFractions.length" class="area">
+            <div class="area-name">Fraktionen</div>
+            <button class="cat" :class="{ active: !search && current === RANKS }" @click="pick(RANKS)">{{ RANKS }}</button>
           </nav>
         </aside>
 
@@ -29,7 +33,10 @@
             <h2>{{ search ? `Suche: „${search}“` : current }}</h2>
             <span class="muted small">Angemeldet als {{ me.name }} · Änderungen gelten sofort auf dem Server und stehen im Admin-Log.</span>
           </div>
-          <p v-if="!shown.length" class="muted">Keine Einstellung gefunden.</p>
+          <AcpRanks v-if="!search && current === RANKS" :fractions="rankFractions" />
+          <template v-else>
+          <AcpTool v-for="t in shownTools" :key="t.key" :tool="t" @changed="reload" />
+          <p v-if="!shown.length && !shownTools.length" class="muted">Keine Einstellung gefunden.</p>
           <template v-for="(grp, gi) in groupsOf(shown)" :key="gi">
             <h3 v-if="grp.name" class="group">{{ grp.name }}</h3>
             <div v-for="s in grp.items" :key="s.key" class="row" :class="{ changed: s.overridden }">
@@ -53,6 +60,7 @@
               <div v-if="msg[s.key]" class="msg" :class="msg[s.key].ok ? 'ok' : 'bad'">{{ msg[s.key].text }}</div>
             </div>
           </template>
+          </template>
         </div>
       </div>
     </div>
@@ -61,9 +69,15 @@
 
 <script setup>
 // ACP 17.12.2026 (ADR-049): Einstellungen wie /settings ingame. Alles läuft signiert über den Spielserver, der Rechte
-// prüft, Werte kontrolliert und ins Admin-Log schreibt. Werkzeuge mit Position und Rangbezeichnungen folgen.
+// prüft, Werte kontrolliert und ins Admin-Log schreibt. Werkzeuge (Adminränge, Fraktionen …) und Rangbezeichnungen
+// laufen über dieselbe Logik wie ingame; Werkzeuge mit Spielerposition zeigt das ACP als „nur ingame“.
 import { computed, onMounted, reactive, ref } from 'vue';
 import { getJson, postJson } from '../api';
+import AcpRanks from '../components/AcpRanks.vue';
+import AcpTool from '../components/AcpTool.vue';
+
+const RANKS = 'Rangbezeichnungen';
+const rankFractions = ref([]);
 
 const state = ref('loading');
 const errorText = ref('');
@@ -82,6 +96,12 @@ const shown = computed(() => {
   const q = search.value.toLowerCase();
   if (q) return all.value.filter((s) => `${s.label} ${s.hint} ${s.key} ${s.category}`.toLowerCase().includes(q)).slice(0, 80);
   return all.value.filter((s) => s.category === current.value);
+});
+const shownTools = computed(() => {
+  const q = search.value.toLowerCase();
+  const tools = categories.value.flatMap((c) => c.tools.map((t) => ({ ...t, category: c.name })));
+  if (q) return tools.filter((t) => `${t.label} ${t.hint} ${t.category}`.toLowerCase().includes(q));
+  return tools.filter((t) => t.category === current.value);
 });
 function groupsOf(list) {
   const out = [];
@@ -102,9 +122,10 @@ function pick(name) {
 
 function apply(data) {
   areas.value = data.areas;
-  categories.value = data.categories;
+  categories.value = data.categories.map((c) => ({ ...c, tools: c.tools ?? [] }));
+  rankFractions.value = data.rankEditor?.fractions ?? [];
   for (const c of data.categories) for (const s of c.settings) draft[s.key] = s.value;
-  if (!categories.value.some((c) => c.name === current.value)) current.value = categories.value[0]?.name ?? '';
+  if (current.value !== RANKS && !categories.value.some((c) => c.name === current.value)) current.value = categories.value[0]?.name ?? '';
 }
 async function reload() {
   apply(await getJson('/api/acp/settings'));

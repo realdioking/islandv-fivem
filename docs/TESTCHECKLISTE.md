@@ -1213,6 +1213,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 89. Web-ACP über den Spielserver (17.12.2026)
 
+- [ ] ACP „Adminränge“: Testrang einfügen, umbenennen, Farbe ändern, archivieren → ingame /adminrang liste zeigt dasselbe, Admin-Log mit „(ACP)“
+- [ ] ACP „Fraktionen“: Testfraktion anlegen und archivieren → Mitglieder raus, Discord folgt; Grundfraktionen 1–7 lassen sich nicht archivieren
+- [ ] ACP „Rangbezeichnungen“: Fraktion wählen, Rang umbenennen → ingame sofort sichtbar; Feld leeren = Standard
+- [ ] Supporter ohne /settings-Recht: ACP verweigert Werkzeuge und Rangbezeichnungen
 - [ ] `islandv_acp_secret` (gleicher Wert, mind. 32 Zeichen) in der secrets.cfg; FXServer neu starten → Konsole „ACP-Brücke aktiv“; Website neu starten
 - [ ] Ohne Login: /acp zeigt „Zum Login“; mit Login ohne Recht: Hinweis „fehlen dir die Rechte“
 - [ ] Projektleiter: /acp zeigt dieselben Bereiche und Kategorien wie /settings; Suche findet Einstellungen

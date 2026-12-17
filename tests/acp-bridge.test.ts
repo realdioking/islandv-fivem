@@ -102,6 +102,45 @@ describe('ACP-Brücke im Spielserver', () => {
     expect((await bridge.handleAcp(signed('/acp/settings/set', { accountId: 1, key: 'acptest.wert', value: null }), deps)).status).toBe(200);
     expect(settings.currentValue('acptest.wert')).toBe(5);
   });
+  it('Werkzeuge: gleiche Vorlage und Prüfung wie /settings, „nur ingame“ bleibt ingame, Rechte', async () => {
+    const tools = await import('../src/server/admin/settings-tools');
+    const ran: string[][] = [];
+    tools.defineSettingTool({
+      key: 'acptest.tool',
+      category: 'Test',
+      label: 'Testwerkzeug',
+      actions: () => [{ id: 'mk', label: 'Anlegen', command: '/testadmin anlegen {farbe} {name}', fields: [{ name: 'farbe', label: 'Farbe', type: 'choice', choices: [['rot', 'Rot']] }, { name: 'name', label: 'Name', type: 'text' }] }],
+      run: async (a, words) => {
+        ran.push([a.name, ...words]);
+        return { ok: true, text: 'angelegt' };
+      },
+    });
+    tools.defineSettingTool({ key: 'acptest.pos', category: 'Test', label: 'Nur ingame', actions: () => [{ id: 'here', label: 'Hier', command: '/x' }] });
+    const list = parse(await bridge.handleAcp(signed('/acp/settings', { accountId: 1 }), deps)) as { categories: { name: string; tools: { key: string; web: boolean }[] }[]; rankEditor: unknown };
+    expect(list.categories.find((c) => c.name === 'Test')?.tools.map((x) => [x.key, x.web])).toEqual([['acptest.tool', true], ['acptest.pos', false]]);
+    expect(list.rankEditor).toBeTruthy();
+    const ok = await bridge.handleAcp(signed('/acp/tool', { accountId: 1, key: 'acptest.tool', actionId: 'mk', values: { farbe: 'rot', name: 'Neue Gang' } }), deps);
+    expect([ok.status, parse(ok).text]).toEqual([200, 'angelegt']);
+    expect(ran).toEqual([['Chef', '/testadmin', 'anlegen', 'rot', 'Neue', 'Gang']]);
+    const bad = await bridge.handleAcp(signed('/acp/tool', { accountId: 1, key: 'acptest.tool', actionId: 'mk', values: { farbe: 'lila; drop', name: 'x' } }), deps);
+    expect([bad.status, parse(bad).error]).toEqual([400, 'Farbe: ungültige Auswahl.']);
+    expect(parse(await bridge.handleAcp(signed('/acp/tool', { accountId: 1, key: 'acptest.tool', actionId: 'mk', values: { farbe: 'rot', name: '<script>' } }), deps)).error).toContain('ohne Sonderzeichen');
+    expect(parse(await bridge.handleAcp(signed('/acp/tool', { accountId: 1, key: 'acptest.pos', actionId: 'here' }), deps)).error).toContain('nur ingame');
+    expect((await bridge.handleAcp(signed('/acp/tool', { accountId: 2, key: 'acptest.tool', actionId: 'mk', values: { farbe: 'rot', name: 'x' } }), deps)).status).toBe(403);
+    expect(ran).toHaveLength(1);
+    expect((await bridge.handleAcp(signed('/acp/ranks', { accountId: 2, fractionId: 1 }), deps)).status).toBe(403);
+    expect((await bridge.handleAcp(signed('/acp/ranks/save', { accountId: 1, fractionId: 0, names: {} }), deps)).status).toBe(400);
+  });
+  it('/adminrang und /fraktionadmin prüfen die Rechte auch ohne Spielfigur', async () => {
+    const ranks = await import('../src/server/admin/ranks');
+    const frac = await import('../src/server/fraction/manage');
+    const actor = await import('../src/server/admin/actor');
+    const sup = (await actor.loadAccountActor(fakeDb, 2))!;
+    expect(await ranks.adminRankCommand(sup, ['/adminrang', 'liste'], 'x')).toEqual({ ok: false, text: 'Dazu fehlt dir das Recht.' });
+    expect(await frac.fractionAdminCommand(sup, ['/fraktionadmin', 'archivieren', '9'], 'x', { characterId: 0, firstname: 'ACP', lastname: 'x' })).toEqual({ ok: false, text: 'Dazu fehlt dir das Recht.' });
+    const chef = (await actor.loadAccountActor(fakeDb, 1))!;
+    expect((await ranks.adminRankCommand(chef, ['/adminrang', 'quatsch'], 'x')).text).toContain('/adminrang liste');
+  });
   it('HTTP-Verteiler: POST nur für freigegebene Routen, Body-Grenze', async () => {
     http.resetHttpRoutes();
     http.registerHttpRoute('/img/', () => ({ status: 200, body: 'bild' }));
@@ -145,5 +184,8 @@ describe('Website leitet das ACP signiert weiter', () => {
     expect((await post('key=acptest.wert', { 'content-type': 'application/x-www-form-urlencoded' })).status).toBe(415);
     expect((await post('{"key":"acptest.wert","value":"8"}')).status).toBe(200);
     expect(settings.currentValue('acptest.wert')).toBe(8);
+    const tool = await fetch(base + '/api/acp/tool', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ key: 'acptest.tool', actionId: 'mk', values: { farbe: 'rot', name: 'Web' }, accountId: 2 }) });
+    expect(await tool.json()).toEqual({ ok: true, text: 'angelegt' }); // accountId aus dem Body zählt nicht, nur die Sitzung
+    expect((await fetch(base + '/api/acp/ranks?fraktion=0', { headers: { cookie } })).status).toBe(400);
   });
 });

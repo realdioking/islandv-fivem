@@ -1,4 +1,4 @@
-import { logAdmin } from './log';
+import { actorOfPlayer, canActor, logActor, type AdminActor } from './actor';
 import { defineSettingTool, type ToolAction } from './settings-tools';
 import { rpLabel } from '../character/lookup';
 import { command, joinFrom, tryInt } from '../chat/registry';
@@ -292,6 +292,7 @@ export function registerAdminRanks(): void {
   defineSettingTool({
     key: 'admin.ranks',
     category: 'Adminränge',
+    run: (a, words) => adminRankCommand(a, words, `${a.name} (ACP)`),
     label: 'Adminränge verwalten',
     hint: 'Neuer Rang wird „über“ einem Rang eingefügt; alle darüber rücken eine Stufe hoch, Rechte wandern mit. Vergabe: /sa <Name> <Stufe>. Löschen gibt es nicht. Gamedesigner ist ein Zusatzrang (/rechte). Discord folgt automatisch.',
     actions: () => [
@@ -312,27 +313,34 @@ export function registerAdminRanks(): void {
     ],
   });
 
-  command('/adminrang', async ({ p, c, check, words }) => {
+  command('/adminrang', async ({ p, c, words }) => {
     if (!can(p, ADMIN_RANK_RIGHTS.ranks)) return;
-    const say = (ok: boolean, t: string) => notify(p, ok ? 'green' : 'red', HEADER, t, 15);
-    const [, action = ''] = check;
-    const id = tryInt(check[2]);
-    try {
-      let r: Result;
-      if (action === 'liste') return say(true, listText());
-      if ((action === 'einfuegen' || action === 'einfügen') && id !== null) r = await createAdminRank(joinFrom(words, 4), id, check[3] ?? '');
-      else if (action === 'umbenennen' && id !== null) r = await renameAdminRank(id, joinFrom(words, 3));
-      else if (action === 'farbe' && id !== null) r = await setAdminRankColor(id, check[3] ?? '');
-      else if (action === 'archivieren' && id !== null) r = await archiveAdminRank(id);
-      else if (action === 'wiederherstellen' && id !== null) r = await restoreAdminRank(id, tryInt(check[3]) ?? -1);
-      else return say(false, USAGE);
-      if (r.ok) logAdmin(p, 'Adminrang', `${c ? rpLabel(c) : (p.accountName ?? '')}: ${r.text}`);
-      say(r.ok, r.text);
-    } catch (e) {
-      log.error('/adminrang', e);
-      say(false, 'Speichern fehlgeschlagen – bitte Log prüfen.');
-    }
+    const r = await adminRankCommand(actorOfPlayer(p), words, c ? rpLabel(c) : (p.accountName ?? ''));
+    notify(p, r.ok ? 'green' : 'red', HEADER, r.text, 15);
   });
+}
+
+/** /adminrang für Spieler und Web-ACP: gleiche Prüfung, gleiche Logik, gleiches Admin-Log */
+export async function adminRankCommand(a: AdminActor, words: string[], label: string): Promise<{ ok: boolean; text: string }> {
+  if (!canActor(a, ADMIN_RANK_RIGHTS.ranks)) return { ok: false, text: 'Dazu fehlt dir das Recht.' };
+  const check = words.map((w) => w.toLowerCase());
+  const [, action = ''] = check;
+  const id = tryInt(check[2]);
+  try {
+    let r: Result;
+    if (action === 'liste') return { ok: true, text: listText() };
+    if ((action === 'einfuegen' || action === 'einfügen') && id !== null) r = await createAdminRank(joinFrom(words, 4), id, check[3] ?? '');
+    else if (action === 'umbenennen' && id !== null) r = await renameAdminRank(id, joinFrom(words, 3));
+    else if (action === 'farbe' && id !== null) r = await setAdminRankColor(id, check[3] ?? '');
+    else if (action === 'archivieren' && id !== null) r = await archiveAdminRank(id);
+    else if (action === 'wiederherstellen' && id !== null) r = await restoreAdminRank(id, tryInt(check[3]) ?? -1);
+    else return { ok: false, text: USAGE };
+    if (r.ok) logActor(a, 'Adminrang', `${label}: ${r.text}`);
+    return { ok: r.ok, text: r.text };
+  } catch (e) {
+    log.error('/adminrang', e);
+    return { ok: false, text: 'Speichern fehlgeschlagen – bitte Log prüfen.' };
+  }
 }
 
 /** Für Tests */
