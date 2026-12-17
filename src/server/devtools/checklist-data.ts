@@ -5564,13 +5564,18 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "1x7op44",
-       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“ und KEINE Warnung „Regelwerk-Button: …“ (sonst stammt die Nachricht von einem anderen Bot oder Rechte fehlen)",
+       "id": "193t1ec",
+       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“",
        "done": false
       },
       {
-       "id": "ej8scx",
-       "text": "Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel",
+       "id": "rm9ouj",
+       "text": "Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle, darf im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“",
+       "done": false
+      },
+      {
+       "id": "16w6b5d",
+       "text": "txAdmin-Konsole `islandv_regelwerk_button` → Log „Regelwerk-Button gepostet: …“, im Channel steht unter dem Regelwerk die Nachricht mit grünem Button „Akzeptieren“ (Befehl nur einmal ausführen)",
        "done": false
       },
       {

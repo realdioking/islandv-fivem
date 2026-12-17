@@ -1140,8 +1140,9 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 84. Regelwerk-Rolle, Startpaket, Login-Bonus, Closed Alpha (17.12.2026)
 
-- [ ] Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“ und KEINE Warnung „Regelwerk-Button: …“ (sonst stammt die Nachricht von einem anderen Bot oder Rechte fehlen)
-- [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel
+- [ ] Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“
+- [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle, darf im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“
+- [ ] txAdmin-Konsole `islandv_regelwerk_button` → Log „Regelwerk-Button gepostet: …“, im Channel steht unter dem Regelwerk die Nachricht mit grünem Button „Akzeptieren“ (Befehl nur einmal ausführen)
 - [ ] Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“
 - [ ] Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach dem Klick erneut verbinden → Account wird angelegt
 - [ ] Team entfernt einem Spieler die Rolle per Hand → Account-Erstellung wieder abgewiesen, bis er erneut klickt

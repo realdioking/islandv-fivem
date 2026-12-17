@@ -9,10 +9,13 @@ import { discordAuthConfig, discordCheckConfigured, guildChecker, type DiscordAu
  * (login.ts createAndEnter). (Erste Fassung lief über Reaktionen – Betreiber: „nicht durch Reaktionen“, Button.)
  *
  * Button-Klicks (Discord-Interaktionen) liefert Discord nur an die Anwendung, die die Nachricht gepostet hat, und nur
- * über eine Gateway-Verbindung oder einen öffentlichen HTTPS-Endpunkt. Hier: Gateway-Verbindung mit dem vorhandenen
- * Bot-Token über das in Node 22 eingebaute WebSocket (node_version '22' im fxmanifest; keine neue Abhängigkeit).
- * Intents 0 – Interaktionen kommen ohne Intents. Ablauf je Klick (INTERACTION_CREATE, Typ 3 = Komponente, auf genau
- * der Regelwerk-Nachricht in unserem Discord):
+ * über eine Gateway-Verbindung oder einen öffentlichen HTTPS-Endpunkt. Die vorhandene Regelwerk-Nachricht stammt von
+ * einem anderen Bot (Betreiber 17.12.2026) – deshalb postet UNSER Bot darunter eine eigene kurze Nachricht mit Button
+ * (Konsolenbefehl `islandv_regelwerk_button`, nur Server-Konsole/txAdmin). Erkannt wird der Button an seiner festen
+ * Kennung RULES_BUTTON_ID, nicht an der Nachrichten-ID – wird die Nachricht neu gepostet, funktioniert sie sofort.
+ * Gateway-Verbindung mit dem vorhandenen Bot-Token über das in Node 22 eingebaute WebSocket (node_version '22' im
+ * fxmanifest; keine neue Abhängigkeit), läuft im FXServer auf dem VPS mit. Intents 0 – Interaktionen kommen ohne
+ * Intents. Ablauf je Klick (INTERACTION_CREATE, Typ 3 = Komponente, custom_id = RULES_BUTTON_ID, unser Discord):
  *   1. POST /interactions/{id}/{token}/callback   Typ 5 (Antwort folgt, nur für den Klickenden sichtbar) – sofort,
  *      Discord verlangt eine Antwort innerhalb von 3 s
  *   2. PUT  /guilds/{guild}/members/{user}/roles/{role}   Rolle vergeben (hat er sie schon: nichts)
@@ -20,15 +23,13 @@ import { discordAuthConfig, discordCheckConfigured, guildChecker, type DiscordAu
  * Annahme in `discord_rules_accepted` (V116) vermerkt; die zwischengespeicherte Mitgliedsabfrage dieses Nutzers wird
  * verworfen, damit die Account-Erstellung die neue Rolle sofort sieht.
  *
- * Beim Start (READY) wird geprüft, ob die Regelwerk-Nachricht von diesem Bot stammt und einen Button hat – sonst kommen
- * die Klicks nie hier an, und das Log sagt deutlich, was zu tun ist.
  *
  * Konfiguration (Convars, keine Geheimnisse – Standard sind die IDs des IslandV-Discords):
- *   islandv_discord_rules_channel   Channel der Regelwerk-Nachricht
- *   islandv_discord_rules_message   Regelwerk-Nachricht (mit Button)
+ *   islandv_discord_rules_channel   Channel des Regelwerks (dorthin postet der Konsolenbefehl den Button)
+ *   islandv_discord_rules_message   Regelwerk-Nachricht (nur für den Link in der Abweisungsmeldung)
  *   islandv_discord_rules_role      Rolle, die vergeben und bei der Account-Erstellung verlangt wird
- * Bot-Rechte auf dem Discord: „Rollen verwalten“, Bot-Rolle ÜBER der Regelwerk-Rolle; für die Startprüfung im
- * Regelwerk-Channel „Kanal ansehen“ + „Nachrichtenverlauf lesen“.
+ * Bot-Rechte auf dem Discord: „Rollen verwalten“, Bot-Rolle ÜBER der Regelwerk-Rolle; im Regelwerk-Channel „Kanal
+ * ansehen“ + „Nachrichten senden“ (zum Posten des Buttons).
  */
 const log = createLogger('auth:rules');
 const API = 'https://discord.com/api/v10';
@@ -40,6 +41,12 @@ const INTERACTION_COMPONENT = 3;
 /** Antworttyp „Antwort folgt“ (zeigt „denkt nach …“) und Flag „nur für dich sichtbar“ */
 const DEFERRED_MESSAGE = 5;
 const EPHEMERAL = 64;
+/** Feste Kennung des Buttons, den unser Bot postet */
+export const RULES_BUTTON_ID = 'islandv_rules_accept';
+/** Text der Button-Nachricht (unter dem Regelwerk des anderen Bots) */
+export const RULES_BUTTON_MESSAGE =
+  '**Regelwerk akzeptieren**\nMit einem Klick auf „Akzeptieren“ bestätigst du, dass du das Regelwerk gelesen hast und dich daran hältst. ' +
+  'Danach bekommst du die Regelwerk-Rolle und kannst dir auf dem IslandV-Server einen Account erstellen.';
 
 export const RULES_DEFAULTS = {
   channelId: '892457691287527494',
@@ -100,6 +107,7 @@ export interface Interaction {
   application_id?: unknown;
   guild_id?: unknown;
   message?: { id?: unknown } | null;
+  data?: { custom_id?: unknown } | null;
   member?: { user?: { id?: unknown; bot?: unknown }; roles?: unknown } | null;
 }
 
@@ -143,7 +151,7 @@ export function createRulesHandler(auth: DiscordAuthConfig, rules: RulesConfig, 
     const userId = String(i.member?.user?.id ?? '');
     if (
       i.type !== INTERACTION_COMPONENT ||
-      String(i.message?.id ?? '') !== rules.messageId ||
+      i.data?.custom_id !== RULES_BUTTON_ID ||
       String(i.guild_id ?? '') !== auth.guildId ||
       !SNOWFLAKE.test(userId) ||
       typeof i.id !== 'string' ||
@@ -409,31 +417,28 @@ export function createGateway(token: string, opts: GatewayOptions): Gateway {
   };
 }
 
-/* ---------------- Startprüfung + Start ---------------- */
+/* ---------------- Button-Nachricht + Start ---------------- */
 
 /**
- * Stammt die Regelwerk-Nachricht von diesem Bot und hat sie einen Button? Sonst kommen Klicks nie hier an. Liefert
- * eine Warnung oder null.
+ * Button-Nachricht unseres Bots in den Regelwerk-Channel posten. Liefert die Nachrichten-ID oder einen Fehlertext.
+ * Nur über den Konsolenbefehl (der Betreiber entscheidet, wann gepostet wird).
  */
-export async function checkRulesMessage(auth: DiscordAuthConfig, rules: RulesConfig, botUserId: string, doFetch: typeof fetch = fetch): Promise<string | null> {
-  const res = await doFetch(`${API}/channels/${rules.channelId}/messages/${rules.messageId}`, {
-    headers: { Authorization: `Bot ${auth.botToken}`, 'User-Agent': 'DiscordBot (IslandV-FiveM, 1.0)' },
+export async function postRulesButton(auth: DiscordAuthConfig, rules: RulesConfig, doFetch: typeof fetch = fetch): Promise<{ ok: true; messageId: string } | { ok: false; detail: string }> {
+  const res = await doFetch(`${API}/channels/${rules.channelId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bot ${auth.botToken}`, 'User-Agent': 'DiscordBot (IslandV-FiveM, 1.0)', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      content: RULES_BUTTON_MESSAGE,
+      allowed_mentions: { parse: [] },
+      components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Akzeptieren', emoji: { name: '✅' }, custom_id: RULES_BUTTON_ID }] }],
+    }),
   });
-  if (res.status === 403) return 'Bot sieht den Regelwerk-Channel nicht (Kanal ansehen + Nachrichtenverlauf lesen fehlt) – Startprüfung übersprungen';
-  if (res.status === 404) return 'Regelwerk-Nachricht nicht gefunden (islandv_discord_rules_channel/_message prüfen)';
-  if (res.status !== 200) return `Regelwerk-Nachricht nicht lesbar (HTTP ${res.status})`;
-  const msg = (await res.json().catch(() => null)) as { author?: { id?: unknown; username?: unknown }; application_id?: unknown; components?: unknown[] } | null;
-  const author = String(msg?.author?.id ?? '');
-  const app = String(msg?.application_id ?? '');
-  if (author !== botUserId && app !== botUserId) {
-    return (
-      `Die Regelwerk-Nachricht stammt von „${String(msg?.author?.username ?? '?')}“, nicht von diesem Bot – Klicks auf ihren Button gehen an DIESEN ` +
-      'Bot, nicht an IslandV. Entweder vergibt jener Bot die Regelwerk-Rolle selbst (dann funktioniert die Account-Prüfung trotzdem), ' +
-      'oder die Nachricht muss von diesem Bot gepostet werden.'
-    );
-  }
-  if (!Array.isArray(msg?.components) || msg!.components.length === 0) return 'Die Regelwerk-Nachricht hat keinen Button';
-  return null;
+  const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
+  if (res.status === 200 && typeof body?.id === 'string') return { ok: true, messageId: body.id };
+  if (res.status === 403) return { ok: false, detail: 'HTTP 403 – Bot darf im Regelwerk-Channel nicht schreiben (Kanal ansehen + Nachrichten senden)' };
+  if (res.status === 404) return { ok: false, detail: 'Regelwerk-Channel nicht gefunden (islandv_discord_rules_channel prüfen)' };
+  if (res.status === 401) return { ok: false, detail: 'HTTP 401 – Bot-Token ungültig' };
+  return { ok: false, detail: `HTTP ${res.status}` };
 }
 
 let rulesCfg: RulesConfig | null = null;
@@ -462,23 +467,41 @@ export function startRulesButton(): void {
     return;
   }
   const handle = createRulesHandler(auth, rules);
-  let checked = false;
   gateway = createGateway(auth.botToken, {
     onDispatch(type, data) {
-      if (type === 'READY') {
-        log.info('Regelwerk-Button aktiv (Discord-Gateway verbunden)');
-        const botId = String((data as { user?: { id?: unknown } } | null)?.user?.id ?? '');
-        if (!checked && botId) {
-          checked = true;
-          checkRulesMessage(auth, rules, botId)
-            .then((warn) => warn && log.warn(`Regelwerk-Button: ${warn}`))
-            .catch(() => undefined);
-        }
-      }
+      if (type === 'READY') log.info('Regelwerk-Button aktiv (Discord-Gateway verbunden). Noch keine Button-Nachricht im Discord? Konsole: islandv_regelwerk_button');
       if (type === 'INTERACTION_CREATE') void handle(data as Interaction).catch((e: unknown) => log.error('Regelwerk-Klick fehlgeschlagen', e));
     },
   });
   void gateway.start();
+}
+
+/**
+ * Konsolenbefehl `islandv_regelwerk_button` (nur Server-Konsole/txAdmin, source 0): postet die Button-Nachricht in
+ * den Regelwerk-Channel. Einmal ausführen; erneut nur, wenn die Nachricht gelöscht wurde (sonst stehen zwei Buttons da –
+ * beide funktionieren).
+ */
+export function registerRulesButtonCommand(): void {
+  RegisterCommand(
+    'islandv_regelwerk_button',
+    (src: number) => {
+      if (Number(src) !== 0) return;
+      const auth = discordAuthConfig();
+      const rules = rulesConfig();
+      if (!discordCheckConfigured(auth) || !rulesConfigured(rules)) {
+        log.warn('Regelwerk-Button: Bot oder Regelwerk-IDs nicht eingerichtet – nichts gepostet');
+        return;
+      }
+      postRulesButton(auth, rules)
+        .then((r) =>
+          r.ok
+            ? log.info(`Regelwerk-Button gepostet: ${rulesLink(auth.guildId, { ...rules, messageId: r.messageId })}`)
+            : log.warn(`Regelwerk-Button nicht gepostet: ${r.detail}`),
+        )
+        .catch((e: unknown) => log.error('Regelwerk-Button nicht gepostet', e));
+    },
+    true,
+  );
 }
 
 /** Beim Herunterfahren der Ressource sauber trennen */

@@ -382,8 +382,14 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
   oder einen öffentlichen HTTPS-Endpunkt (Interactions Endpoint URL) – Letzterer bräuchte ein TLS-Zertifikat und eine
   Domain vor dem VPS. Klick → sofort „Antwort folgt“ (nur für den Nutzer sichtbar, 3-s-Frist), Rolle per REST, Ergebnis
   als Text; Vermerk in `discord_rules_accepted` (V116), Zwischenspeicher der Mitgliedsabfrage dieses Nutzers verworfen.
-- **Voraussetzung:** Discord liefert Klicks nur an die Anwendung, die die Nachricht gepostet hat. Beim Start prüft der
-  Server das und warnt im Log, wenn die Regelwerk-Nachricht von einem anderen Bot stammt oder keinen Button hat.
+- **Eigene Button-Nachricht:** Discord liefert Klicks nur an die Anwendung, die die Nachricht gepostet hat – die
+  vorhandene Regelwerk-Nachricht stammt von einem anderen Bot (Betreiber 17.12.2026). Unser Bot postet deshalb darunter
+  eine kurze Nachricht mit Button „Akzeptieren“ (Konsolenbefehl `islandv_regelwerk_button`, nur Server-Konsole/txAdmin,
+  der Betreiber entscheidet, wann). Erkannt wird der Button an seiner festen Kennung `islandv_rules_accept`, nicht an
+  der Nachrichten-ID; neu gepostete Nachrichten funktionieren ohne Konfiguration.
+- **Läuft im FXServer auf dem VPS** (Betreiber: „Der Bot soll über den VPS laufen“), kein eigener Prozess: keine neue
+  Laufzeit/kein Dienst auf dem VPS. Folge: Während eines Server-Neustarts (rund 1–2 min) ist der Bot offline, ein Klick
+  zeigt dann „Interaktion fehlgeschlagen“ und muss wiederholt werden.
 - Gezählt wird die Rolle aus der Mitgliedsabfrage, nicht der DB-Vermerk: Nimmt das Team jemandem die Rolle weg, bleibt
   er draußen, bis er erneut auf „Akzeptieren“ klickt. Bestehende Accounts werden nicht gesperrt (nur die Erstellung).
 - Startpaket **je Account** statt je Charakter (sonst über neue Charaktere farmbar), Sperre über den Primärschlüssel von

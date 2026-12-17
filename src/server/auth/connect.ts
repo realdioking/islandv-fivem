@@ -6,7 +6,7 @@ import { world } from '../core/world';
 import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
-import { startRulesButton, stopRulesButton } from './discord-rules';
+import { registerRulesButtonCommand, startRulesButton, stopRulesButton } from './discord-rules';
 import { AUTH_TEXT } from './messages';
 
 /**
@@ -50,6 +50,7 @@ function identifiersOf(src: string): string[] {
 
 export function registerConnectionChecks(): void {
   announceDiscordAuth(loadConfig().testServer);
+  registerRulesButtonCommand();
   startRulesButton(); // RULESROLE 17.12.2026: Button „Akzeptieren“ unter dem Regelwerk im Discord → Regelwerk-Rolle
   on('onResourceStop', (name: string) => {
     if (name === GetCurrentResourceName()) stopRulesButton();

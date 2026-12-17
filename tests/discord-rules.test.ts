@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  checkRulesMessage,
+  postRulesButton,
+  RULES_BUTTON_ID,
   createGateway,
   createRulesHandler,
   loadRulesConfig,
@@ -44,7 +45,8 @@ const click = (over: Partial<Interaction> = {}): Interaction => ({
   type: 3,
   application_id: APP,
   guild_id: AUTH.guildId,
-  message: { id: RULES.messageId },
+  message: { id: '666666666666666666' }, // Nachricht unseres Bots – egal welche, erkannt wird der Button
+  data: { custom_id: RULES_BUTTON_ID },
   member: { user: { id: USER }, roles: [] },
   ...over,
 });
@@ -95,7 +97,8 @@ describe('Regelwerk-Button: Klick', () => {
     const d = discord();
     const handle = createRulesHandler(AUTH, RULES, { fetch: d.fetch, store: memStore(), forget: () => undefined });
     for (const i of [
-      click({ message: { id: '444444444444444444' } }),
+      click({ data: { custom_id: 'anderer_button' } }),
+      click({ data: null }),
       click({ guild_id: '555555555555555555' }),
       click({ type: 2 }),
       click({ token: undefined }),
@@ -108,13 +111,22 @@ describe('Regelwerk-Button: Klick', () => {
   });
 });
 
-describe('Regelwerk-Button: Startprüfung', () => {
-  const msg = (body: unknown, status = 200) => (async () => res(status, body)) as unknown as typeof fetch;
-  it('Nachricht von diesem Bot mit Button → ok; fremder Bot, ohne Button, nicht lesbar → Warnung', async () => {
-    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: APP }, components: [{ type: 1 }] }))).toBeNull();
-    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: '9', username: 'Fremd' }, components: [{}] }))).toContain('„Fremd“');
-    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: APP }, components: [] }))).toContain('keinen Button');
-    expect(await checkRulesMessage(AUTH, RULES, APP, msg({}, 403))).toContain('Kanal ansehen');
+describe('Regelwerk-Button: Nachricht posten', () => {
+  it('postet Text + grünen Button „Akzeptieren“ mit fester Kennung, ohne Erwähnungen; Fehler verständlich', async () => {
+    const sent: { url: string; body: any; auth: string }[] = [];
+    const ok = (async (url: string, init: { headers: Record<string, string>; body: string }) => {
+      sent.push({ url, body: JSON.parse(init.body), auth: init.headers.Authorization! });
+      return res(200, { id: '777777777777777777' });
+    }) as unknown as typeof fetch;
+    expect(await postRulesButton(AUTH, RULES, ok)).toEqual({ ok: true, messageId: '777777777777777777' });
+    expect(sent[0]!.url).toBe(`https://discord.com/api/v10/channels/${RULES.channelId}/messages`);
+    expect(sent[0]!.auth).toBe('Bot TESTTOKEN');
+    expect(sent[0]!.body.allowed_mentions).toEqual({ parse: [] });
+    expect(sent[0]!.body.components[0].components[0]).toMatchObject({ type: 2, style: 3, label: 'Akzeptieren', custom_id: RULES_BUTTON_ID });
+    const denied = (async () => res(403, {})) as unknown as typeof fetch;
+    const r = await postRulesButton(AUTH, RULES, denied);
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { detail: string }).detail).toContain('Nachrichten senden');
   });
 });
 

@@ -8,6 +8,7 @@ Object.assign(globalThis, {
   emitNet: () => {},
   GetConvar: (_n, fb) => fb,
   GetCurrentResourceName: () => 'islandv',
+  RegisterCommand: () => {},
   source: 0,
 });
 const origLog = console.log, origErr = console.error;

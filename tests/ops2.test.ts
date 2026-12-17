@@ -15,6 +15,7 @@ const identifiers = new Map<string, string[]>();
 const convars: Record<string, string> = {};
 
 Object.assign(globalThis, {
+  RegisterCommand: () => undefined, // RULESROLE: Konsolenbefehl islandv_regelwerk_button (auth/connect.ts)
   on: (n: string, f: Fn) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   onNet: (n: string, f: Fn) => handlers.set(n, [...(handlers.get(n) ?? []), f]),
   emitNet: (name: string, target: unknown, ...args: unknown[]) => emitted.push({ target, name, args }),
