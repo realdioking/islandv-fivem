@@ -43,7 +43,7 @@ Discord beitreten, Regelwerk annehmen, losspielen!
 
 ## 3. Reichweite – Vorschläge (Reihenfolge nach Aufwand/Nutzen)
 
-1. **Discord vorbereiten:** Regelwerk-Reaktion steht, Ankündigung (01), Ausschreibungen (02, 03) in eigene Channels,
+1. **Discord vorbereiten:** Regelwerk-Button „Akzeptieren“ funktioniert, Ankündigung (01), Ausschreibungen (02, 03) in eigene Channels,
    ein Channel für Bug-Meldungen und einer für Clips/Screenshots.
 2. **Freunde einladen lassen:** In der Ankündigung ausdrücklich um Teilen bitten; dauerhafter Einladungslink ohne Ablauf.
 3. **Kurze Clips:** 15–30 Sekunden aus echten Situationen (Verfolgung, Gangwar, Absturz-Event, Tuning) für

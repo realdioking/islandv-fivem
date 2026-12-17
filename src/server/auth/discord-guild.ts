@@ -78,6 +78,8 @@ export interface GuildCheckerOptions {
 export interface GuildChecker {
   check(userId: string): Promise<MemberCheck>;
   clearCache(): void;
+  /** RULESROLE 17.12.2026: Zwischenspeicher eines Nutzers verwerfen (Rolle gerade vergeben) */
+  forget(userId: string): void;
 }
 
 const MAX_CACHE = 2000;
@@ -149,6 +151,7 @@ export function createGuildChecker(cfg: DiscordAuthConfig, opts: GuildCheckerOpt
       return job;
     },
     clearCache: () => cache.clear(),
+    forget: (userId) => void cache.delete(userId),
   };
 }
 

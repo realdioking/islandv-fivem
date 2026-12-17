@@ -319,8 +319,6 @@ describe('Verbindungsprüfung (Deferrals)', () => {
 // ---------- Ablauf mit nachgebildeter Laufzeit ----------
 let players: typeof import('../src/server/core/player').players;
 let setDiscordAuth: typeof import('../src/server/auth/discord-guild').setDiscordAuth;
-let setRulesSync: typeof import('../src/server/auth/discord-rules').setRulesSync;
-let grantedNow = false;
 let settings: typeof import('../src/server/core/server-settings');
 const RULES_ROLE = '1456731947564007458';
 let memberResult: import('../src/server/auth/discord-guild').MemberCheck = { status: 'member', name: 'Discord Name', roles: [RULES_ROLE] };
@@ -349,7 +347,6 @@ beforeAll(async () => {
   dbMod.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
   ({ players } = await import('../src/server/core/player'));
   ({ setDiscordAuth } = await import('../src/server/auth/discord-guild'));
-  ({ setRulesSync } = await import('../src/server/auth/discord-rules'));
   settings = await import('../src/server/core/server-settings');
   (await import('../src/server/auth/login')).registerLogin();
 });
@@ -360,9 +357,7 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     executed.length = 0;
     convars.clear();
     memberResult = { status: 'member', name: 'Discord Name', roles: [RULES_ROLE] };
-    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
-    grantedNow = false;
-    setRulesSync(null, { run: async () => ({ ok: true, reacted: 0, granted: [] }), grantedRecently: async () => grantedNow });
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined, forget: () => undefined });
     settings.resetSettingValues();
   });
 
@@ -456,20 +451,21 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     expect(accounts).toHaveLength(0);
   });
 
-  it('RULESROLE: ohne Regelwerk-Rolle → Link zum Regelwerk; gerade vergeben → angelegt; Einstellung aus → angelegt', async () => {
+  it('RULESROLE: ohne Regelwerk-Rolle → Link zum Regelwerk; nach dem Klick (Rolle da) → angelegt; Einstellung aus → angelegt', async () => {
     accounts = [];
     memberResult = { status: 'member', name: 'Ohne Rolle', roles: ['111111111111111111'] };
     const a = await connect(['license2:rule1', 'discord:' + D1]);
     await fire('login_createAccount', a);
     expect(kickOf(a)).toContain('Regelwerk');
     expect(kickOf(a)).toContain('https://discord.com/channels/987654321098765432/892457691287527494/1456737836740116512');
+    expect(kickOf(a)).toContain('Akzeptieren');
     expect(accounts).toHaveLength(0);
-    grantedNow = true; // Bot hat die Rolle in der Sofort-Runde vergeben (Mitgliedsabfrage noch zwischengespeichert)
+    memberResult = { status: 'member', name: 'Mit Rolle', roles: [RULES_ROLE] }; // Button geklickt, Bot hat die Rolle vergeben
     const b = await connect(['license2:rule2', 'discord:' + D2]);
     await fire('login_createAccount', b);
     await sleep(600);
     expect(accounts.find((x) => x.fivem_license === 'license2:rule2')).toBeTruthy();
-    grantedNow = false;
+    memberResult = { status: 'member', name: 'Ohne Rolle', roles: [] };
     await settings.setSetting(fakeDb as never, 'auth.rulesRoleRequired', false, 1);
     const c = await connect(['license2:rule3', 'discord:' + D3]);
     await fire('login_createAccount', c);
@@ -479,7 +475,7 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
 
   it('ohne Bot-Konfiguration: live abgewiesen, Testserver legt an (Name aus FiveM) und verweist aufs Team', async () => {
     accounts = [];
-    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined });
+    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined, forget: () => undefined });
     const live = await connect(['license2:neu4', 'discord:' + D1]);
     await fire('login_createAccount', live);
     expect(kickOf(live)).toBe(AUTH_TEXT.creationDisabled);
@@ -625,9 +621,7 @@ describe('Namensabgleich beim Login', () => {
     identifierRows = [];
     convars.clear();
     memberResult = { status: 'member', name: 'Discord Neu', roles: [RULES_ROLE] };
-    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
-    grantedNow = false;
-    setRulesSync(null, { run: async () => ({ ok: true, reacted: 0, granted: [] }), grantedRecently: async () => grantedNow });
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined, forget: () => undefined });
     settings.resetSettingValues();
   });
 
@@ -643,12 +637,12 @@ describe('Namensabgleich beim Login', () => {
 
   it('Bot nicht eingerichtet, Discord-Störung oder kein Mitglied → Name bleibt, Login klappt', async () => {
     accounts = [acc({ id: 71, username: 'Bleibt', fivem_license: 'license2:n71', discordID: D1 })];
-    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined });
+    setDiscordAuth({ botToken: '', guildId: '', invite: '' }, { check: async () => ({ status: 'unconfigured' }), clearCache: () => undefined, forget: () => undefined });
     const a = await connect(['license2:n71', 'discord:' + D1]);
     expect(players.find(a)!.accountName).toBe('Bleibt');
     players.find(a)!.accountId = null; // Sitzung beenden (Doppel-Login-Schutz)
 
-    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined, forget: () => undefined });
     for (const r of [{ status: 'error', detail: 'HTTP 500' }, { status: 'notMember' }] as const) {
       memberResult = r;
       const s = await connect(['license2:n71', 'discord:' + D1]);
@@ -662,7 +656,7 @@ describe('Namensabgleich beim Login', () => {
 
   it('Discord antwortet nicht → Login nach kurzer Wartezeit ohne Abgleich', async () => {
     accounts = [acc({ id: 72, username: 'Langsam', fivem_license: 'license2:n72', discordID: D1 })];
-    setDiscordAuth(BOT, { check: () => new Promise(() => undefined), clearCache: () => undefined });
+    setDiscordAuth(BOT, { check: () => new Promise(() => undefined), clearCache: () => undefined, forget: () => undefined });
     const t0 = Date.now();
     const src = await connect(['license2:n72', 'discord:' + D1]);
     expect(Date.now() - t0).toBeLessThan(4000);
@@ -684,7 +678,7 @@ describe('Steam-ID (freiwillig): Bann und Multiaccount-Hinweis', () => {
     executed.length = 0;
     identifierRows = [];
     convars.clear();
-    setDiscordAuth(BOT, { check: async () => ({ status: 'member', name: '' }), clearCache: () => undefined });
+    setDiscordAuth(BOT, { check: async () => ({ status: 'member', name: '' }), clearCache: () => undefined, forget: () => undefined });
     settings.resetSettingValues();
   });
 

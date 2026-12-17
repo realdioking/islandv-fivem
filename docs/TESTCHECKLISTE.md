@@ -1140,11 +1140,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 84. Regelwerk-Rolle, Startpaket, Login-Bonus, Closed Alpha (17.12.2026)
 
-- [ ] Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Abgleich aktiv“
-- [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel (sonst warnt das Log „HTTP 403“)
-- [ ] Testaccount reagiert auf die Regelwerk-Nachricht → bekommt innerhalb einer Minute die Regelwerk-Rolle
-- [ ] Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach der Reaktion erneut verbinden → Account wird angelegt
-- [ ] Team entfernt einem Spieler die Rolle per Hand → Bot vergibt sie nicht von selbst neu
+- [ ] Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“ und KEINE Warnung „Regelwerk-Button: …“ (sonst stammt die Nachricht von einem anderen Bot oder Rechte fehlen)
+- [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel
+- [ ] Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“
+- [ ] Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach dem Klick erneut verbinden → Account wird angelegt
+- [ ] Team entfernt einem Spieler die Rolle per Hand → Account-Erstellung wieder abgewiesen, bis er erneut klickt
+- [ ] Server-Neustart in txAdmin: Gateway verbindet neu, Button funktioniert danach weiter
 - [ ] Neuer Charakter: nach dem Intro Meldung „Dein Startpaket …“; Konto +10.000 $, Items im Inventar, Auto in der angegebenen Garage
 - [ ] Zweiter Charakter desselben Accounts bekommt kein zweites Startpaket
 - [ ] Bestehender Account: beim nächsten Login einmal Startpaket

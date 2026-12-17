@@ -15,8 +15,8 @@ Werte (Startpaket, Login-Bonus) entsprechen den Standard-Einstellungen in `/sett
 IslandV ist zurück – komplett neu aufgebaut auf **FiveM**. Alles, was ihr von IslandV kennt, haben wir übernommen und dabei Performance, Sicherheit und Oberfläche von Grund auf überarbeitet. Jetzt brauchen wir **euch**, um alles im echten Spiel zu testen.
 
 ## 🔓 So kommst du rein
-1️⃣ Lies das Regelwerk in <#892457691287527494> und **reagiere auf die Nachricht** – damit nimmst du es an.
-2️⃣ Du bekommst automatisch die Rolle <@&1456731947564007458> (dauert höchstens eine Minute).
+1️⃣ Lies das Regelwerk in <#892457691287527494> und klicke auf **„Akzeptieren“**.
+2️⃣ Du bekommst sofort die Rolle <@&1456731947564007458>.
 3️⃣ Starte FiveM, such in der Serverliste nach **IslandV** und verbinde dich – dein Account wird beim ersten Verbinden über deinen Discord angelegt. Kein Passwort, keine Website.
 
 **Jeder mit Regelwerk-Rolle kann mitspielen.** Keine Bewerbung, keine Warteliste.

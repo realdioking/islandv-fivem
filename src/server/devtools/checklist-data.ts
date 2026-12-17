@@ -5564,28 +5564,33 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "vvgz0s",
-       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Abgleich aktiv“",
+       "id": "1x7op44",
+       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Button aktiv (Discord-Gateway verbunden)“ und KEINE Warnung „Regelwerk-Button: …“ (sonst stammt die Nachricht von einem anderen Bot oder Rechte fehlen)",
        "done": false
       },
       {
-       "id": "1a3942q",
-       "text": "Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel (sonst warnt das Log „HTTP 403“)",
+       "id": "ej8scx",
+       "text": "Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel",
        "done": false
       },
       {
-       "id": "15kfru",
-       "text": "Testaccount reagiert auf die Regelwerk-Nachricht → bekommt innerhalb einer Minute die Regelwerk-Rolle",
+       "id": "1stj7tq",
+       "text": "Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“",
        "done": false
       },
       {
-       "id": "pz4ww4",
-       "text": "Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach der Reaktion erneut verbinden → Account wird angelegt",
+       "id": "f4319w",
+       "text": "Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach dem Klick erneut verbinden → Account wird angelegt",
        "done": false
       },
       {
-       "id": "cn53lt",
-       "text": "Team entfernt einem Spieler die Rolle per Hand → Bot vergibt sie nicht von selbst neu",
+       "id": "1m1pa9h",
+       "text": "Team entfernt einem Spieler die Rolle per Hand → Account-Erstellung wieder abgewiesen, bis er erneut klickt",
+       "done": false
+      },
+      {
+       "id": "qzvlwb",
+       "text": "Server-Neustart in txAdmin: Gateway verbindet neu, Button funktioniert danach weiter",
        "done": false
       },
       {

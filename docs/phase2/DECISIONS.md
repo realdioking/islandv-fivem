@@ -370,20 +370,22 @@ Leerlauf) neu aufgebaut werden.
 
 ## ADR-044 · Regelwerk-Rolle über Discord-REST, Startpaket je Account, Closed-Alpha-Erfassung (17.12.2026)
 
-**Anlass (Betreiber):** Account-Erstellung nur für Discord-Mitglieder, die das Regelwerk angenommen haben (Reaktion auf
-die Nachricht 1456737836740116512 im Channel 892457691287527494 → Rolle 1456731947564007458). Closed Alpha für jeden mit
+**Anlass (Betreiber):** Account-Erstellung nur für Discord-Mitglieder, die das Regelwerk angenommen haben: Klick auf den
+Button „Akzeptieren“ unter der Nachricht 1456737836740116512 im Channel 892457691287527494 → Rolle 1456731947564007458
+(erste Fassung über Reaktionen – Betreiber: „nicht durch Reaktionen“, der Button ist schon da). Closed Alpha für jeden mit
 dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belohnung; Neue sollen nicht bei 0 starten
 („Startpaket + Login-Tage“).
 
 **Entscheidung:**
-- **Kein Gateway-Bot**, sondern der vorhandene Bot-Token über Discord-REST (`auth/discord-rules.ts`): Reaktionen der
-  Nachricht seitenweise lesen, Rolle per `PUT /guilds/…/members/…/roles/…` vergeben, Vergabe in `discord_rules_accepted`
-  (V116) vermerken. Eine Gateway-Verbindung bräuchte eine WebSocket-Bibliothek bzw. eine dauerhaft offene Verbindung im
-  FXServer-Prozess; Polling alle 60 s (Einstellung) reicht für eine einmalige Annahme. Bei der Account-Erstellung ohne
-  Rolle läuft sofort eine gedrosselte Runde, damit niemand auf die nächste Runde warten muss.
+- **Gateway-Verbindung im FXServer** (`auth/discord-rules.ts`) mit dem vorhandenen Bot-Token und dem in Node 22
+  eingebauten WebSocket (node_version '22', keine neue Abhängigkeit). Button-Klicks liefert Discord nur über das Gateway
+  oder einen öffentlichen HTTPS-Endpunkt (Interactions Endpoint URL) – Letzterer bräuchte ein TLS-Zertifikat und eine
+  Domain vor dem VPS. Klick → sofort „Antwort folgt“ (nur für den Nutzer sichtbar, 3-s-Frist), Rolle per REST, Ergebnis
+  als Text; Vermerk in `discord_rules_accepted` (V116), Zwischenspeicher der Mitgliedsabfrage dieses Nutzers verworfen.
+- **Voraussetzung:** Discord liefert Klicks nur an die Anwendung, die die Nachricht gepostet hat. Beim Start prüft der
+  Server das und warnt im Log, wenn die Regelwerk-Nachricht von einem anderen Bot stammt oder keinen Button hat.
 - Gezählt wird die Rolle aus der Mitgliedsabfrage, nicht der DB-Vermerk: Nimmt das Team jemandem die Rolle weg, bleibt
-  er draußen (eine vom Bot gerade vergebene Rolle gilt 5 Minuten, weil die Mitgliedsabfrage 60 s zwischengespeichert ist).
-  Zurückgezogene Reaktionen entziehen die Rolle nicht. Bestehende Accounts werden nicht gesperrt (nur die Erstellung).
+  er draußen, bis er erneut auf „Akzeptieren“ klickt. Bestehende Accounts werden nicht gesperrt (nur die Erstellung).
 - Startpaket **je Account** statt je Charakter (sonst über neue Charaktere farmbar), Sperre über den Primärschlüssel von
   `account_starter` vor der Gutschrift (V117); Login-Bonus über ein bedingtes UPDATE (je Kalendertag einmal). Werte nach
   BALANCING.md in `/settings` → Einsteiger.
@@ -391,6 +393,8 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
   noch nicht umgesetzt** – das braucht vor dem Release eine eigene Entscheidung (was genau zurückgesetzt wird, welche
   Belohnung, Mindest-Spieltage) und ein Backup.
 
-**Folgen:** Der Bot braucht im Discord „Rollen verwalten“, im Regelwerk-Channel „Kanal ansehen“ + „Nachrichtenverlauf
-lesen“, und seine Rolle muss über der Regelwerk-Rolle stehen. IDs sind per Convar änderbar
-(`islandv_discord_rules_channel/_message/_role`, optional `_emoji`), Standard sind die IDs oben.
+**Folgen:** Der Bot braucht im Discord „Rollen verwalten“, seine Rolle muss über der Regelwerk-Rolle stehen, und für die
+Startprüfung im Regelwerk-Channel „Kanal ansehen“ + „Nachrichtenverlauf lesen“. IDs sind per Convar änderbar
+(`islandv_discord_rules_channel/_message/_role`), Standard sind die IDs oben. Laufen Test- und Live-Server mit
+demselben Bot, empfangen beide den Klick; die Rolle wird trotzdem nur einmal vergeben (PUT ist idempotent), der zweite
+Server kann nur nicht mehr antworten (Log-Hinweis).

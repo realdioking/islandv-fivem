@@ -28,7 +28,7 @@ export function notMemberText(invite: string, newAccount: boolean): string {
 
 /** RULESROLE 17.12.2026: Account-Erstellung nur mit Regelwerk-Rolle */
 export const rulesMissingText = (link: string): string =>
-  `Für einen IslandV-Account musst du zuerst unser Regelwerk im Discord annehmen: ${link} – reagiere auf die Nachricht und verbinde dich danach erneut (kann bis zu einer Minute dauern).`;
+  `Für einen IslandV-Account musst du zuerst unser Regelwerk im Discord annehmen: ${link} – klicke dort auf „Akzeptieren“ und verbinde dich danach erneut.`;
 
 export const tooYoungText = (days: number): string =>
   `Dein Discord-Konto muss mindestens ${days} ${days === 1 ? 'Tag' : 'Tage'} alt sein, um einen IslandV-Account zu erstellen.`;

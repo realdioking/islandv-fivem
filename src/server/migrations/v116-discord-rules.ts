@@ -1,9 +1,9 @@
 import type { Migration } from '../core/migrations';
 
 /**
- * V116 RULESROLE (Betreiber 17.12.2026): Regelwerk-Annahmen im Discord. Der Bot vergibt die Regelwerk-Rolle an alle, die
- * auf die Regelwerk-Nachricht reagiert haben, und vermerkt sie hier – spätere Abgleichsrunden fragen sie nicht erneut
- * an. Rein additiv (neue Tabelle).
+ * V116 RULESROLE (Betreiber 17.12.2026): Regelwerk-Annahmen im Discord. Wer unter der Regelwerk-Nachricht auf
+ * „Akzeptieren“ klickt, bekommt vom Bot die Regelwerk-Rolle und wird hier vermerkt (Nachweis, wer wann angenommen hat).
+ * Rein additiv (neue Tabelle).
  */
 const v116: Migration = {
   version: 116,

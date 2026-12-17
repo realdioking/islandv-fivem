@@ -1,117 +1,209 @@
 import { describe, expect, it } from 'vitest';
-import { createRulesSync, emojiMatches, emojiPath, loadRulesConfig, RULES_DEFAULTS, rulesConfigured, type RulesStore } from '../src/server/auth/discord-rules';
+import {
+  checkRulesMessage,
+  createGateway,
+  createRulesHandler,
+  loadRulesConfig,
+  RULES_DEFAULTS,
+  RULES_TEXT,
+  rulesConfigured,
+  type Interaction,
+  type RulesStore,
+  type WsLike,
+} from '../src/server/auth/discord-rules';
 import { discordRoles } from '../src/server/auth/discord-guild';
 
-/** RULESROLE 17.12.2026: Regelwerk-Reaktion im Discord → Regelwerk-Rolle (nur REST, nachgebildet) */
+/** RULESROLE 17.12.2026: Button „Akzeptieren“ unter der Regelwerk-Nachricht → Regelwerk-Rolle (Discord nachgebildet) */
 const AUTH = { botToken: 'TESTTOKEN', guildId: '987654321098765432', invite: '' };
-const RULES = { ...RULES_DEFAULTS, emoji: '' };
-const U = (n: number) => String(100000000000000000n + BigInt(n));
+const RULES = { ...RULES_DEFAULTS };
+const USER = '111111111111111111';
+const APP = '222222222222222222';
 
 const res = (status: number, body: unknown) => ({ status, json: async () => body }) as unknown as Response;
 
-function memStore(initial: string[] = []): RulesStore & { set: Set<string> } {
-  const set = new Set(initial);
-  return { set, load: async () => new Set(set), add: async (id) => void set.add(id) };
+function memStore(): RulesStore & { set: Set<string> } {
+  const set = new Set<string>();
+  return { set, add: async (id) => void set.add(id) };
 }
 
-function fakeDiscord(users: { id: string; bot?: boolean }[], opts: { put?: (id: string) => Response; emojis?: { id: string | null; name: string }[] } = {}) {
-  const calls: { method: string; url: string; auth: string }[] = [];
-  const fetch = (async (url: string, init: { method: string; headers: Record<string, string> }) => {
-    calls.push({ method: init.method, url, auth: init.headers.Authorization! });
+function discord(put: () => Response = () => res(204, null)) {
+  const calls: { method: string; path: string; auth?: string; body?: unknown }[] = [];
+  const fetch = (async (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => {
     const path = url.replace('https://discord.com/api/v10', '');
-    if (init.method === 'PUT') return opts.put ? opts.put(path.split('/')[4]!) : res(204, null);
-    if (path.includes('/reactions/')) {
-      const after = BigInt(new URL(url).searchParams.get('after') ?? '0');
-      const page = users.filter((u) => BigInt(u.id) > after).slice(0, 100);
-      return res(200, page);
-    }
-    return res(200, { id: RULES.messageId, reactions: (opts.emojis ?? [{ id: null, name: '✅' }]).map((emoji) => ({ emoji, count: 1 })) });
+    calls.push({ method: init.method, path, auth: init.headers.Authorization, body: init.body ? JSON.parse(init.body) : undefined });
+    if (init.method === 'PUT') return put();
+    if (init.method === 'POST') return res(204, null);
+    return res(200, {});
   }) as unknown as typeof globalThis.fetch;
   return { calls, fetch };
 }
 
-describe('Regelwerk-Rolle: Konfiguration', () => {
-  it('Standard sind die IDs des IslandV-Discords; Convars überschreiben', () => {
+const click = (over: Partial<Interaction> = {}): Interaction => ({
+  id: '333333333333333333',
+  token: 'interaction-token',
+  type: 3,
+  application_id: APP,
+  guild_id: AUTH.guildId,
+  message: { id: RULES.messageId },
+  member: { user: { id: USER }, roles: [] },
+  ...over,
+});
+
+describe('Regelwerk-Button: Konfiguration', () => {
+  it('Standard sind die IDs des IslandV-Discords; Rollen aus der Member-Antwort', () => {
     const c = loadRulesConfig((_n, fb) => fb);
-    expect(c).toEqual({ channelId: '892457691287527494', messageId: '1456737836740116512', roleId: '1456731947564007458', emoji: '' });
+    expect(c).toEqual({ channelId: '892457691287527494', messageId: '1456737836740116512', roleId: '1456731947564007458' });
     expect(rulesConfigured(c)).toBe(true);
     expect(rulesConfigured({ ...c, roleId: 'abc' })).toBe(false);
-  });
-  it('Emoji-Pfad und Auswahl', () => {
-    expect(emojiPath({ id: null, name: '✅' })).toBe(encodeURIComponent('✅'));
-    expect(emojiPath({ id: '123456789012345678', name: 'ok' })).toBe(encodeURIComponent('ok:123456789012345678'));
-    expect(emojiMatches({ id: null, name: '✅' }, '')).toBe(true);
-    expect(emojiMatches({ id: null, name: '❌' }, '✅')).toBe(false);
-    expect(emojiMatches({ id: '123456789012345678', name: 'ok' }, '<:ok:123456789012345678>')).toBe(true);
-  });
-  it('Rollen aus der Member-Antwort', () => {
     expect(discordRoles({ roles: ['1456731947564007458', 'x', 5] })).toEqual(['1456731947564007458']);
-    expect(discordRoles(null)).toEqual([]);
   });
 });
 
-describe('Regelwerk-Rolle: Abgleich', () => {
-  it('liest alle Seiten, vergibt die Rolle an neue Nutzer (ohne Bots), merkt sie und fragt sie nicht erneut an', async () => {
-    const users = Array.from({ length: 150 }, (_, i) => ({ id: U(i + 1), bot: i === 0 }));
-    const d = fakeDiscord(users);
-    const store = memStore([U(2)]);
-    const s = createRulesSync(AUTH, RULES, { fetch: d.fetch, store });
-    const r = await s.run();
-    expect(r).toMatchObject({ ok: true, reacted: 149 });
-    expect(r.granted).toHaveLength(148); // 150 − Bot − bereits vermerkt
-    expect(d.calls.filter((c) => c.method === 'GET' && c.url.includes('/reactions/'))).toHaveLength(2);
-    const put = d.calls.find((c) => c.method === 'PUT')!;
-    expect(put.url).toBe(`https://discord.com/api/v10/guilds/${AUTH.guildId}/members/${U(3)}/roles/${RULES.roleId}`);
-    expect(put.auth).toBe('Bot TESTTOKEN');
-    expect(store.set.size).toBe(149);
-    d.calls.length = 0;
-    expect((await s.run()).granted).toEqual([]);
-    expect(d.calls.filter((c) => c.method === 'PUT')).toHaveLength(0);
-  });
-
-  it('nur die eingestellte Reaktion zählt', async () => {
-    const d = fakeDiscord([{ id: U(1) }], { emojis: [{ id: null, name: '❌' }] });
-    const s = createRulesSync(AUTH, { ...RULES, emoji: '✅' }, { fetch: d.fetch, store: memStore() });
-    expect(await s.run()).toMatchObject({ ok: true, reacted: 0, granted: [] });
-  });
-
-  it('Ratenlimit/fehlende Rechte brechen die Runde ab (Rest später); Nutzer hat Server verlassen → übersprungen', async () => {
-    const limited = fakeDiscord([{ id: U(1) }, { id: U(2) }], { put: (id) => (id === U(2) ? res(429, { retry_after: 2 }) : res(204, null)) });
-    const r1 = await createRulesSync(AUTH, RULES, { fetch: limited.fetch, store: memStore() }).run();
-    expect(r1).toMatchObject({ ok: false, granted: [U(1)] });
-    expect(r1.detail).toContain('Ratenlimit');
-    const denied = fakeDiscord([{ id: U(1) }], { put: () => res(403, {}) });
-    expect((await createRulesSync(AUTH, RULES, { fetch: denied.fetch, store: memStore() }).run()).detail).toContain('Rollen verwalten');
-    const left = fakeDiscord([{ id: U(1) }, { id: U(2) }], { put: (id) => (id === U(1) ? res(404, { code: 10007 }) : res(204, null)) });
+describe('Regelwerk-Button: Klick', () => {
+  it('bestätigt sofort (nur für den Nutzer sichtbar), vergibt die Rolle, verwirft den Zwischenspeicher, antwortet', async () => {
+    const d = discord();
     const store = memStore();
-    expect((await createRulesSync(AUTH, RULES, { fetch: left.fetch, store }).run()).granted).toEqual([U(2)]);
-    expect(store.set.has(U(1))).toBe(false);
+    const forgotten: string[] = [];
+    const handle = createRulesHandler(AUTH, RULES, { fetch: d.fetch, store, forget: (id) => forgotten.push(id) });
+    expect(await handle(click())).toBe('granted');
+    expect(d.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /interactions/333333333333333333/interaction-token/callback',
+      `PUT /guilds/${AUTH.guildId}/members/${USER}/roles/${RULES.roleId}`,
+      `PATCH /webhooks/${APP}/interaction-token/messages/@original`,
+    ]);
+    expect(d.calls[0]!.body).toEqual({ type: 5, data: { flags: 64 } });
+    expect(d.calls[0]!.auth).toBeUndefined(); // Interaktions-Antworten ohne Bot-Token
+    expect(d.calls[1]!.auth).toBe('Bot TESTTOKEN');
+    expect(d.calls[2]!.body).toEqual({ content: RULES_TEXT.granted });
+    expect(forgotten).toEqual([USER]);
+    expect(store.set.has(USER)).toBe(true);
   });
 
-  it('ohne Bot-Konfiguration nichts; Token nie in der Fehlermeldung', async () => {
-    const d = fakeDiscord([{ id: U(1) }]);
-    expect((await createRulesSync({ ...AUTH, botToken: '' }, RULES, { fetch: d.fetch, store: memStore() }).run()).detail).toBe('nicht eingerichtet');
+  it('Rolle schon da → kein PUT, Hinweis; fehlende Rechte → Fehlermeldung an den Nutzer', async () => {
+    const d = discord();
+    expect(await createRulesHandler(AUTH, RULES, { fetch: d.fetch, store: memStore(), forget: () => undefined })(click({ member: { user: { id: USER }, roles: [RULES.roleId] } }))).toBe('already');
+    expect(d.calls.some((c) => c.method === 'PUT')).toBe(false);
+    expect(d.calls.at(-1)!.body).toEqual({ content: RULES_TEXT.already });
+    const denied = discord(() => res(403, { code: 50013 }));
+    const store = memStore();
+    expect(await createRulesHandler(AUTH, RULES, { fetch: denied.fetch, store, forget: () => undefined })(click())).toBe('failed');
+    expect(denied.calls.at(-1)!.body).toEqual({ content: RULES_TEXT.failed });
+    expect(store.set.size).toBe(0);
+  });
+
+  it('andere Nachricht, anderer Discord, kein Button-Klick, fehlende Felder → ignoriert, keine Anfrage', async () => {
+    const d = discord();
+    const handle = createRulesHandler(AUTH, RULES, { fetch: d.fetch, store: memStore(), forget: () => undefined });
+    for (const i of [
+      click({ message: { id: '444444444444444444' } }),
+      click({ guild_id: '555555555555555555' }),
+      click({ type: 2 }),
+      click({ token: undefined }),
+      click({ member: { user: { id: 'abc' } } }),
+      click({ member: null }),
+    ]) {
+      expect(await handle(i)).toBe('ignored');
+    }
     expect(d.calls).toHaveLength(0);
-    const broken = createRulesSync(AUTH, RULES, { fetch: (async () => res(401, {})) as unknown as typeof fetch, store: memStore() });
-    const r = await broken.run();
-    expect(r.detail).toContain('401');
-    expect(r.detail).not.toContain('TESTTOKEN');
+  });
+});
+
+describe('Regelwerk-Button: Startprüfung', () => {
+  const msg = (body: unknown, status = 200) => (async () => res(status, body)) as unknown as typeof fetch;
+  it('Nachricht von diesem Bot mit Button → ok; fremder Bot, ohne Button, nicht lesbar → Warnung', async () => {
+    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: APP }, components: [{ type: 1 }] }))).toBeNull();
+    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: '9', username: 'Fremd' }, components: [{}] }))).toContain('„Fremd“');
+    expect(await checkRulesMessage(AUTH, RULES, APP, msg({ author: { id: APP }, components: [] }))).toContain('keinen Button');
+    expect(await checkRulesMessage(AUTH, RULES, APP, msg({}, 403))).toContain('Kanal ansehen');
+  });
+});
+
+describe('Regelwerk-Button: Gateway', () => {
+  function setup() {
+    const timers: { fn: () => void; ms: number; id: number }[] = [];
+    let nextId = 1;
+    const sockets: (WsLike & { sent: unknown[]; url: string; closed?: number })[] = [];
+    const events: [string, unknown][] = [];
+    const gw = createGateway('TESTTOKEN', {
+      fetch: (async () => res(200, { url: 'wss://gateway.discord.gg' })) as unknown as typeof fetch,
+      ws: (url) => {
+        const s = {
+          url,
+          sent: [] as unknown[],
+          send(data: string) {
+            s.sent.push(JSON.parse(data));
+          },
+          close(code?: number) {
+            (s as { closed?: number }).closed = code ?? 1000;
+          },
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+        } as WsLike & { sent: unknown[]; url: string; closed?: number };
+        sockets.push(s);
+        return s;
+      },
+      setTimer: (fn, ms) => {
+        const id = nextId++;
+        timers.push({ fn, ms, id });
+        return id;
+      },
+      clearTimer: (id) => {
+        const i = timers.findIndex((t) => t.id === id);
+        if (i >= 0) timers.splice(i, 1);
+      },
+      random: () => 0.5,
+      onDispatch: (t, d) => events.push([t, d]),
+    });
+    const recv = (s: WsLike, pkt: unknown) => s.onmessage!({ data: JSON.stringify(pkt) });
+    const fire = () => timers.splice(0, 1)[0]!.fn();
+    return { gw, sockets, events, timers, recv, fire };
+  }
+
+  it('HELLO → IDENTIFY (Intents 0), Heartbeat im Takt, Dispatches weitergereicht', async () => {
+    const t = setup();
+    await t.gw.start();
+    const s = t.sockets[0]!;
+    expect(s.url).toBe('wss://gateway.discord.gg/?v=10&encoding=json');
+    t.recv(s, { op: 10, d: { heartbeat_interval: 40_000 } });
+    expect(s.sent[0]).toMatchObject({ op: 2, d: { token: 'TESTTOKEN', intents: 0 } });
+    expect(t.timers[0]!.ms).toBe(20_000); // erster Heartbeat mit Zufallsversatz
+    t.recv(s, { op: 0, t: 'READY', s: 1, d: { session_id: 'sess', resume_gateway_url: 'wss://resume.discord.gg', user: { id: APP } } });
+    expect(t.gw.connected).toBe(true);
+    t.fire();
+    expect(s.sent[1]).toEqual({ op: 1, d: 1 });
+    t.recv(s, { op: 11 });
+    t.recv(s, { op: 0, t: 'INTERACTION_CREATE', s: 2, d: { id: 'x' } });
+    expect(t.events.map((e) => e[0])).toEqual(['READY', 'INTERACTION_CREATE']);
   });
 
-  it('Account-Erstellung: gerade vergebene Rolle zählt 5 Minuten, ältere Annahmen nicht (Team hat sie weggenommen)', async () => {
-    let t = 1_000_000;
-    const d = fakeDiscord([{ id: U(1) }]);
-    const s = createRulesSync(AUTH, RULES, { fetch: d.fetch, store: memStore([U(9)]), now: () => t });
-    expect(await s.grantedRecently(U(1))).toBe(true); // Sofort-Runde vergibt
-    expect(await s.grantedRecently(U(9))).toBe(false); // schon früher vermerkt, Rolle fehlt jetzt
-    t += 5 * 60_000;
-    expect(await s.grantedRecently(U(1))).toBe(false);
-    // Sofort-Runden gedrosselt: die letzte Runde lief gerade → innerhalb von 10 s keine weitere Anfrage
-    const before = d.calls.length;
-    await s.grantedRecently(U(2));
-    expect(d.calls.length).toBe(before);
-    t += 10_000;
-    await s.grantedRecently(U(3));
-    expect(d.calls.length).toBeGreaterThan(before);
+  it('fehlende Heartbeat-Antwort → neu verbinden und Sitzung fortsetzen (RESUME)', async () => {
+    const t = setup();
+    await t.gw.start();
+    const s = t.sockets[0]!;
+    t.recv(s, { op: 10, d: { heartbeat_interval: 40_000 } });
+    t.recv(s, { op: 0, t: 'READY', s: 5, d: { session_id: 'sess', resume_gateway_url: 'wss://resume.discord.gg', user: { id: APP } } });
+    t.fire(); // Heartbeat gesendet, keine Antwort
+    t.fire(); // nächster Takt: keine Antwort → trennen
+    expect(s.closed).toBe(4000);
+    expect(t.gw.connected).toBe(false);
+    t.fire(); // Wartezeit vor dem neuen Versuch
+    await new Promise((r) => setTimeout(r, 0));
+    const s2 = t.sockets[1]!;
+    expect(s2.url).toBe('wss://resume.discord.gg/?v=10&encoding=json');
+    t.recv(s2, { op: 10, d: { heartbeat_interval: 40_000 } });
+    expect(s2.sent[0]).toEqual({ op: 6, d: { token: 'TESTTOKEN', session_id: 'sess', seq: 5 } });
+  });
+
+  it('ungültiger Token (Code 4004) → kein neuer Versuch; stop() trennt', async () => {
+    const t = setup();
+    await t.gw.start();
+    t.sockets[0]!.onclose!({ code: 4004 });
+    expect(t.timers).toHaveLength(0);
+    const t2 = setup();
+    await t2.gw.start();
+    t2.gw.stop();
+    expect(t2.sockets[0]!.closed).toBe(1000);
   });
 });
