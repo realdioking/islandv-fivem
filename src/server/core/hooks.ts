@@ -44,6 +44,8 @@ export const hooks = {
   characterLoaded: new HookList<[IvPlayer]>('characterLoaded'),
   /** Charakter ist gespawnt (RAGE: login_select, 3-s-Task: Adminknast / Checkpoint-Prison). */
   characterSpawned: new HookList<[IvPlayer]>('characterSpawned'),
+  /** STARTER 17.12.2026: Charaktererstellung abgeschlossen und Spieler am Einreise-Spawn (creator.ts, nach finishCreation) */
+  characterCreated: new HookList<[IvPlayer]>('characterCreated'),
   /** Spieler verlässt den Server, vor dem Speichern (RAGE: PlayerDisconnected). */
   playerLeaving: new HookList<[IvPlayer]>('playerLeaving'),
   /** Geplanter Neustart (/restart): nach dem Speichern der Charaktere, vor dem Kick (RAGE: restartTime → saveVehiclePos). */

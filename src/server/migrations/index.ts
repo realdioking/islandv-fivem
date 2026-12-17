@@ -69,6 +69,8 @@ import { CLOTHING_PACKS_MIGRATIONS } from './v112-clothing-packs';
 import { RANK_RIGHTS_MIGRATIONS } from './v113-rank-rights';
 import { PHONE_PRIVACY_MIGRATIONS } from './v114-phone-privacy';
 import { QUICK_ROW2_MIGRATIONS } from './v115-quick-slots-row2';
+import { DISCORD_RULES_MIGRATIONS } from './v116-discord-rules';
+import { STARTER_MIGRATIONS } from './v117-starter-alpha';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1060,4 +1062,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...RANK_RIGHTS_MIGRATIONS,
   ...PHONE_PRIVACY_MIGRATIONS,
   ...QUICK_ROW2_MIGRATIONS,
+  ...DISCORD_RULES_MIGRATIONS,
+  ...STARTER_MIGRATIONS,
 ];

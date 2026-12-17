@@ -108,6 +108,8 @@ export function setGarages(list: Garage[]): void {
   for (const g of list) garages.set(g.id, g);
 }
 export const garageById = (id: number) => garages.get(id);
+/** STARTER 17.12.2026: alle geladenen Garagen (Startpaket: nächste öffentliche Garage am Einreise-Spawn) */
+export const allGarages = (): IterableIterator<Garage> => garages.values();
 
 function garageFromRow(r: Row, spawnRows: readonly Row[]): Garage {
   const fractionId = Number(r.fractionID ?? 0) || 0;

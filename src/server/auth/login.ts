@@ -40,7 +40,8 @@ import {
   storeNewPasswordHash,
 } from './accounts';
 import { discordAccountCreatedAt, discordAuthConfig, discordCheckConfigured, guildChecker, type MemberCheck } from './discord-guild';
-import { AUTH_TEXT, notMemberText, testServerCreatedText, tooYoungText } from './messages';
+import { rulesConfig, rulesConfigured, rulesLink, rulesRoleRequired, rulesSync } from './discord-rules';
+import { AUTH_TEXT, notMemberText, testServerCreatedText, tooYoungText, rulesMissingText } from './messages';
 import { createAccount, findAccountsSharingSteam, findAccountsSharingTokens, sharedDeviceText, sharedSteamText, syncAccountName } from './registration';
 
 /**
@@ -565,6 +566,18 @@ async function createAndEnter(p: IvPlayer): Promise<void> {
     const r = await guildChecker().check(discord);
     if (r.status === 'notMember') return p.kick(notMemberText(auth.invite, true));
     if (r.status !== 'member') return p.kick(AUTH_TEXT.discordUnavailable);
+    // RULESROLE 17.12.2026 (Betreiber): nur mit Regelwerk-Rolle. Hat jemand gerade erst reagiert, holt eine sofortige
+    // (gedrosselte) Abgleichsrunde die Rolle nach – dann geht es ohne erneutes Verbinden weiter.
+    const rules = rulesConfig();
+    if (rulesRoleRequired.get() && rulesConfigured(rules) && !(r.roles ?? []).includes(rules.roleId)) {
+      const accepted = await rulesSync()
+        .grantedRecently(discord)
+        .catch(() => false);
+      if (!accepted) {
+        log.info(`Neuanlage abgewiesen: Regelwerk nicht angenommen (Spieler ${p.id})`);
+        return p.kick(rulesMissingText(rulesLink(auth.guildId, rules)));
+      }
+    }
     name = r.name || p.displayName;
   }
   if (!isConnected(p) || p.accountId !== null) return;

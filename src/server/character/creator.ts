@@ -363,6 +363,9 @@ export function registerCharacterCreator(): void {
     p.heading = NEW_PLAYER_SPAWN.heading;
     p.dimension = 0;
     setTimeout(() => p.triggerEvent('moveSkyCamera', null, 'down', 1), 1500);
+    // STARTER 17.12.2026: Startpaket nach dem Intro (Meldung sonst hinter der Intro-Kamera); bricht das Intro ab,
+    // holt der nächste Spawn es nach (economy/starter.ts, einmal je Account)
+    void hooks.characterCreated.run(p);
   });
 
   // Schönheitsklinik: neue Daten übernehmen und bezahlen

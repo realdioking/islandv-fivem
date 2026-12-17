@@ -246,8 +246,8 @@ describe('Discord-Mitgliedsprüfung (Bot, REST)', () => {
         return res(200, { user: { username: 'maxi', global_name: 'Max M' } });
       }) as unknown as typeof fetch,
     });
-    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M' });
-    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M' });
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M', roles: [] });
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'Max M', roles: [] });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`https://discord.com/api/v10/guilds/${cfg.guildId}/members/${D1}`);
     expect(calls[0]!.auth).toBe('Bot TESTTOKEN');
@@ -278,7 +278,7 @@ describe('Discord-Mitgliedsprüfung (Bot, REST)', () => {
     let n = 0;
     const checker = createGuildChecker(cfg, { fetch: (async () => (n++ === 0 ? res(500, {}) : res(200, { user: { username: 'u' } }))) as unknown as typeof fetch });
     expect((await checker.check(D1)).status).toBe('error');
-    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'u' });
+    expect(await checker.check(D1)).toEqual({ status: 'member', name: 'u', roles: [] });
     expect(await createGuildChecker({ ...cfg, botToken: '' }).check(D1)).toEqual({ status: 'unconfigured' });
     expect(discordCheckConfigured({ ...cfg, guildId: 'abc' })).toBe(false);
     const loaded = loadDiscordAuthConfig((n2, fb) => ({ islandv_discord_bot_token: ' tok ', islandv_discord_guild_id: '987654321098765432' })[n2] ?? fb);
@@ -319,8 +319,11 @@ describe('Verbindungsprüfung (Deferrals)', () => {
 // ---------- Ablauf mit nachgebildeter Laufzeit ----------
 let players: typeof import('../src/server/core/player').players;
 let setDiscordAuth: typeof import('../src/server/auth/discord-guild').setDiscordAuth;
+let setRulesSync: typeof import('../src/server/auth/discord-rules').setRulesSync;
+let grantedNow = false;
 let settings: typeof import('../src/server/core/server-settings');
-let memberResult: import('../src/server/auth/discord-guild').MemberCheck = { status: 'member', name: 'Discord Name' };
+const RULES_ROLE = '1456731947564007458';
+let memberResult: import('../src/server/auth/discord-guild').MemberCheck = { status: 'member', name: 'Discord Name', roles: [RULES_ROLE] };
 const BOT: DiscordAuthConfig = { botToken: 'TESTTOKEN', guildId: '987654321098765432', invite: 'https://discord.gg/islandv' };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -346,6 +349,7 @@ beforeAll(async () => {
   dbMod.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
   ({ players } = await import('../src/server/core/player'));
   ({ setDiscordAuth } = await import('../src/server/auth/discord-guild'));
+  ({ setRulesSync } = await import('../src/server/auth/discord-rules'));
   settings = await import('../src/server/core/server-settings');
   (await import('../src/server/auth/login')).registerLogin();
 });
@@ -355,8 +359,10 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     accountTokens = [];
     executed.length = 0;
     convars.clear();
-    memberResult = { status: 'member', name: 'Discord Name' };
+    memberResult = { status: 'member', name: 'Discord Name', roles: [RULES_ROLE] };
     setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    grantedNow = false;
+    setRulesSync(null, { run: async () => ({ ok: true, reacted: 0, granted: [] }), grantedRecently: async () => grantedNow });
     settings.resetSettingValues();
   });
 
@@ -448,6 +454,27 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     await fire('login_createAccount', b);
     expect(kickOf(b)).toBe(AUTH_TEXT.discordUnavailable);
     expect(accounts).toHaveLength(0);
+  });
+
+  it('RULESROLE: ohne Regelwerk-Rolle → Link zum Regelwerk; gerade vergeben → angelegt; Einstellung aus → angelegt', async () => {
+    accounts = [];
+    memberResult = { status: 'member', name: 'Ohne Rolle', roles: ['111111111111111111'] };
+    const a = await connect(['license2:rule1', 'discord:' + D1]);
+    await fire('login_createAccount', a);
+    expect(kickOf(a)).toContain('Regelwerk');
+    expect(kickOf(a)).toContain('https://discord.com/channels/987654321098765432/892457691287527494/1456737836740116512');
+    expect(accounts).toHaveLength(0);
+    grantedNow = true; // Bot hat die Rolle in der Sofort-Runde vergeben (Mitgliedsabfrage noch zwischengespeichert)
+    const b = await connect(['license2:rule2', 'discord:' + D2]);
+    await fire('login_createAccount', b);
+    await sleep(600);
+    expect(accounts.find((x) => x.fivem_license === 'license2:rule2')).toBeTruthy();
+    grantedNow = false;
+    await settings.setSetting(fakeDb as never, 'auth.rulesRoleRequired', false, 1);
+    const c = await connect(['license2:rule3', 'discord:' + D3]);
+    await fire('login_createAccount', c);
+    await sleep(600);
+    expect(accounts.find((x) => x.fivem_license === 'license2:rule3')).toBeTruthy();
   });
 
   it('ohne Bot-Konfiguration: live abgewiesen, Testserver legt an (Name aus FiveM) und verweist aufs Team', async () => {
@@ -597,8 +624,10 @@ describe('Namensabgleich beim Login', () => {
     failNameUpdates = 0;
     identifierRows = [];
     convars.clear();
-    memberResult = { status: 'member', name: 'Discord Neu' };
+    memberResult = { status: 'member', name: 'Discord Neu', roles: [RULES_ROLE] };
     setDiscordAuth(BOT, { check: async () => memberResult, clearCache: () => undefined });
+    grantedNow = false;
+    setRulesSync(null, { run: async () => ({ ok: true, reacted: 0, granted: [] }), grantedRecently: async () => grantedNow });
     settings.resetSettingValues();
   });
 

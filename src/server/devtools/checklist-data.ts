@@ -5558,6 +5558,71 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "84. Regelwerk-Rolle, Startpaket, Login-Bonus, Closed Alpha (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "vvgz0s",
+       "text": "Server startet mit V116 und V117 ohne Fehler; Log zeigt „Regelwerk-Abgleich aktiv“",
+       "done": false
+      },
+      {
+       "id": "1a3942q",
+       "text": "Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle und sieht den Regelwerk-Channel (sonst warnt das Log „HTTP 403“)",
+       "done": false
+      },
+      {
+       "id": "15kfru",
+       "text": "Testaccount reagiert auf die Regelwerk-Nachricht → bekommt innerhalb einer Minute die Regelwerk-Rolle",
+       "done": false
+      },
+      {
+       "id": "pz4ww4",
+       "text": "Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach der Reaktion erneut verbinden → Account wird angelegt",
+       "done": false
+      },
+      {
+       "id": "cn53lt",
+       "text": "Team entfernt einem Spieler die Rolle per Hand → Bot vergibt sie nicht von selbst neu",
+       "done": false
+      },
+      {
+       "id": "1dfdx2a",
+       "text": "Neuer Charakter: nach dem Intro Meldung „Dein Startpaket …“; Konto +10.000 $, Items im Inventar, Auto in der angegebenen Garage",
+       "done": false
+      },
+      {
+       "id": "u7dnsl",
+       "text": "Zweiter Charakter desselben Accounts bekommt kein zweites Startpaket",
+       "done": false
+      },
+      {
+       "id": "1bsx3tx",
+       "text": "Bestehender Account: beim nächsten Login einmal Startpaket",
+       "done": false
+      },
+      {
+       "id": "1k55vjv",
+       "text": "Login-Bonus: erster Login des Tages +1.500 $ („Tag 1 von 7“), weiterer Login am selben Tag nichts; am nächsten Tag „Tag 2 von 7“",
+       "done": false
+      },
+      {
+       "id": "wivir4",
+       "text": "/settings → Einsteiger: Werte ändern (z. B. Fahrzeug „keins“) wirkt beim nächsten neuen Account",
+       "done": false
+      },
+      {
+       "id": "x5pqa8",
+       "text": "Datenbank: `account_alpha` füllt sich mit Spieltagen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

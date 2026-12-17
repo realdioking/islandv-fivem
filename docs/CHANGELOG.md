@@ -11,6 +11,15 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 17.12.2026 – Closed Alpha, Regelwerk und Startpaket
+
+- Neu: Wer im Discord das Regelwerk annimmt (Reaktion auf die Regelwerk-Nachricht), bekommt automatisch die Regelwerk-Rolle.
+- Geändert: Einen IslandV-Account kann man nur noch mit der Regelwerk-Rolle erstellen. Bestehende Accounts sind nicht betroffen.
+- Neu: Startpaket für jeden Account (einmalig): 10.000 $ aufs Konto, ein Starterfahrzeug in der nächsten Garage am Flughafen, Verbandskasten, Wasser und Burger. Auch bestehende Accounts bekommen es einmal beim nächsten Login.
+- Neu: Login-Bonus an den ersten 7 Spieltagen: je 1.500 $ aufs Konto.
+- Neu: Die Teilnahme an der Closed Alpha wird je Account gespeichert – Grundlage für die Alpha-Belohnung zum Release.
+- Neu: Alle Werte (Startpaket, Login-Bonus, Alpha-Erfassung, Regelwerk-Pflicht) lassen sich in /settings ändern.
+
 ## 17.12.2026 – Inventar und Shop
 
 - Geändert: Im Inventar sind es jetzt 4 Plätze pro Reihe (vorher 5).

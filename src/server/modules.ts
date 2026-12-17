@@ -84,6 +84,7 @@ import { checkServiceNumberIndex } from './fraction/service-number';
 import { loadFractionRankRights, loadMemberRights } from './fraction/member-rights';
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
+import { registerStarter } from './economy/starter';
 import { loadBoomboxStations, registerBoombox } from './world/boombox';
 import { loadLifeinvaderAds, registerLifeinvader } from './world/lifeinvader';
 import { registerTaxi } from './world/taxi';
@@ -396,6 +397,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'laptop-service-number', register: () => registerLaptopServiceNumber() },
   { name: 'laptop-gifts', register: () => registerLaptopGifts() },
   { name: 'redeem', register: () => registerRedeem() },
+  // STARTER 17.12.2026: Startpaket je Account, Login-Bonus, Closed-Alpha-Teilnahme
+  { name: 'starter', register: () => registerStarter() },
   // WRL-06
   { name: 'lifeinvader', register: () => registerLifeinvader() },
   { name: 'wedding', register: () => registerWedding() },

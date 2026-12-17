@@ -6,6 +6,7 @@ import { world } from '../core/world';
 import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
+import { startRulesSync } from './discord-rules';
 import { AUTH_TEXT } from './messages';
 
 /**
@@ -49,6 +50,7 @@ function identifiersOf(src: string): string[] {
 
 export function registerConnectionChecks(): void {
   announceDiscordAuth(loadConfig().testServer);
+  startRulesSync(); // RULESROLE 17.12.2026: Regelwerk-Annahme im Discord → Regelwerk-Rolle
   on('playerConnecting', (_name: string, _setKickReason: (reason: string) => void, deferrals: Deferrals) => {
     const src = String(source);
     deferrals.defer();

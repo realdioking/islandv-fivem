@@ -367,3 +367,30 @@ deutsche Zeit, also eine Stunde früher. TIMESTAMP-Spalten bleiben korrekt (Mari
 Node-Prozess mit anderen Ressourcen (z. B. txAdmin-Monitor); deren `Date`-Zeiten stehen danach ebenfalls in deutscher Zeit.
 Lange offene DB-Verbindungen behalten beim Wechsel Sommer/Winter den alten Versatz, bis sie (spätestens nach 60 s
 Leerlauf) neu aufgebaut werden.
+
+## ADR-044 · Regelwerk-Rolle über Discord-REST, Startpaket je Account, Closed-Alpha-Erfassung (17.12.2026)
+
+**Anlass (Betreiber):** Account-Erstellung nur für Discord-Mitglieder, die das Regelwerk angenommen haben (Reaktion auf
+die Nachricht 1456737836740116512 im Channel 892457691287527494 → Rolle 1456731947564007458). Closed Alpha für jeden mit
+dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belohnung; Neue sollen nicht bei 0 starten
+(„Startpaket + Login-Tage“).
+
+**Entscheidung:**
+- **Kein Gateway-Bot**, sondern der vorhandene Bot-Token über Discord-REST (`auth/discord-rules.ts`): Reaktionen der
+  Nachricht seitenweise lesen, Rolle per `PUT /guilds/…/members/…/roles/…` vergeben, Vergabe in `discord_rules_accepted`
+  (V116) vermerken. Eine Gateway-Verbindung bräuchte eine WebSocket-Bibliothek bzw. eine dauerhaft offene Verbindung im
+  FXServer-Prozess; Polling alle 60 s (Einstellung) reicht für eine einmalige Annahme. Bei der Account-Erstellung ohne
+  Rolle läuft sofort eine gedrosselte Runde, damit niemand auf die nächste Runde warten muss.
+- Gezählt wird die Rolle aus der Mitgliedsabfrage, nicht der DB-Vermerk: Nimmt das Team jemandem die Rolle weg, bleibt
+  er draußen (eine vom Bot gerade vergebene Rolle gilt 5 Minuten, weil die Mitgliedsabfrage 60 s zwischengespeichert ist).
+  Zurückgezogene Reaktionen entziehen die Rolle nicht. Bestehende Accounts werden nicht gesperrt (nur die Erstellung).
+- Startpaket **je Account** statt je Charakter (sonst über neue Charaktere farmbar), Sperre über den Primärschlüssel von
+  `account_starter` vor der Gutschrift (V117); Login-Bonus über ein bedingtes UPDATE (je Kalendertag einmal). Werte nach
+  BALANCING.md in `/settings` → Einsteiger.
+- Alpha-Teilnahme (`account_alpha`, Spieltage) wird erfasst, solange `alpha.active` an ist. **Wipe und Belohnung sind
+  noch nicht umgesetzt** – das braucht vor dem Release eine eigene Entscheidung (was genau zurückgesetzt wird, welche
+  Belohnung, Mindest-Spieltage) und ein Backup.
+
+**Folgen:** Der Bot braucht im Discord „Rollen verwalten“, im Regelwerk-Channel „Kanal ansehen“ + „Nachrichtenverlauf
+lesen“, und seine Rolle muss über der Regelwerk-Rolle stehen. IDs sind per Convar änderbar
+(`islandv_discord_rules_channel/_message/_role`, optional `_emoji`), Standard sind die IDs oben.

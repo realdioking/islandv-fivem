@@ -43,7 +43,7 @@ export function loadDiscordAuthConfig(get: (name: string, fallback: string) => s
 export const discordCheckConfigured = (cfg: DiscordAuthConfig): boolean => cfg.botToken !== '' && SNOWFLAKE.test(cfg.guildId);
 
 export type MemberCheck =
-  | { status: 'member'; name: string }
+  | { status: 'member'; name: string; /** RULESROLE 17.12.2026: Rollen-IDs des Mitglieds */ roles?: readonly string[] }
   | { status: 'notMember' }
   | { status: 'error'; detail: string }
   | { status: 'unconfigured' };
@@ -52,6 +52,12 @@ export type MemberCheck =
 export function discordAccountCreatedAt(id: string): Date | null {
   if (!SNOWFLAKE.test(id)) return null;
   return new Date(Number(BigInt(id) >> 22n) + DISCORD_EPOCH_MS);
+}
+
+/** RULESROLE 17.12.2026: Rollen-IDs aus der Member-Antwort (nur gültige Snowflakes) */
+export function discordRoles(body: unknown): string[] {
+  const roles = (body as { roles?: unknown } | null)?.roles;
+  return Array.isArray(roles) ? roles.filter((r): r is string => typeof r === 'string' && SNOWFLAKE.test(r)) : [];
 }
 
 /** Anzeigename aus der Member-Antwort: global_name (Anzeigename), sonst username */
@@ -95,7 +101,7 @@ export function createGuildChecker(cfg: DiscordAuthConfig, opts: GuildCheckerOpt
       });
       if (res.status === 200) {
         const body = (await res.json().catch(() => null)) as unknown;
-        return { status: 'member', name: discordDisplayName(body) };
+        return { status: 'member', name: discordDisplayName(body), roles: discordRoles(body) };
       }
       if (res.status === 404) {
         const body = (await res.json().catch(() => null)) as { code?: unknown } | null;
