@@ -40,8 +40,8 @@ const db = dbUrl ? Database.connect(dbUrl, 'web') : null;
 if (!db) log.warn('islandv_mysql fehlt – Team und UCP aus');
 if (!discordLoginConfigured(config)) log.warn('Discord-Login aus: islandv_discord_client_id/_secret fehlen oder ungültig');
 
-const sessions = new SessionStore(SESSION_TTL_MS);
-setInterval(() => sessions.prune(), 10 * 60_000).unref();
+const sessions = new SessionStore(SESSION_TTL_MS, Date.now, db, log);
+setInterval(() => void sessions.prune(), 10 * 60_000).unref();
 
 const server = createServer(createWebHandler({ config, db, sessions, fetch, log }));
 server.requestTimeout = 15_000;

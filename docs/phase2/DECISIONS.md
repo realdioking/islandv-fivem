@@ -684,3 +684,13 @@ im Spielserver umgehen. Eine Verbindung zwischen den Prozessen gab es bisher nic
 - Außerdem offen: Rangbezeichnungen, Rechte-Panel (/rechte), /balance, Teamränge vergeben (/sa), Anti-Cheat.
 - Nicht getestet: der echte Aufruf vom Website-Prozess an den FXServer, weil der Spielserver lokal nicht lief. Getestet ist
   derselbe Ablauf mit der echten Brücke im Test (`tests/acp-bridge.test.ts`).
+
+**Nachtrag WEBSESSION** (Betreiber: „wenn man sich mit Discord einloggt, soll man eingeloggt bleiben, bis man sich abmeldet“):
+- **Speicher:** Sitzungen liegen in `web_session` (Migration V122, additiv). Gespeichert wird nur der SHA-256 des
+  Cookies; der Speicher im Website-Prozess ist nur Zwischenspeicher. Die Sitzung übersteht so Neustarts der Website.
+- **Laufzeit:** 400 Tage ab letzter Nutzung, gleitend. 400 Tage ist die Höchstdauer, die Browser einem Cookie erlauben.
+  Das Cookie wird bei jedem UCP-Besuch erneuert, „zuletzt gesehen“ höchstens stündlich in die DB geschrieben.
+- **Abmelden** löscht die Zeile.
+- **Ohne Tabelle** (FXServer noch nicht neu gestartet) laufen die Sitzungen nur im Speicher weiter, mit Warnung im Log.
+- **Einzige Schreibstelle:** Damit schreibt das Website-Backend genau eine Tabelle. Alles Spielrelevante bleibt beim
+  Spielserver.

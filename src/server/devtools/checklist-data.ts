@@ -5872,6 +5872,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "36dg3d",
+       "text": "Angemeldet bleiben: Browser schließen, Website neu starten → UCP öffnet ohne neues Anmelden; erst „Abmelden“ meldet ab (FXServer einmal neu gestartet, damit V122 web_session existiert)",
+       "done": false
+      },
+      {
        "id": "1d0swz8",
        "text": "Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login",
        "done": false

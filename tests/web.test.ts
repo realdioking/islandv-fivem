@@ -29,14 +29,18 @@ describe('WEBSITE: Hilfsfunktionen (17.12.2026)', () => {
     expect(authorizeUrl({ ...c, discordClientId: '123456789012345678' }, 'S')).toContain('redirect_uri=https%3A%2F%2Fislandv.de%2Fauth%2Fcallback');
   });
 
-  it('Sitzungen laufen ab, Ratenlimit greift', () => {
+  it('Sitzungen laufen ab (gleitend), Ratenlimit greift', async () => {
     let t = 0;
     const s = new SessionStore(1000, () => t);
-    const tok = s.create({ accountId: 5, discordId: '1', discordName: 'x', avatar: null });
-    expect(s.get(tok)?.accountId).toBe(5);
-    expect(s.get(tok + 'x')).toBeNull();
-    t = 1000;
-    expect(s.get(tok)).toBeNull();
+    const tok = await s.create({ accountId: 5, discordId: '1', discordName: 'x', avatar: null });
+    expect((await s.get(tok))?.accountId).toBe(5);
+    expect(await s.get(tok + 'x')).toBeNull();
+    t = 900;
+    expect((await s.get(tok))?.accountId).toBe(5); // Nutzung verlängert
+    t = 1800;
+    expect((await s.get(tok))?.accountId).toBe(5);
+    t = 2800;
+    expect(await s.get(tok)).toBeNull();
     const r = new RateLimit(2, 1000, () => t);
     expect([r.take('a'), r.take('a'), r.take('a'), r.take('b')]).toEqual([true, true, false, true]);
   });
@@ -202,6 +206,37 @@ describe('Feiertags-Design (Website)', () => {
     expect(seasonFor(at('2026-06-10T12:00:00Z'), 'ostern')).toBe('ostern');
     expect(loadWebConfig((k, d) => ({ islandv_web_season: 'Halloween' })[k] ?? d, '/w').season).toBe('halloween');
     expect(loadWebConfig((k, d) => ({ islandv_web_season: 'quatsch' })[k] ?? d, '/w').season).toBe('auto');
+  });
+});
+
+describe('Dauerhafte Sitzungen (WEBSESSION)', () => {
+  it('überstehen einen Neustart, Abmelden löscht, DB kennt nur den Hash, fehlende Tabelle → nur Speicher', async () => {
+    const rows = new Map<string, { account_id: number; discord_id: string; discord_name: string; avatar: string | null; last_seen: Date }>();
+    const q = {
+      async query(sql: string, p: unknown[]) {
+        const r = rows.get(String(p[0]));
+        return sql.includes('FROM `web_session`') && r ? [r] : [];
+      },
+      async execute(sql: string, p: unknown[]) {
+        if (sql.startsWith('INSERT INTO `web_session`')) rows.set(String(p[0]), { account_id: Number(p[1]), discord_id: String(p[2]), discord_name: String(p[3]), avatar: null, last_seen: new Date() });
+        if (sql.startsWith('DELETE FROM `web_session` WHERE `token_hash`')) rows.delete(String(p[0]));
+        return { affectedRows: 1, insertId: 0 };
+      },
+    } as never;
+    const a = new SessionStore(400 * 86_400_000, Date.now, q);
+    const tok = await a.create({ accountId: 7, discordId: '123456789012345678', discordName: 'Max', avatar: null });
+    expect([...rows.keys()][0]).not.toBe(tok); // nur Hash
+    const b = new SessionStore(400 * 86_400_000, Date.now, q); // „Neustart“
+    expect((await b.get(tok))?.accountId).toBe(7);
+    await b.delete(tok);
+    expect(rows.size).toBe(0);
+    expect(await new SessionStore(400 * 86_400_000, Date.now, q).get(tok)).toBeNull();
+    const warns: string[] = [];
+    const noTable = { query: async () => Promise.reject(Object.assign(new Error('x'), { code: 'ER_NO_SUCH_TABLE' })), execute: async () => Promise.reject(Object.assign(new Error('x'), { code: 'ER_NO_SUCH_TABLE' })) } as never;
+    const c = new SessionStore(1000, Date.now, noTable, { warn: (m) => warns.push(m) });
+    const t2 = await c.create({ accountId: 8, discordId: '1', discordName: 'x', avatar: null });
+    expect((await c.get(t2))?.accountId).toBe(8);
+    expect(warns[0]).toContain('V122');
   });
 });
 

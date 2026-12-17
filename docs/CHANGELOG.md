@@ -13,6 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 17.12.2026 – Discord folgt dem Spiel
 
+- Geändert: Wer sich auf der Website mit Discord anmeldet, bleibt angemeldet, bis er sich abmeldet, auch über Neustarts hinweg. Nur wer die Seite über 400 Tage nicht öffnet, muss sich neu anmelden.
 - Neu: Admin Control Panel auf der Website (erster Teil): Alle Einstellungen aus /settings lassen sich im Browser suchen, ändern und auf Standard zurücksetzen. Es gelten dieselben Rechte wie ingame, jede Änderung wirkt sofort und steht im Admin-Log mit dem Vermerk „(ACP)“. Das ACP läuft über den Spielserver und funktioniert nur, wenn er läuft.
 - Neu: Das UCP zeigt jetzt je Charakter die eigenen Fahrzeuge (Kennzeichen, Garage, Kilometer) und Häuser (Eigentum, Schlüssel, Miete), dazu deine Verwarnungen mit Datum und eine aktive Sperre.
 - Behoben: Das UCP zeigte die Zusatzrollen Teamverwaltung und Fraktionsverwaltung nie an.

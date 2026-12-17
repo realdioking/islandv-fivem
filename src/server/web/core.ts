@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { extname, normalize, sep } from 'node:path';
+import type { Queryable } from '../core/db';
 
 /**
  * WEBSITE 17.12.2026 (ADR-048): reine Hilfsfunktionen des Website-Backends (ohne Netzwerk/Datenbank, testbar).
@@ -174,38 +175,104 @@ export interface WebSession {
   expires: number;
 }
 
-/** Sitzungen im Speicher (Neustart = neu anmelden). Gespeichert wird nur der SHA-256 des Cookie-Werts. */
+/**
+ * Website-Sitzungen. Gespeichert wird nur der SHA-256 des Cookie-Werts.
+ * WEBSESSION 17.12.2026 (Betreiber: „eingeloggt bleiben, bis man sich abmeldet“): mit Datenbank (V122 `web_session`)
+ * überstehen Sitzungen Neustarts; der Speicher ist nur Zwischenspeicher. Gültig bleibt eine Sitzung, solange sie
+ * innerhalb von ttlMs (400 Tage, Höchstdauer eines Cookies in Browsern) wieder benutzt wird – also praktisch bis zum Abmelden.
+ * Ohne DB oder ohne Tabelle (Migration noch nicht gelaufen) läuft alles nur im Speicher weiter.
+ */
+export interface SessionLog {
+  warn(msg: string): void;
+}
 export class SessionStore {
   private readonly map = new Map<string, WebSession>();
+  /** wann „zuletzt gesehen“ zuletzt in die DB geschrieben wurde */
+  private readonly touched = new Map<string, number>();
+  private dbOk: boolean;
   constructor(
     private readonly ttlMs: number,
     private readonly now: () => number = Date.now,
-  ) {}
+    private readonly q: Queryable | null = null,
+    private readonly log: SessionLog | null = null,
+  ) {
+    this.dbOk = q !== null;
+  }
   private static key(token: string): string {
     return createHash('sha256').update(token).digest('base64url');
   }
-  create(s: Omit<WebSession, 'expires'>): string {
+  private dbFailed(e: unknown): void {
+    const code = (e as { code?: string })?.code;
+    if (code === 'ER_NO_SUCH_TABLE') {
+      this.dbOk = false;
+      this.log?.warn('Tabelle web_session fehlt (Migration V122 läuft beim nächsten FXServer-Start) – Sitzungen nur im Speicher');
+    } else this.log?.warn(`Sitzungen: DB-Fehler (${code ?? (e as Error)?.message ?? e})`);
+  }
+  async create(s: Omit<WebSession, 'expires'>): Promise<string> {
     const token = randomToken();
-    this.map.set(SessionStore.key(token), { ...s, expires: this.now() + this.ttlMs });
+    const k = SessionStore.key(token);
+    this.map.set(k, { ...s, expires: this.now() + this.ttlMs });
+    this.touched.set(k, this.now());
+    if (this.q && this.dbOk) {
+      await this.q
+        .execute('INSERT INTO `web_session` (`token_hash`, `account_id`, `discord_id`, `discord_name`, `avatar`) VALUES (?, ?, ?, ?, ?)', [k, s.accountId, s.discordId, s.discordName.slice(0, 64), s.avatar ? s.avatar.slice(0, 255) : null])
+        .catch((e: unknown) => this.dbFailed(e));
+    }
     return token;
   }
-  get(token: string | undefined): WebSession | null {
+  async get(token: string | undefined): Promise<WebSession | null> {
     if (!token) return null;
     const k = SessionStore.key(token);
-    const s = this.map.get(k);
+    const t = this.now();
+    let s = this.map.get(k);
+    if (!s && this.q && this.dbOk) {
+      try {
+        const rows = await this.q.query<{ account_id: number; discord_id: string; discord_name: string; avatar: string | null; last_seen: Date | string }>(
+          'SELECT `account_id`, `discord_id`, `discord_name`, `avatar`, `last_seen` FROM `web_session` WHERE `token_hash` = ? LIMIT 1',
+          [k],
+        );
+        const r = rows[0];
+        if (r) {
+          s = { accountId: Number(r.account_id), discordId: String(r.discord_id), discordName: String(r.discord_name), avatar: r.avatar ?? null, expires: new Date(r.last_seen).getTime() + this.ttlMs };
+          this.map.set(k, s);
+          this.touched.set(k, new Date(r.last_seen).getTime());
+        }
+      } catch (e) {
+        this.dbFailed(e);
+      }
+    }
     if (!s) return null;
-    if (s.expires <= this.now()) {
-      this.map.delete(k);
+    if (s.expires <= t) {
+      await this.delete(token);
       return null;
+    }
+    // gleitend: jede Nutzung verlängert; in die DB höchstens stündlich
+    s.expires = t + this.ttlMs;
+    if (this.q && this.dbOk && t - (this.touched.get(k) ?? 0) > 3_600_000) {
+      this.touched.set(k, t);
+      void this.q.execute('UPDATE `web_session` SET `last_seen` = NOW() WHERE `token_hash` = ?', [k]).catch((e: unknown) => this.dbFailed(e));
     }
     return s;
   }
-  delete(token: string | undefined): void {
-    if (token) this.map.delete(SessionStore.key(token));
+  async delete(token: string | undefined): Promise<void> {
+    if (!token) return;
+    const k = SessionStore.key(token);
+    this.map.delete(k);
+    this.touched.delete(k);
+    if (this.q && this.dbOk) await this.q.execute('DELETE FROM `web_session` WHERE `token_hash` = ?', [k]).catch((e: unknown) => this.dbFailed(e));
   }
-  prune(): void {
+  /** Abgelaufene entfernen; Speicher außerdem leeren, was die DB jederzeit nachladen kann (Speicher klein halten) */
+  async prune(): Promise<void> {
     const t = this.now();
-    for (const [k, s] of this.map) if (s.expires <= t) this.map.delete(k);
+    for (const [k, s] of this.map) {
+      if (s.expires <= t || (this.q && this.dbOk && t - (this.touched.get(k) ?? 0) > 6 * 3_600_000)) {
+        this.map.delete(k);
+        this.touched.delete(k);
+      }
+    }
+    if (this.q && this.dbOk) {
+      await this.q.execute('DELETE FROM `web_session` WHERE `last_seen` < ?', [new Date(t - this.ttlMs)]).catch((e: unknown) => this.dbFailed(e));
+    }
   }
   get size(): number {
     return this.map.size;

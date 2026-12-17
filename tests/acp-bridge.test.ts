@@ -122,7 +122,7 @@ describe('Website leitet das ACP signiert weiter', () => {
     const core = await import('../src/server/web/core');
     const config = core.loadWebConfig((k, d) => ({ islandv_acp_secret: SECRET, islandv_web_fivem_url: 'http://game' })[k] ?? d, '/nirgends');
     const sessions = new core.SessionStore(3_600_000, () => t);
-    token = sessions.create({ accountId: 1, discordId: '1', discordName: 'Chef', avatar: null });
+    token = await sessions.create({ accountId: 1, discordId: '1', discordName: 'Chef', avatar: null });
     // „Spielserver“: ruft die echte Brücke mit dem, was die Website schickt
     const gameFetch = async (url: string, init: { headers: Record<string, string>; body: string }) => {
       const path = new URL(url).pathname.replace(/^\/islandv/, '');

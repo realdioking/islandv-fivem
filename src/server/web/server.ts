@@ -45,7 +45,8 @@ export interface WebDeps {
 
 const SESSION_COOKIE = 'iv_session';
 const STATE_COOKIE = 'iv_oauth_state';
-export const SESSION_TTL_MS = 7 * 24 * 3600_000;
+/** WEBSESSION: eingeloggt bis zum Abmelden – 400 Tage ab letzter Nutzung (Browser-Höchstdauer für Cookies) */
+export const SESSION_TTL_MS = 400 * 24 * 3600_000;
 const CACHE_MS = 30_000;
 
 export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: ServerResponse) => void {
@@ -161,29 +162,30 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       if (!user) return redirect(res, '/ucp?fehler=discord', [clearState]);
       const accountId = await accountIdByDiscord(d.db, user.id);
       if (accountId === null) return redirect(res, '/ucp?fehler=kein-account', [clearState]);
-      d.sessions.delete(cookies.get(SESSION_COOKIE)); // Sitzungsfixierung vermeiden
-      const token = d.sessions.create({ accountId, discordId: user.id, discordName: user.name, avatar: user.avatar });
+      await d.sessions.delete(cookies.get(SESSION_COOKIE)); // Sitzungsfixierung vermeiden
+      const token = await d.sessions.create({ accountId, discordId: user.id, discordName: user.name, avatar: user.avatar });
       return redirect(res, '/ucp', [clearState, cookie(SESSION_COOKIE, token, { maxAge: SESSION_TTL_MS / 1000, secure })]);
     }
     if (path === '/auth/logout') {
       if (method !== 'POST') return json(res, 405, { error: 'Nur POST' });
       if (foreignOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
-      d.sessions.delete(cookies.get(SESSION_COOKIE));
+      await d.sessions.delete(cookies.get(SESSION_COOKIE));
       return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(SESSION_COOKIE, '', { maxAge: 0, secure }) });
     }
     if (method === 'GET' && path === '/api/me') {
-      const s = d.sessions.get(cookies.get(SESSION_COOKIE));
+      const s = await d.sessions.get(cookies.get(SESSION_COOKIE));
       if (!s || !d.db) return json(res, 401, { error: 'Nicht angemeldet' });
       const data = await loadUcp(d.db, s.accountId);
       if (!data) {
-        d.sessions.delete(cookies.get(SESSION_COOKIE));
+        await d.sessions.delete(cookies.get(SESSION_COOKIE));
         return json(res, 401, { error: 'Account nicht gefunden' });
       }
-      return json(res, 200, { discord: { name: s.discordName, avatar: s.avatar }, ...data });
+      // gleitend: Cookie bei jedem Besuch erneuern, damit man angemeldet bleibt
+      return json(res, 200, { discord: { name: s.discordName, avatar: s.avatar }, ...data }, { 'Set-Cookie': cookie(SESSION_COOKIE, cookies.get(SESSION_COOKIE) ?? '', { maxAge: SESSION_TTL_MS / 1000, secure }) });
     }
     // ---------- ACP (über den Spielserver) ----------
     if (path.startsWith('/api/acp/')) {
-      const s = d.sessions.get(cookies.get(SESSION_COOKIE));
+      const s = await d.sessions.get(cookies.get(SESSION_COOKIE));
       if (!s) return json(res, 401, { error: 'Nicht angemeldet' });
       if (!acpSecretValid(d.config.acpSecret)) return json(res, 503, { error: 'ACP ist noch nicht eingerichtet (islandv_acp_secret).' });
       if (!acpLimit.take(`acc:${s.accountId}`)) return json(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten.' });
