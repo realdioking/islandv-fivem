@@ -1,0 +1,42 @@
+/*
+ * ACP 18.12.2026 – gemeinsame Bausteine der Admin-Oberfläche. Schlicht und dicht wie ein Werkzeug: feste Flächen,
+ * 1px-Linien, Tabellen, klare Zustände; keine Verläufe, kein Leuchten, keine Deko-Animation.
+ */
+.acp-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 1rem; }
+.acp-panel > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+.acp-panel > header h3 { margin: 0; font-size: 1rem; }
+.acp-panel > .acp-body { padding: 0.9rem 1rem; }
+.acp-panel > .acp-body.flush { padding: 0; }
+.acp-hint { color: var(--text-2); font-size: 0.86rem; margin: 0 0 0.7rem; }
+.acp-muted { color: var(--text-3); font-size: 0.85rem; }
+
+.acp-input,
+.acp-select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.45rem 0.6rem; font: inherit; font-size: 0.92rem; min-width: 0; }
+.acp-input:focus,
+.acp-select:focus { outline: none; border-color: var(--accent-bright); }
+.acp-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.acp-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--text-2); }
+
+.acp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.acp-table th { text-align: left; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 700; padding: 0.55rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg-3); position: sticky; top: 0; }
+.acp-table td { padding: 0.55rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.acp-table tr:last-child td { border-bottom: 0; }
+.acp-table tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
+.acp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.acp-table .nowrap { white-space: nowrap; }
+
+.acp-chip { display: inline-block; font-size: 0.74rem; font-weight: 700; padding: 0.08rem 0.45rem; border-radius: 3px; border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.acp-chip.on { border-color: rgba(79, 153, 195, 0.5); color: var(--accent-light); background: rgba(79, 153, 195, 0.1); }
+.acp-chip.bad { border-color: rgba(231, 76, 60, 0.5); color: #f0a3a3; background: rgba(231, 76, 60, 0.08); }
+.acp-chip.warn { border-color: rgba(230, 170, 60, 0.5); color: #e8c07a; background: rgba(230, 170, 60, 0.08); }
+
+.acp-msg { font-size: 0.86rem; margin-top: 0.6rem; }
+.acp-msg.ok { color: var(--ok); }
+.acp-msg.bad { color: var(--danger); }
+
+.acp-kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1.2rem; font-size: 0.9rem; margin: 0; }
+.acp-kv dt { color: var(--text-3); }
+.acp-kv dd { margin: 0; }
+
+.acp-pre { margin: 0; padding: 0.9rem 1rem; font: 0.85rem/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--text-2); max-height: 480px; overflow: auto; }
+.acp-scroll { max-height: 560px; overflow: auto; }

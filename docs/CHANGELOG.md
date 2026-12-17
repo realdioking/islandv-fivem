@@ -1,5 +1,19 @@
 # IslandV – Changelog
 
+## 18.12.2026 – ACP komplett
+
+- Neu: Das Web-ACP hat jetzt alle Verwaltungsbereiche von ingame:
+  - Einstellungen
+  - Team (Ränge wie /sa, Team- und Fraktionsverwaltung)
+  - Rechte (wie /rechte, nur Projektleiter)
+  - Balancing (wie /balance)
+  - Anti-Cheat (Akte, Strafe aufheben, Vermerk, Schwellen, Auswertung)
+  - Admin-Log zum Durchsuchen
+  Jeder Bereich erscheint nur mit dem passenden Recht.
+- Neu: Recht „Web-ACP: Admin-Log ansehen“ (acp.adminlog), Standard ab Manager; einstellbar in /rechte.
+- Geändert: Das ACP hat ein neues, ruhigeres Design: Seitenleiste mit Bereichen, Tabellen und klare Zustände statt Karten mit Effekten.
+- Geändert: /sa, /settv, /setfv, /rechte, /balance und die Anti-Cheat-Befehle nutzen jetzt intern dieselben Funktionen wie das ACP. Verhalten und Texte ingame bleiben gleich.
+
 Für die Community: was neu ist, was angepasst, behoben oder entfernt wurde. Neueste Einträge oben.
 Jeder Eintrag beginnt mit **Neu**, **Geändert**, **Behoben** oder **Entfernt** – jede Änderung am Server bekommt hier einen Eintrag.
 Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.

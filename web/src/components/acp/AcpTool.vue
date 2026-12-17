@@ -1,5 +1,5 @@
 <template>
-  <div class="tool">
+  <div class="tool acp-panel">
     <div class="head">
       <h3>{{ tool.label }}</h3>
       <span v-if="!tool.web" class="ingame">nur ingame (/settings)</span>
@@ -27,7 +27,7 @@
 <script setup>
 // ACP: Verwaltungs-Werkzeug wie in /settings. Der Server baut aus Aktion und Feldwerten den Befehl und prüft alles selbst.
 import { ref } from 'vue';
-import { postJson } from '../api';
+import { postJson } from '../../api';
 import ToolAction from './AcpToolAction.vue';
 
 const props = defineProps({ tool: { type: Object, required: true } });

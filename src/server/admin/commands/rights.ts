@@ -1,11 +1,12 @@
 import { type Character } from '../../character/character';
 import { hooks } from '../../core/hooks';
 import { adminRankName, resolveStageArg } from '../ranks';
-import { ladderName, OWNER_ID, stageOf } from '../../core/admin-ladder';
+import { ladderName, OWNER_ID, rankIdFor, stageOf } from '../../core/admin-ladder';
+import { asActor, canActor, logActor, type AdminActor } from '../actor';
 import { findPlayer, resolveTargetArgs, selfTarget, takeOnlinePlayer, type TargetRef } from '../../character/lookup';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
-import { adminLevel, adminRankId, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
+import { adminRankId, setAdminLevel, setFrakVer, setTeamVer } from '../../core/permissions';
 import { players, type IvPlayer } from '../../core/player';
 import { characterOf } from '../../character/character';
 import { parseDbDate, toDbDateTime } from '../../../shared/datetime';
@@ -42,52 +43,119 @@ function playerOfRef(ref: TargetRef): IvPlayer | undefined {
   return ref.online?.player ?? (ref.accountName ? findPlayer(true, ref.accountName, '', '') : undefined);
 }
 
+export interface TeamResult {
+  ok: boolean;
+  text: string;
+}
+export const TEAM_RIGHTS = R;
+
+/**
+ * /sa für Spieler und Web-ACP (ACP 18.12.2026): Zahl = Stufe in der Rangleiter (ADMINLEITER). Wer nicht Projektleiter
+ * ist, vergibt nur unter dem eigenen Rang und nie Manager oder höher; Admins mit gleichem oder höherem Rang bleiben.
+ */
+export async function setAdminStage(who: IvPlayer | AdminActor, ref: TargetRef, stageArg: number): Promise<TeamResult> {
+  const a = asActor(who);
+  const fail = (text: string): TeamResult => ({ ok: false, text });
+  if (!canActor(a, R.setRank)) return fail('Deine Rechte reichen hierfür nicht aus.');
+  // ADMINLEITER 17.12.2026: geprüft wird über die Stufe, gespeichert Vergleichs-Level (adminLevel) + Rang-ID
+  // (adminRankId, NULL bei Grundrängen)
+  const resolved = resolveStageArg(stageArg);
+  if ('error' in resolved) return fail(resolved.error);
+  const { level: newLevel, rankId: newRankId, stage: newStage } = resolved;
+  const myStage = stageOf(a.subject.rankId);
+  const owner = a.subject.rankId === OWNER_ID;
+  if (!owner && newStage >= stageOf(MANAGER_ID)) return fail(`Nur die Projektleitung kann ${ladderName(MANAGER_ID) ?? 'Manager'} und höher vergeben.`);
+  // Audit 12.12.2026: (außer Projektleitung) nur unter den eigenen Rang
+  if (!owner && newStage >= myStage) return fail('Du kannst nur Ränge unter deinem eigenen vergeben.');
+  if (!owner && ref.accountId === a.accountId) return fail('Den eigenen Rang kann nur die Projektleitung ändern.');
+
+  const isInTeam = newLevel >= 1 ? 1 : 0;
+  const rankName = newStage === 0 ? 'Spieler' : adminRankName(newLevel, newRankId);
+  let foundOnline = false;
+  const target = playerOfRef(ref);
+  if (target) {
+    if (!owner && stageOf(adminRankId(target)) >= myStage && adminRankId(target) !== 0) return fail('Du kannst den Rang dieses Admins nicht ändern.');
+    setAdminLevel(target, newLevel);
+    target.data.set('adminRankId', newRankId);
+    notify(target, 'blue', 'Team', `Dein Rang wurde von ${a.name} auf ${rankName} gesetzt.`);
+    foundOnline = true;
+  }
+  // Gesamtprüfung 13.12.2026: DB-Bedingung wie die Online-Prüfung (Projektleitung darf jeden Rang ändern) – sonst
+  // änderte /sa bei einem Rang-8-Ziel nur den Speicher und meldete Erfolg; ohne Treffer wird das gemeldet
+  // offline: Vergleich über das Vergleichs-Level (bei eigenen Rängen auf gleicher Vergleichsstufe eher zu streng)
+  const affected = (
+    await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ?, `adminRankId` = ? WHERE `id` = ?' + (owner ? '' : ' AND `adminLevel` < ?'), owner ? [newLevel, isInTeam, newRankId, ref.accountId] : [newLevel, isInTeam, newRankId, ref.accountId, a.adminLevel])
+  ).affectedRows;
+  const label = ref.displayName;
+  if (!foundOnline && affected === 0) return fail(`${label}: nicht geändert (nicht gefunden, Rang bereits gesetzt oder zu hoher Rang).`);
+  logActor(a, 'SetAdmin', `${a.name}${a.player ? '' : ' (ACP)'} hat ${label} auf ${rankName} (Stufe ${newStage}${newRankId ? `, Rang-ID ${newRankId}` : ''}) gesetzt.`, true, { targetAccount: ref.accountId, after: newStage });
+  return { ok: true, text: `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline'}).` };
+}
+
+/** /settv und /setfv für Spieler und Web-ACP */
+export async function setVerwaltung(who: IvPlayer | AdminActor, ref: TargetRef, kind: 'teamver' | 'frakver', grant: boolean): Promise<TeamResult> {
+  const a = asActor(who);
+  if (!canActor(a, kind === 'teamver' ? R.setTeamVer : R.setFrakVer)) return { ok: false, text: 'Deine Rechte reichen hierfür nicht aus.' };
+  const state = grant ? 1 : 0;
+  const target = playerOfRef(ref);
+  if (target) {
+    if (kind === 'teamver') {
+      setTeamVer(target, state);
+      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Team-Verwaltung.' : 'Team-Verwaltung entzogen.');
+    } else {
+      setFrakVer(target, state);
+      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Teil der Fraktions-Verwaltung.' : 'Du wurdest aus der Fraktions-Verwaltung entfernt.');
+    }
+  }
+  await db().execute(kind === 'teamver' ? 'UPDATE `account` SET `teamVer` = ? WHERE `id` = ?' : 'UPDATE `account` SET `frakVer` = ? WHERE `id` = ?', [state, ref.accountId]);
+  const label = ref.displayName;
+  const by = `${a.name}${a.player ? '' : ' (ACP)'}`;
+  // Gesamtprüfung 13.12.2026 (SEC-19): Rechtevergabe protokollieren
+  if (kind === 'teamver') {
+    logActor(a, 'SetTeamVer', `${by} hat Team-Verwaltung für ${label} auf ${state} gesetzt.`, true, { targetAccount: ref.accountId, after: state });
+    return { ok: true, text: `TV für ${label} auf ${state} gesetzt.` };
+  }
+  logActor(a, 'SetFrakVer', `${by} hat Frak-Verwaltung für ${label} auf ${state} gesetzt.`, true, { targetAccount: ref.accountId, after: state });
+  return { ok: true, text: `FrakVer für ${label} auf ${state} gesetzt (${target ? 'Online' : 'Offline'}).` };
+}
+
+export interface TeamMember {
+  accountId: number;
+  name: string;
+  stage: number;
+  rank: string;
+  teamver: boolean;
+  frakver: boolean;
+}
+
+/** ACP: Team-Übersicht (alle mit Adminrang oder Verwaltung), höchste Stufe zuerst */
+export async function teamList(): Promise<TeamMember[]> {
+  const rows = await db().query<{ id: number; username: string; adminLevel: number | null; adminRankId: number | null; teamver: number | null; frakver: number | null }>(
+    'SELECT `id`, `username`, `adminLevel`, `adminRankId`, `teamver`, `frakver` FROM `account` WHERE `adminLevel` > 0 OR `teamver` = 1 OR `frakver` = 1 ORDER BY `adminLevel` DESC, `username` LIMIT 500',
+  );
+  return rows
+    .map((r) => {
+      const level = Number(r.adminLevel) || 0;
+      const id = rankIdFor(level, r.adminRankId);
+      const stage = level > 0 ? stageOf(id) : 0;
+      return { accountId: Number(r.id), name: String(r.username), stage, rank: level > 0 ? adminRankName(level, r.adminRankId) : 'Spieler', teamver: Number(r.teamver) === 1, frakver: Number(r.frakver) === 1 };
+    })
+    .sort((x, y) => y.stage - x.stage || x.name.localeCompare(y.name, 'de'));
+}
+
 /** ADM-01 / PLY-07 – Rechte, Verwaltung und Dienst (/sa, /settv, /setfv, /setfs, /remfs, /aduty, /dienst, /specialdienst, /unsuspend). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerRightsCommands(): void {
   // /sa – SetAdmin via RP-Name ODER Username
   command('/sa', async ({ p, check }) => {
-    const myLevel = adminLevel(p);
     if (!can(p, R.setRank)) return notify(p, 'red', 'Fehler', 'Deine Rechte reichen hierfür nicht aus.');
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Level]');
     // PLAYERARG 16.12.2026: gemeinsame Zielsuche (Name oder Accountname, online oder DB) statt Wortzahl
     const found = await resolveTargetArgs(check);
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
-    const ref = found.target;
-    const stageArg = tryInt(check[1 + ref.used]);
+    const stageArg = tryInt(check[1 + found.target.used]);
     if (stageArg === null) return notify(p, 'red', 'Syntax', 'Benutzung: /sa [Vorname Nachname|Accountname] [Stufe] (0 = kein Rang, Stufen: /adminrang liste)');
-    // ADMINLEITER 17.12.2026: Zahl = Stufe in der Rangleiter (rückt beim Einfügen eines Rangs mit); geprüft wird über
-    // die Stufe, gespeichert Vergleichs-Level (adminLevel) + Rang-ID (adminRankId, NULL bei Grundrängen)
-    const resolved = resolveStageArg(stageArg);
-    if ('error' in resolved) return notify(p, 'red', 'Fehler', resolved.error);
-    const { level: newLevel, rankId: newRankId, stage: newStage } = resolved;
-    const myStage = stageOf(adminRankId(p));
-    const owner = adminRankId(p) === OWNER_ID;
-    if (!owner && newStage >= stageOf(MANAGER_ID)) return notify(p, 'red', 'Fehler', `Nur die Projektleitung kann ${ladderName(MANAGER_ID) ?? 'Manager'} und höher vergeben.`);
-    // Audit 12.12.2026: (außer Projektleitung) nur unter den eigenen Rang
-    if (!owner && newStage >= myStage) return notify(p, 'red', 'Fehler', 'Du kannst nur Ränge unter deinem eigenen vergeben.');
-
-    const isInTeam = newLevel >= 1 ? 1 : 0;
-    const rankName = newStage === 0 ? 'Spieler' : adminRankName(newLevel, newRankId);
-    let foundOnline = false;
-    const target = playerOfRef(ref);
-    if (target) {
-      if (!owner && stageOf(adminRankId(target)) >= myStage && adminRankId(target) !== 0) return notify(p, 'red', 'Fehler', 'Du kannst den Rang dieses Admins nicht ändern.');
-      setAdminLevel(target, newLevel);
-      target.data.set('adminRankId', newRankId);
-      notify(target, 'blue', 'Team', `Dein Rang wurde von ${p.accountName ?? ''} auf ${rankName} gesetzt.`);
-      foundOnline = true;
-    }
-    // Gesamtprüfung 13.12.2026: DB-Bedingung wie die Online-Prüfung (Projektleitung darf jeden Rang ändern) – sonst
-    // änderte /sa bei einem Rang-8-Ziel nur den Speicher und meldete Erfolg; ohne Treffer wird das gemeldet
-    // offline: Vergleich über das Vergleichs-Level (bei eigenen Rängen auf gleicher Vergleichsstufe eher zu streng)
-    const pl = owner;
-    const affected = (
-      await db().execute('UPDATE `account` SET `adminLevel` = ?, `isInTeam` = ?, `adminRankId` = ? WHERE `id` = ?' + (pl ? '' : ' AND `adminLevel` < ?'), pl ? [newLevel, isInTeam, newRankId, ref.accountId] : [newLevel, isInTeam, newRankId, ref.accountId, myLevel])
-    ).affectedRows;
-    const label = ref.displayName;
-    if (!foundOnline && affected === 0) return notify(p, 'red', 'Team', `${label}: nicht geändert (nicht gefunden, Rang bereits gesetzt oder zu hoher Rang).`);
-    notify(p, 'green', 'Team', `${label} auf ${rankName} gesetzt (${foundOnline ? 'Online' : 'Offline'}).`);
-    logAdmin(p, 'SetAdmin', `${p.accountName ?? ''} hat ${label} auf ${rankName} (Stufe ${newStage}${newRankId ? `, Rang-ID ${newRankId}` : ''}) gesetzt.`, true);
+    const r = await setAdminStage(p, found.target, stageArg);
+    notify(p, r.ok ? 'green' : 'red', 'Team', r.text);
   });
 
   // /settv – Team-Verwaltung
@@ -96,20 +164,10 @@ export function registerRightsCommands(): void {
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /settv [Vorname Nachname|Accountname] [0/1]');
     const found = await resolveTargetArgs(check); // PLAYERARG 16.12.2026
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
-    const ref = found.target;
-    const raw = tryInt(check[1 + ref.used]);
+    const raw = tryInt(check[1 + found.target.used]);
     if (raw === null) return; // Bestand: Convert.ToInt32 wirft → Abbruch
-    const state = raw === 1 ? 1 : 0;
-    const target = playerOfRef(ref);
-    if (target) {
-      setTeamVer(target, state);
-      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Team-Verwaltung.' : 'Team-Verwaltung entzogen.');
-    }
-    await db().execute('UPDATE `account` SET `teamVer` = ? WHERE `id` = ?', [state, ref.accountId]);
-    const tvLabel = ref.displayName;
-    notify(p, 'green', 'Erfolg', `TV für ${tvLabel} auf ${state} gesetzt.`);
-    // Gesamtprüfung 13.12.2026 (SEC-19): Rechtevergabe protokollieren wie /setfv
-    logAdmin(p, 'SetTeamVer', `${p.accountName ?? ''} hat Team-Verwaltung für ${tvLabel} auf ${state} gesetzt.`, true, { targetAccount: ref.accountId, after: state });
+    const r = await setVerwaltung(p, found.target, 'teamver', raw === 1);
+    notify(p, r.ok ? 'green' : 'red', r.ok ? 'Erfolg' : 'Fehler', r.text);
   });
 
   // /setfv – Fraktions-Verwaltung
@@ -118,22 +176,12 @@ export function registerRightsCommands(): void {
     if (check.length < 3) return notify(p, 'red', 'Syntax', 'Benutzung: /setfv [Vorname Nachname|Accountname] [0/1]');
     const found = await resolveTargetArgs(check); // PLAYERARG 16.12.2026
     if (!found.ok) return notify(p, 'red', 'Fehler', found.error);
-    const ref = found.target;
-    const raw = tryInt(check[1 + ref.used]);
+    const raw = tryInt(check[1 + found.target.used]);
     if (raw === null) return;
-    const state = raw === 1 ? 1 : 0;
-    const target = playerOfRef(ref);
-    if (target) {
-      setFrakVer(target, state);
-      notify(target, state === 1 ? 'green' : 'red', 'Berechtigung', state === 1 ? 'Du bist nun Teil der Fraktions-Verwaltung.' : 'Du wurdest aus der Fraktions-Verwaltung entfernt.');
-    }
-    await db().execute('UPDATE `account` SET `frakVer` = ? WHERE `id` = ?', [state, ref.accountId]);
-    const label = ref.displayName;
-    notify(p, 'green', 'Erfolg', `FrakVer für ${label} auf ${state} gesetzt (${target ? 'Online' : 'Offline'}).`);
-    logAdmin(p, 'SetFrakVer', `${p.accountName ?? ''} hat Frak-Verwaltung für ${label} auf ${state} gesetzt.`, true);
+    const r = await setVerwaltung(p, found.target, 'frakver', raw === 1);
+    notify(p, r.ok ? 'green' : 'red', r.ok ? 'Erfolg' : 'Fehler', r.text);
   });
 
-  // /setfs – FrakSperre setzen
   command('/setfs', async ({ p, c, check }) => {
     if (check.length < 2) return notify(p, 'red', 'Syntax', 'Benutzung: /setfs [Vorname Nachname|Accountname] [Tage]');
     if (!can(p, FRACTION_ADMIN_RIGHTS.setfs)) return notify(p, 'red', 'Fehler', 'Du hast keine Berechtigung für diesen Befehl!');

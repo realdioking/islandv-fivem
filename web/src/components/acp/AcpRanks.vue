@@ -20,7 +20,7 @@
 <script setup>
 // ACP: Rangbezeichnungen wie in /settings (RANKNAMES); der Spielserver prüft und speichert.
 import { reactive, ref } from 'vue';
-import { getJson, postJson } from '../api';
+import { getJson, postJson } from '../../api';
 
 defineProps({ fractions: { type: Array, required: true } });
 const fraction = ref(0);

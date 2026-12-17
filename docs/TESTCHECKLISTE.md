@@ -1213,6 +1213,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 ## 89. Web-ACP über den Spielserver (17.12.2026)
 
+- [ ] ACP „Team“: Testaccount per Rang setzen (Stufe 1) und wieder auf 0 → ingame sofort, Discord-Rolle folgt; als Supporter nicht sichtbar
+- [ ] ACP „Rechte“: Mindestrang eines Rechts ändern und „Standard“ → ingame /rechte zeigt dasselbe; nur Projektleiter sieht den Bereich
+- [ ] ACP „Balancing“: Waffenfaktor ändern, „Letzte Änderung zurücknehmen“ → ingame /balance zeigt dasselbe
+- [ ] ACP „Anti-Cheat“: Akte eines Spielers öffnen, Vermerk speichern; Schwelle ändern; Auswertung 7 Tage
+- [ ] ACP „Admin-Log“: Einträge aus dem ACP tragen „(ACP)“, Suche und Blättern funktionieren
 - [ ] ACP „Adminränge“: Testrang einfügen, umbenennen, Farbe ändern, archivieren → ingame /adminrang liste zeigt dasselbe, Admin-Log mit „(ACP)“
 - [ ] ACP „Fraktionen“: Testfraktion anlegen und archivieren → Mitglieder raus, Discord folgt; Grundfraktionen 1–7 lassen sich nicht archivieren
 - [ ] ACP „Rangbezeichnungen“: Fraktion wählen, Rang umbenennen → ingame sofort sichtbar; Feld leeren = Standard

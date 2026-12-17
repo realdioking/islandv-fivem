@@ -3,8 +3,8 @@ import { itemGainListeners } from '../inventory/character-inventory';
 import { forgetEconomy, trackItemGain, trackMoneyChange } from './economy';
 import { AC_SETTINGS, applySetting, saveSetting, settingDef } from './settings';
 import { command } from '../chat/registry';
-import { fullName, releaseFromCheckpointPrison, resolveJailTarget, setCppViolationHandler, type JailTarget } from '../admin/jail';
-import { logAdmin } from '../admin/log';
+import { releaseFromCheckpointPrison, resolveJailTarget, setCppViolationHandler, type JailTarget } from '../admin/jail';
+import { actorLabel, asActor, canActor, logActor, type AdminActor } from '../admin/actor';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
 import { notify } from '../core/notify';
@@ -71,31 +71,31 @@ export async function acCaseView(accountId: number, limit = 10): Promise<AcCaseV
   };
 }
 
-const adminName = (p: IvPlayer) => {
-  const a = characterOf(p);
-  return a ? fullName(a) : p.accountName ?? '';
-};
+/** ACP 18.12.2026: Meldung nur ingame; im Web-ACP liefert die Brücke das Ergebnis selbst */
+const tell = (a: AdminActor, text: string) => a.player && notify(a.player, 'green', 'Anti-Cheat', text);
 
 /** Akte zurücksetzen (Recht acpardon); liefert Fehlertext oder null */
-export async function acPardon(p: IvPlayer, target: JailTarget): Promise<string | null> {
-  if (!can(p, R.acpardon)) return 'Du hast keine Berechtigung für diesen Befehl!';
+export async function acPardon(who: IvPlayer | AdminActor, target: JailTarget): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.acpardon)) return 'Du hast keine Berechtigung für diesen Befehl!';
   await pardon(target.accountId);
-  notify(p, 'green', 'Anti-Cheat', `Die Anti-Cheat-Akte von ${target.displayName} wurde zurückgesetzt. Ein laufendes Checkpoint-Prison beendest du mit /ucpjail.`);
-  logAdmin(p, 'AC-Pardon', `${adminName(p)} hat die Anti-Cheat-Akte von ${target.displayName} (Acc ${target.accountId}) zurückgesetzt.`, true);
+  tell(p, `Die Anti-Cheat-Akte von ${target.displayName} wurde zurückgesetzt. Ein laufendes Checkpoint-Prison beendest du mit /ucpjail.`);
+  logActor(p, 'AC-Pardon', `${actorLabel(p)} hat die Anti-Cheat-Akte von ${target.displayName} (Acc ${target.accountId}) zurückgesetzt.`, true);
   return null;
 }
 
 /** Letzte Auto-Strafe aufheben, aus dem Prison entlassen, Rückbuchung erstatten (Recht acrelease) */
-export async function acRelease(p: IvPlayer, target: JailTarget): Promise<string | null> {
-  if (!can(p, R.acrelease)) return 'Du hast keine Berechtigung für diesen Befehl!';
+export async function acRelease(who: IvPlayer | AdminActor, target: JailTarget): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.acrelease)) return 'Du hast keine Berechtigung für diesen Befehl!';
   const result = await releaseLastSanction(target.accountId, target.online);
   if (!result) return 'Es gibt keine Anti-Cheat-Strafe, die aufgehoben werden kann.';
   const inPrison = target.online ? target.online.cpjail : (await db().query('SELECT 1 FROM `account` WHERE `id` = ? AND `cpjail` = 1', [target.accountId])).length > 0;
   if (inPrison) await releaseFromCheckpointPrison(target);
   const refundText = result.refunded > 0 ? ` $${result.refunded} wurden dir erstattet.` : '';
   if (target.online) notify(target.online.player, 'green', 'Anti-Cheat', `Deine Anti-Cheat-Strafe wurde aufgehoben.${refundText} Entschuldige die Unannehmlichkeit!`, 20);
-  notify(p, 'green', 'Anti-Cheat', `Strafe von ${target.displayName} aufgehoben${inPrison ? ', aus dem Prison entlassen' : ''}${result.refunded > 0 ? `, $${result.refunded} erstattet` : ''}.`);
-  logAdmin(p, 'AC-Strafe aufgehoben', `${adminName(p)} hat die letzte Anti-Cheat-Strafe von ${target.displayName} (Acc ${target.accountId}) aufgehoben (Erstattung $${result.refunded}).`, true, {
+  tell(p, `Strafe von ${target.displayName} aufgehoben${inPrison ? ', aus dem Prison entlassen' : ''}${result.refunded > 0 ? `, $${result.refunded} erstattet` : ''}.`);
+  logActor(p, 'AC-Strafe aufgehoben', `${actorLabel(p)} hat die letzte Anti-Cheat-Strafe von ${target.displayName} (Acc ${target.accountId}) aufgehoben (Erstattung $${result.refunded}).`, true, {
     targetAccount: target.accountId,
     before: result.offences + 1,
     after: result.offences,
@@ -104,13 +104,14 @@ export async function acRelease(p: IvPlayer, target: JailTarget): Promise<string
 }
 
 /** Vermerk setzen („-“ oder leer löscht; Recht acnote) */
-export async function acNote(p: IvPlayer, target: JailTarget, text: string): Promise<string | null> {
-  if (!can(p, R.acnote)) return 'Du hast keine Berechtigung für diesen Befehl!';
+export async function acNote(who: IvPlayer | AdminActor, target: JailTarget, text: string): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.acnote)) return 'Du hast keine Berechtigung für diesen Befehl!';
   const t = text.trim().slice(0, 500);
-  const note = t === '-' || t === '' ? '' : `${new Date().toLocaleDateString('de-DE')} ${p.accountName ?? ''}: ${t}`;
+  const note = t === '-' || t === '' ? '' : `${new Date().toLocaleDateString('de-DE')} ${p.name}: ${t}`;
   await setCaseNote(target.accountId, note);
-  notify(p, 'green', 'Anti-Cheat', note ? 'Vermerk gespeichert.' : 'Vermerk gelöscht.');
-  logAdmin(p, 'AC-Vermerk', `${adminName(p)} hat den Anti-Cheat-Vermerk von ${target.displayName} (Acc ${target.accountId}) ${note ? 'gesetzt' : 'gelöscht'}.`, false, {
+  tell(p, note ? 'Vermerk gespeichert.' : 'Vermerk gelöscht.');
+  logActor(p, 'AC-Vermerk', `${actorLabel(p)} hat den Anti-Cheat-Vermerk von ${target.displayName} (Acc ${target.accountId}) ${note ? 'gesetzt' : 'gelöscht'}.`, false, {
     targetAccount: target.accountId,
     after: note || null,
   });
@@ -118,16 +119,17 @@ export async function acNote(p: IvPlayer, target: JailTarget, text: string): Pro
 }
 
 /** Schwelle ändern (Recht acset, Grenzen aus settings.ts) */
-export async function acSet(p: IvPlayer, key: string, value: number): Promise<string | null> {
-  if (!can(p, R.acset)) return 'Du hast keine Berechtigung für diesen Befehl!';
+export async function acSet(who: IvPlayer | AdminActor, key: string, value: number): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.acset)) return 'Du hast keine Berechtigung für diesen Befehl!';
   const s = settingDef(key.toLowerCase());
   if (!s) return 'Unbekannte Einstellung (/acset zeigt alle).';
   const before = s.get();
   const error = applySetting(s.key, value);
   if (error) return error;
   await saveSetting(db(), s.key, value);
-  notify(p, 'green', 'Anti-Cheat', `${s.label}: ${before} → ${value}`);
-  logAdmin(p, 'AC-Einstellung', `${adminName(p)} hat „${s.label}“ (${s.key}) von ${before} auf ${value} gesetzt.`, true, { before, after: value });
+  tell(p, `${s.label}: ${before} → ${value}`);
+  logActor(p, 'AC-Einstellung', `${actorLabel(p)} hat „${s.label}“ (${s.key}) von ${before} auf ${value} gesetzt.`, true, { before, after: value });
   return null;
 }
 

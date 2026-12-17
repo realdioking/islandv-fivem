@@ -1,15 +1,14 @@
-import { characterOf } from '../character/character';
 import { command } from '../chat/registry';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { notify } from '../core/notify';
-import { adminLevel, adminLevelName, adminRankId, setFrakVer, setTeamVer } from '../core/permissions';
+import { adminLevelName, setFrakVer, setTeamVer } from '../core/permissions';
 import { isLadderRank, ladderName, ladderRanks, OWNER_ID, stageOf, TEAM_THRESHOLD_ID } from '../core/admin-ladder';
 import type { IvPlayer } from '../core/player';
 import { allRights, defaultMinRank, isRole, MAX_RANK, minRankOf, NOBODY_RANK, rightDef, ROLES, setMinRank, type Role } from '../core/rights';
 import { arg } from '../../shared/validation';
-import { fullName, resolveJailTarget } from './jail';
-import { logAdmin } from './log';
+import { resolveJailTarget } from './jail';
+import { actorLabel, asActor, logActor, type AdminActor } from './actor';
 
 /**
  * Phase 1c – Rechte-Panel (Betreiberwunsch 12.12.2026): Der Projektleiter (Rang 8) stellt die benannten Rechte ein und
@@ -31,12 +30,11 @@ const editableRanks = () => [
 ];
 const rankLabel = (id: number): string => (id === TEAM_THRESHOLD_ID ? 'allen Teamrängen + Gamedesigner' : (ladderName(id) ?? `Rang-ID ${id}`));
 
-const isOwner = (p: IvPlayer) => adminRankId(p) === OWNER_ID || adminLevel(p) >= MAX_RANK;
-
-function adminName(p: IvPlayer): string {
-  const c = characterOf(p);
-  return c ? fullName(c) : p.accountName ?? '';
-}
+/** ACP 18.12.2026: ingame wie im Web-ACP nur der Projektleiter */
+export const isOwner = (x: IvPlayer | AdminActor): boolean => {
+  const a = asActor(x);
+  return a.subject.rankId === OWNER_ID || a.adminLevel >= MAX_RANK;
+};
 
 interface RoleHolder {
   accountId: number;
@@ -87,37 +85,46 @@ const rankText = (rank: number): string => (rank === NOBODY_RANK ? 'niemand (nur
  * RIGHTS (Welle 4, 14.12.2026): Mindestrang eines Rechts setzen (nur Rang 8). Ersetzt die Häkchen je Rang
  * (rights_toggle): Das Recht gilt ab diesem Rang aufwärts, 8 = niemand außer dem Projektleiter. Wirkt sofort, wird geloggt.
  */
-export async function setRightMinRank(p: IvPlayer, key: string, minRank: number): Promise<void> {
-  if (!isOwner(p)) return;
+export async function setRightMinRank(who: IvPlayer | AdminActor, key: string, minRank: number): Promise<string | null> {
+  const p = asActor(who);
+  if (!isOwner(p)) return 'Nur der Projektleiter kann Rechte verwalten.';
   const def = rightDef(key);
-  if (!def || !Number.isInteger(minRank) || (minRank !== TEAM_THRESHOLD_ID && !isLadderRank(minRank))) return;
+  if (!def) return 'Unbekanntes Recht.';
+  if (!Number.isInteger(minRank) || (minRank !== TEAM_THRESHOLD_ID && !isLadderRank(minRank))) return 'Unbekannter Rang.';
   const before = minRankOf(key);
-  if (before === minRank) return refresh(p);
+  if (before === minRank) {
+    if (p.player) await refresh(p.player);
+    return null;
+  }
   await setMinRank(db(), key, minRank, p.accountId);
-  logAdmin(p, 'Rechte', `${adminName(p)} hat das Recht „${def.label}“ (${key}) von ${rankText(before)} auf ${rankText(minRank)} gesetzt.`, true, { before, after: minRank });
-  await refresh(p);
+  logActor(p, 'Rechte', `${actorLabel(p)} hat das Recht „${def.label}“ (${key}) von ${rankText(before)} auf ${rankText(minRank)} gesetzt.`, true, { before, after: minRank });
+  if (p.player) await refresh(p.player);
+  return null;
 }
 
 /** RIGHTS: Rechte auf den Standard-Mindestrang zurücksetzen – ein Recht oder eine ganze Kategorie (nur Rang 8) */
-export async function resetToDefault(p: IvPlayer, scope: 'right' | 'category', value: string): Promise<void> {
-  if (!isOwner(p)) return;
+export async function resetToDefault(who: IvPlayer | AdminActor, scope: 'right' | 'category', value: string): Promise<string | null> {
+  const p = asActor(who);
+  if (!isOwner(p)) return 'Nur der Projektleiter kann Rechte verwalten.';
   const list = allRights().filter((d) => (scope === 'right' ? d.key === value : d.category === value));
-  if (list.length === 0) return;
+  if (list.length === 0) return scope === 'right' ? 'Unbekanntes Recht.' : 'Unbekannte Kategorie.';
   const changed: string[] = [];
   for (const d of list) {
     if (minRankOf(d.key) === defaultMinRank(d)) continue;
     changed.push(`${d.key}: ${minRankOf(d.key)} → ${defaultMinRank(d)}`);
     await setMinRank(db(), d.key, defaultMinRank(d), p.accountId);
   }
-  if (changed.length) logAdmin(p, 'Rechte', `${adminName(p)} hat ${scope === 'right' ? `das Recht ${value}` : `die Kategorie ${value}`} auf den Standard zurückgesetzt (${changed.join(', ')}).`, true);
-  await refresh(p);
+  if (changed.length) logActor(p, 'Rechte', `${actorLabel(p)} hat ${scope === 'right' ? `das Recht ${value}` : `die Kategorie ${value}`} auf den Standard zurückgesetzt (${changed.join(', ')}).`, true);
+  if (p.player) await refresh(p.player);
+  return null;
 }
 
 /**
  * Zusatzrolle vergeben/entziehen (nur Rang 8). Teamverwaltung/Fraktionsverwaltung nutzen die bestehenden Spalten
  * `account.teamver/frakver` (wie /settv, /setfv), die übrigen Rollen `account_roles`. Online-Spieler sofort.
  */
-export async function setRole(p: IvPlayer, target: string, role: string, grant: boolean): Promise<string | null> {
+export async function setRole(who: IvPlayer | AdminActor, target: string, role: string, grant: boolean): Promise<string | null> {
+  const p = asActor(who);
   if (!isOwner(p)) return 'Keine Berechtigung';
   if (!isRole(role)) return 'Unbekannte Rolle';
   const words = target.trim().split(/\s+/).filter(Boolean);
@@ -137,7 +144,7 @@ export async function setRole(p: IvPlayer, target: string, role: string, grant: 
     }
   }
   if (online) notify(online, grant ? 'green' : 'red', 'Team', `Dir wurde die Rolle ${ROLES[role]} ${grant ? 'gegeben' : 'entzogen'}.`);
-  logAdmin(p, 'Rechte', `${adminName(p)} hat ${t.displayName} (Acc ${t.accountId}) die Rolle ${ROLES[role]} ${grant ? 'gegeben' : 'entzogen'}.`, true);
+  logActor(p, 'Rechte', `${actorLabel(p)} hat ${t.displayName} (Acc ${t.accountId}) die Rolle ${ROLES[role]} ${grant ? 'gegeben' : 'entzogen'}.`, true);
   return null;
 }
 
@@ -147,9 +154,9 @@ export function registerRightsPanel(): void {
     p.triggerEvent('window_show', RIGHTS_WINDOW, await panelData());
   });
   // RIGHTS 14.12.2026: Mindestrang je Recht statt Häkchen je Rang (ersetzt rights_toggle / rights_resetRank)
-  onClient('rights_setMinRank', [arg.str(64, 1), arg.int(1, 1_000_000)] as const, setRightMinRank); // Rang-ID (ADMINLEITER)
-  onClient('rights_reset', [arg.str(64, 1)] as const, (p, key) => resetToDefault(p, 'right', key));
-  onClient('rights_resetCategory', [arg.str(64, 1)] as const, (p, category) => resetToDefault(p, 'category', category));
+  onClient('rights_setMinRank', [arg.str(64, 1), arg.int(1, 1_000_000)] as const, async (p, key, minRank) => void (await setRightMinRank(p, key, minRank))); // Rang-ID (ADMINLEITER)
+  onClient('rights_reset', [arg.str(64, 1)] as const, async (p, key) => void (await resetToDefault(p, 'right', key)));
+  onClient('rights_resetCategory', [arg.str(64, 1)] as const, async (p, category) => void (await resetToDefault(p, 'category', category)));
   onClient('rights_role', [arg.str(64, 1), arg.str(32, 1), arg.bool()] as const, async (p, target, role, grant) => {
     const error = await setRole(p, target, role, grant);
     if (error) return notify(p, 'red', 'Rechte', error);

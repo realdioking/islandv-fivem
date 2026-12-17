@@ -1,4 +1,4 @@
-import { characterOf, characters } from '../character/character';
+import { characters } from '../character/character';
 import { command } from '../chat/registry';
 import { db, type Queryable } from '../core/db';
 import { onClient } from '../core/events';
@@ -6,9 +6,8 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer } from '../core/player';
 import { can, defineRights } from '../core/rights';
+import { actorLabel, asActor, canActor, logActor, type AdminActor } from '../admin/actor';
 import { arg } from '../../shared/validation';
-import { fullName } from '../admin/jail';
-import { logAdmin } from '../admin/log';
 import { WEAPON_NAMES } from '../weapons/hashes';
 
 /**
@@ -92,12 +91,7 @@ export async function loadBalance(q: Queryable): Promise<void> {
 /* ---------- Ändern ---------- */
 
 type Kind = 'weapon' | 'vehicle';
-const adminName = (p: IvPlayer) => {
-  const c = characterOf(p);
-  return c ? fullName(c) : p.accountName ?? '';
-};
-
-async function history(p: IvPlayer, kind: Kind, target: string, field: string, before: number | null, after: number | null): Promise<void> {
+async function history(p: AdminActor, kind: Kind, target: string, field: string, before: number | null, after: number | null): Promise<void> {
   await db().execute('INSERT INTO `balance_history` (`kind`, `target`, `field`, `before_value`, `after_value`, `account_id`) VALUES (?, ?, ?, ?, ?, ?)', [
     kind,
     target,
@@ -109,8 +103,9 @@ async function history(p: IvPlayer, kind: Kind, target: string, field: string, b
 }
 
 /** Waffenfaktor setzen (null = zurück auf Standard). Liefert Fehlertext oder null. */
-export async function setWeaponFactor(p: IvPlayer, weapon: string, factor: number | null, record = true): Promise<string | null> {
-  if (!can(p, R.weapons)) return 'Keine Berechtigung';
+export async function setWeaponFactor(who: IvPlayer | AdminActor, weapon: string, factor: number | null, record = true): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.weapons)) return 'Keine Berechtigung';
   const name = WEAPON_NAMES.find((w) => w.toLowerCase() === weapon.toLowerCase());
   if (!name) return 'Unbekannte Waffe';
   if (factor !== null && (!Number.isFinite(factor) || factor < WEAPON_FACTOR_RANGE.min || factor > WEAPON_FACTOR_RANGE.max)) return `Faktor ${WEAPON_FACTOR_RANGE.min}–${WEAPON_FACTOR_RANGE.max}`;
@@ -123,7 +118,7 @@ export async function setWeaponFactor(p: IvPlayer, weapon: string, factor: numbe
     weaponFactors.set(name, factor);
   }
   if (record) await history(p, 'weapon', name, 'damage_factor', before, factor);
-  logAdmin(p, 'Balancing', `${adminName(p)} hat den Schadensfaktor von ${name} von ${before ?? `Standard ${DAMAGE_MULTIPLIER}`} auf ${factor ?? `Standard ${DAMAGE_MULTIPLIER}`} gesetzt.`, true, {
+  logActor(p, 'Balancing', `${actorLabel(p)} hat den Schadensfaktor von ${name} von ${before ?? `Standard ${DAMAGE_MULTIPLIER}`} auf ${factor ?? `Standard ${DAMAGE_MULTIPLIER}`} gesetzt.`, true, {
     before: before ?? DAMAGE_MULTIPLIER,
     after: factor ?? DAMAGE_MULTIPLIER,
   });
@@ -131,8 +126,9 @@ export async function setWeaponFactor(p: IvPlayer, weapon: string, factor: numbe
 }
 
 /** Handling-Feld setzen (null = Fahrzeug-Standard). Liefert Fehlertext oder null. */
-export async function setHandling(p: IvPlayer, model: string, field: string, value: number | null, record = true): Promise<string | null> {
-  if (!can(p, R.vehicles)) return 'Keine Berechtigung';
+export async function setHandling(who: IvPlayer | AdminActor, model: string, field: string, value: number | null, record = true): Promise<string | null> {
+  const p = asActor(who);
+  if (!canActor(p, R.vehicles)) return 'Keine Berechtigung';
   const name = model.trim().toLowerCase();
   if (!/^[a-z0-9_]{1,32}$/.test(name)) return 'Ungültiger Modellname';
   // Object.hasOwn: „constructor“, „__proto__“ u. ä. sind keine Felder (Audit 12.12.2026)
@@ -151,7 +147,7 @@ export async function setHandling(p: IvPlayer, model: string, field: string, val
     modelNames.set(h, name);
   }
   if (record) await history(p, 'vehicle', name, field, before, value);
-  logAdmin(p, 'Balancing', `${adminName(p)} hat bei ${name} „${def.label}“ (${field}) von ${before ?? 'Standard'} auf ${value ?? 'Standard'} gesetzt.`, true, { before, after: value });
+  logActor(p, 'Balancing', `${actorLabel(p)} hat bei ${name} „${def.label}“ (${field}) von ${before ?? 'Standard'} auf ${value ?? 'Standard'} gesetzt.`, true, { before, after: value });
   pushToDrivers(h, field, value);
   return null;
 }
@@ -174,9 +170,10 @@ export function applyHandlingOnEnter(p: IvPlayer, vehicleEntity: number): void {
 }
 
 /** Letzte Änderung zurücknehmen (aus balance_history) */
-export async function undoLast(p: IvPlayer): Promise<string> {
+export async function undoLast(who: IvPlayer | AdminActor): Promise<string> {
+  const p = asActor(who);
   // Audit 12.12.2026: nur Änderungen der Art, für die das Recht besteht (sonst blockierte eine fremde Art das Zurücknehmen)
-  const kinds = [can(p, R.weapons) && 'weapon', can(p, R.vehicles) && 'vehicle'].filter((k): k is Kind => Boolean(k));
+  const kinds = [canActor(p, R.weapons) && 'weapon', canActor(p, R.vehicles) && 'vehicle'].filter((k): k is Kind => Boolean(k));
   if (kinds.length === 0) return 'Keine Berechtigung';
   const rows = await db().query<{ id: number; kind: Kind; target: string; field: string; before_value: number | null }>(
     `SELECT \`id\`, \`kind\`, \`target\`, \`field\`, \`before_value\` FROM \`balance_history\` WHERE \`undone\` = 0 AND \`kind\` IN (${kinds.map(() => '?').join(', ')}) ORDER BY \`id\` DESC LIMIT 1`,

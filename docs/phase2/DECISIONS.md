@@ -705,3 +705,14 @@ im Spielserver umgehen. Eine Verbindung zwischen den Prozessen gab es bisher nic
 - **Rangbezeichnungen:** Ingame und im Web läuft das Speichern über `saveRankNamesAs`.
 - **Account:** Den Account bestimmt immer die Sitzung der Website; eine `accountId` im Body wird überschrieben.
 - **Dienstausweis-Protokoll:** Beim Archivieren steht als Akteur „ACP <Account>“.
+
+**Nachtrag ACP komplett** (18.12.2026, Betreiber: „mach einfach komplett fertig“):
+- **Neue Bereiche:** Team, Rechte, Balancing, Anti-Cheat und Admin-Log.
+- **Eine Logik für ingame und Web:** Alle Bereiche laufen über dieselben Fachfunktionen wie ingame. Diese nehmen
+  `IvPlayer | AdminActor` (`asActor`), prüfen selbst mit `canActor` und loggen mit `logActor`/`actorLabel`.
+- **Website-Weiterleitung:** Die Website leitet nur freigegebene Pfade weiter (Liste GETS/POSTS in `web/server.ts`).
+  Der Account kommt immer aus der Sitzung.
+- **Neues Recht `acp.adminlog`:** Ingame gibt es keinen Admin-Log-Leser, deshalb dieses Recht (Standard ab Manager).
+  Die Suche escaped `%`/`_` und liest 50 Einträge je Seite.
+- **Design:** dichte Werkzeug-Oberfläche (Seitenleiste, Tabellen, 1px-Linien). Keine Verläufe, kein Leuchten, keine
+  Effekte (Betreiber: „modern, aber nicht nach KI aussehen“).

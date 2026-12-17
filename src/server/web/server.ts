@@ -190,22 +190,35 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       if (!acpSecretValid(d.config.acpSecret)) return json(res, 503, { error: 'ACP ist noch nicht eingerichtet (islandv_acp_secret).' });
       if (!acpLimit.take(`acc:${s.accountId}`)) return json(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten.' });
       const sub = path.slice('/api/acp/'.length);
-      if (method === 'GET' && (sub === 'me' || sub === 'settings')) {
-        const r = await callGame(sub, { accountId: s.accountId });
-        return json(res, r.status, r.data);
-      }
-      if (method === 'GET' && sub === 'ranks') {
-        const r = await callGame('ranks', { accountId: s.accountId, fractionId: Number(url.searchParams.get('fraktion')) });
-        return json(res, r.status, r.data);
-      }
-      // POST: Einstellung setzen, Werkzeug ausführen, Rangbezeichnungen speichern
-      const POSTS: Record<string, (b: Record<string, unknown>) => Record<string, unknown>> = {
-        settings: (b) => ({ key: b.key, value: b.value ?? null }),
-        tool: (b) => ({ key: b.key, actionId: b.actionId, values: b.values }),
-        ranks: (b) => ({ fractionId: b.fractionId, names: b.names }),
+      // ACP 18.12.2026: Lesen per GET (Query → Felder), Ändern per POST (JSON). Welche Pfade es gibt, bestimmt diese
+      // Liste; die Brücke im Spielserver prüft Rechte und Werte. Der Account kommt immer aus der Sitzung.
+      const GETS: Record<string, string> = { me: 'me', settings: 'settings', ranks: 'ranks', rights: 'rights', team: 'team', balance: 'balance', ac: 'ac', 'ac/case': 'ac/case', 'ac/stats': 'ac/stats', log: 'log' };
+      const POSTS: Record<string, string> = {
+        settings: 'settings/set',
+        tool: 'tool',
+        ranks: 'ranks/save',
+        'rights/set': 'rights/set',
+        'rights/reset': 'rights/reset',
+        'rights/role': 'rights/role',
+        'team/stage': 'team/stage',
+        'team/ver': 'team/ver',
+        'balance/weapon': 'balance/weapon',
+        'balance/handling': 'balance/handling',
+        'balance/undo': 'balance/undo',
+        'ac/action': 'ac/action',
+        'ac/set': 'ac/set',
       };
-      const GAME_PATH: Record<string, string> = { settings: 'settings/set', tool: 'tool', ranks: 'ranks/save' };
-      if (method === 'POST' && POSTS[sub]) {
+      const QUERY: Record<string, string> = { fraktion: 'fractionId', ziel: 'target', tage: 'days', seite: 'page', suche: 'search' };
+      if (method === 'GET' && Object.hasOwn(GETS, sub)) {
+        const fields: Record<string, unknown> = {};
+        for (const [q, k] of Object.entries(QUERY)) {
+          const v = url.searchParams.get(q);
+          if (v !== null) fields[k] = k === 'fractionId' || k === 'days' || k === 'page' ? Number(v) : v.slice(0, 64);
+        }
+        const r = await callGame(GETS[sub]!, { ...fields, accountId: s.accountId });
+        return json(res, r.status, r.data);
+      }
+      if (method === 'POST' && Object.hasOwn(POSTS, sub)) {
         if (foreignOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
         if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Nur JSON' });
         const raw = await readBody(req, 8 * 1024);
@@ -217,7 +230,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
           b = null;
         }
         if (!b) return json(res, 400, { error: 'Ungültige Eingabe.' });
-        const r = await callGame(GAME_PATH[sub]!, { ...POSTS[sub]!(b), accountId: s.accountId });
+        const r = await callGame(POSTS[sub]!, { ...b, accountId: s.accountId });
         return json(res, r.status, r.data);
       }
       return json(res, 404, { error: 'Nicht gefunden' });

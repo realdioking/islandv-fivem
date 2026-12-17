@@ -26,6 +26,11 @@ const fakeDb: Queryable = {
       const a = accounts[Number(p[0])];
       return (a ? [{ id: Number(p[0]), ...a, teamver: 0, frakver: 0 }] : []) as unknown as T[];
     }
+    // Zielsuche nach Accountname (/sa im ACP)
+    if (sql.includes('FROM `account` a LEFT JOIN `characters` c ON c.`account_id` = a.`id` WHERE a.`username` = ?') && p[0] === 'Neuling')
+      return [{ account_id: 50, character_id: 500, firstname: 'Nils', lastname: 'Neu', username: 'Neuling' }] as unknown as T[];
+    if (sql.includes('FROM `log_admin` l')) return [{ id: 9, time: new Date(0), type: 'Test', text: 'Chef (ACP) hat etwas', accID: 1, username: 'Chef' }] as unknown as T[];
+    if (sql.includes('FROM `account` WHERE `adminLevel` > 0')) return [{ id: 1, username: 'Chef', adminLevel: 8, adminRankId: 8, teamver: 0, frakver: 0 }] as unknown as T[];
     return [];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
@@ -140,6 +145,40 @@ describe('ACP-Brücke im Spielserver', () => {
     expect(await frac.fractionAdminCommand(sup, ['/fraktionadmin', 'archivieren', '9'], 'x', { characterId: 0, firstname: 'ACP', lastname: 'x' })).toEqual({ ok: false, text: 'Dazu fehlt dir das Recht.' });
     const chef = (await actor.loadAccountActor(fakeDb, 1))!;
     expect((await ranks.adminRankCommand(chef, ['/adminrang', 'quatsch'], 'x')).text).toContain('/adminrang liste');
+  });
+  it('ACP komplett: Bereiche je Recht, /sa, Rechte nur Projektleiter, Balancing, Admin-Log', async () => {
+    const me = async (id: number) => parse(await bridge.handleAcp(signed('/acp/me', { accountId: id }), deps));
+    const meOwner = (await me(1)) as { rights: Record<string, boolean> };
+    expect(meOwner.rights).toMatchObject({ settings: true, rights: true, team: true, balance: true, anticheat: true, log: true });
+    const meSup = (await me(2)) as { rights: Record<string, boolean> };
+    expect(meSup.rights).toMatchObject({ rights: false, team: false, balance: false, log: false });
+    // Rechte: nur Projektleiter
+    expect((await bridge.handleAcp(signed('/acp/rights', { accountId: 2 }), deps)).status).toBe(403);
+    expect((await bridge.handleAcp(signed('/acp/rights/set', { accountId: 2, key: 'acp.adminlog', minRank: 3 }), deps)).status).toBe(403);
+    const rights = parse(await bridge.handleAcp(signed('/acp/rights', { accountId: 1 }), deps)) as { rights: { key: string }[] };
+    expect(rights.rights.map((r) => r.key)).toContain('acp.adminlog');
+    expect(parse(await bridge.handleAcp(signed('/acp/rights/set', { accountId: 1, key: 'gibts.nicht', minRank: 3 }), deps)).error).toBe('Unbekanntes Recht.');
+    // Team
+    const team = parse(await bridge.handleAcp(signed('/acp/team', { accountId: 1 }), deps)) as { members: { name: string }[]; stages: unknown[] };
+    expect(team.members[0]!.name).toBe('Chef');
+    expect((await bridge.handleAcp(signed('/acp/team/stage', { accountId: 2, target: 'Neuling', stage: 1 }), deps)).status).toBe(403);
+    expect(parse(await bridge.handleAcp(signed('/acp/team/stage', { accountId: 1, target: 'Unbekannt', stage: 1 }), deps)).error).toContain('nicht gefunden');
+    executed.length = 0;
+    const set = await bridge.handleAcp(signed('/acp/team/stage', { accountId: 1, target: 'Neuling', stage: 1 }), deps);
+    expect(set.status).toBe(200);
+    expect(executed.some((e) => e.sql.startsWith('UPDATE `account` SET `adminLevel`') && e.params[3] === 50)).toBe(true);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `log_admin`') && String(e.params[2]).includes('Chef (ACP) hat Nils Neu'))).toBe(true);
+    // Balancing
+    expect((await bridge.handleAcp(signed('/acp/balance', { accountId: 2 }), deps)).status).toBe(403);
+    expect(parse(await bridge.handleAcp(signed('/acp/balance/weapon', { accountId: 2, weapon: 'Pistol', value: '0.5' }), deps)).error).toBe('Keine Berechtigung');
+    expect(parse(await bridge.handleAcp(signed('/acp/balance/weapon', { accountId: 1, weapon: 'Pistol', value: '9' }), deps)).error).toMatch(/Faktor/);
+    expect((await bridge.handleAcp(signed('/acp/balance/weapon', { accountId: 1, weapon: 'Pistol', value: '0.5' }), deps)).status).toBe(200);
+    // Admin-Log
+    expect((await bridge.handleAcp(signed('/acp/log', { accountId: 2 }), deps)).status).toBe(403);
+    const lg = parse(await bridge.handleAcp(signed('/acp/log', { accountId: 1, search: '100%_' }), deps)) as { entries: { admin: string }[]; more: boolean };
+    expect([lg.entries[0]!.admin, lg.more]).toEqual(['Chef', false]);
+    // Anti-Cheat ohne Treffer
+    expect((await bridge.handleAcp(signed('/acp/ac/case', { accountId: 1, target: 'Niemand' }), deps)).status).toBe(404);
   });
   it('HTTP-Verteiler: POST nur für freigegebene Routen, Body-Grenze', async () => {
     http.resetHttpRoutes();

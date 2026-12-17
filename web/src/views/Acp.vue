@@ -1,157 +1,98 @@
 <template>
-  <section class="page">
-    <div class="container">
-      <span class="tag">ACP</span>
-      <h1 class="page-title">Admin Control Panel</h1>
-
-      <p v-if="state === 'loading'" class="muted">Lade …</p>
-      <div v-else-if="state === 'guest'" class="card narrow">
-        <h2>Anmelden</h2>
-        <p class="muted">Das ACP nutzt denselben Discord-Login wie das UCP. Welche Bereiche du siehst, hängt von deinem Adminrang und deinen Rechten ab, genau wie ingame.</p>
-        <RouterLink to="/ucp" class="btn btn-primary">Zum Login</RouterLink>
-      </div>
-      <p v-else-if="state === 'error'" class="notice error">{{ errorText }}</p>
-      <p v-else-if="state === 'denied'" class="notice">Angemeldet als {{ me.name }}. Für das ACP fehlen dir die Rechte. Freigegeben wird es wie /settings ingame (Rechte-Panel /rechte).</p>
-
-      <div v-else-if="state === 'ready'" class="acp">
-        <aside class="side">
-          <input v-model.trim="search" class="search" type="search" placeholder="Einstellung suchen …" aria-label="Einstellung suchen" />
-          <nav v-for="a in areas" :key="a.name" class="area">
-            <div class="area-name">{{ a.name }}</div>
-            <button v-for="c in catsOf(a.name)" :key="c.name" class="cat" :class="{ active: !search && c.name === current }" @click="pick(c.name)">
-              {{ c.name }} <span class="count">{{ c.settings.length + c.tools.length }}</span>
-            </button>
-          </nav>
-          <nav v-if="rankFractions.length" class="area">
-            <div class="area-name">Fraktionen</div>
-            <button class="cat" :class="{ active: !search && current === RANKS }" @click="pick(RANKS)">{{ RANKS }}</button>
-          </nav>
-        </aside>
-
-        <div class="main">
-          <div class="bar">
-            <h2>{{ search ? `Suche: „${search}“` : current }}</h2>
-            <span class="muted small">Angemeldet als {{ me.name }} · Änderungen gelten sofort auf dem Server und stehen im Admin-Log.</span>
-          </div>
-          <AcpRanks v-if="!search && current === RANKS" :fractions="rankFractions" />
-          <template v-else>
-          <AcpTool v-for="t in shownTools" :key="t.key" :tool="t" @changed="reload" />
-          <p v-if="!shown.length && !shownTools.length" class="muted">Keine Einstellung gefunden.</p>
-          <template v-for="(grp, gi) in groupsOf(shown)" :key="gi">
-            <h3 v-if="grp.name" class="group">{{ grp.name }}</h3>
-            <div v-for="s in grp.items" :key="s.key" class="row" :class="{ changed: s.overridden }">
-              <div class="info">
-                <div class="label">{{ s.short || s.label }}</div>
-                <div v-if="s.hint" class="hint">{{ s.hint }}</div>
-                <div class="meta">Standard: {{ show(s, s.default) }}<template v-if="search"> · {{ s.category }}</template></div>
-              </div>
-              <div class="edit">
-                <label v-if="s.type === 'bool'" class="switch">
-                  <input type="checkbox" :checked="draft[s.key]" @change="draft[s.key] = $event.target.checked" />
-                  <span>{{ draft[s.key] ? 'an' : 'aus' }}</span>
-                </label>
-                <select v-else-if="s.type === 'choice'" v-model="draft[s.key]">
-                  <option v-for="[v, l] in s.choices" :key="v" :value="v">{{ l }}</option>
-                </select>
-                <input v-else v-model="draft[s.key]" type="number" :min="s.min" :max="s.max" :step="s.type === 'int' ? 1 : 'any'" />
-                <button class="btn btn-primary btn-sm" :disabled="busy[s.key] || !dirty(s)" @click="save(s)">Speichern</button>
-                <button v-if="s.overridden" class="btn btn-ghost btn-sm" :disabled="busy[s.key]" title="Auf Standard zurücksetzen" @click="reset(s)">Standard</button>
-              </div>
-              <div v-if="msg[s.key]" class="msg" :class="msg[s.key].ok ? 'ok' : 'bad'">{{ msg[s.key].text }}</div>
-            </div>
-          </template>
-          </template>
+  <section class="acp-page">
+    <p v-if="state === 'loading'" class="container acp-muted pad">Lade …</p>
+    <div v-else-if="state === 'guest'" class="container pad">
+      <div class="acp-panel narrow">
+        <header><h3>Admin Control Panel</h3></header>
+        <div class="acp-body">
+          <p class="acp-hint">Das ACP nutzt denselben Discord-Login wie das UCP. Welche Bereiche du siehst, hängt von deinem Adminrang und deinen Rechten ab, genau wie ingame.</p>
+          <RouterLink to="/ucp" class="btn btn-primary btn-sm">Zum Login</RouterLink>
         </div>
       </div>
+    </div>
+    <p v-else-if="state === 'error'" class="container pad notice error">{{ errorText }}</p>
+    <p v-else-if="state === 'denied'" class="container pad notice">Angemeldet als {{ me.name }}. Für das ACP fehlen dir die Rechte. Freigegeben wird es wie ingame über das Rechte-Panel (/rechte).</p>
+
+    <div v-else class="shell">
+      <aside class="nav">
+        <div class="who">
+          <div class="who-name">{{ me.name }}</div>
+          <div class="acp-muted">{{ me.stage ? `Stufe ${me.stage}` : 'Zusatzrolle' }}</div>
+        </div>
+        <nav>
+          <button v-for="s in sections" :key="s.id" class="item" :class="{ active: s.id === current }" @click="go(s.id)">{{ s.label }}</button>
+        </nav>
+        <RouterLink to="/ucp" class="back">← Zum UCP</RouterLink>
+      </aside>
+
+      <main class="content">
+        <header class="head">
+          <div>
+            <div class="crumb">ACP</div>
+            <h1>{{ active.label }}</h1>
+          </div>
+          <p class="acp-muted">{{ active.text }}</p>
+        </header>
+        <p v-if="sectionError" class="notice error">{{ sectionError }}</p>
+
+        <div v-if="current === 'start'" class="tiles">
+          <button v-for="s in sections.filter((x) => x.id !== 'start')" :key="s.id" class="tile" @click="go(s.id)">
+            <span class="tile-title">{{ s.label }}</span>
+            <span class="tile-text">{{ s.text }}</span>
+          </button>
+        </div>
+        <KeepAlive v-else>
+          <component :is="active.component" :key="current" :owner="me.rights.rights" @error="(e) => (sectionError = e.message)" />
+        </KeepAlive>
+      </main>
     </div>
   </section>
 </template>
 
 <script setup>
-// ACP 17.12.2026 (ADR-049): Einstellungen wie /settings ingame. Alles läuft signiert über den Spielserver, der Rechte
-// prüft, Werte kontrolliert und ins Admin-Log schreibt. Werkzeuge (Adminränge, Fraktionen …) und Rangbezeichnungen
-// laufen über dieselbe Logik wie ingame; Werkzeuge mit Spielerposition zeigt das ACP als „nur ingame“.
-import { computed, onMounted, reactive, ref } from 'vue';
-import { getJson, postJson } from '../api';
-import AcpRanks from '../components/AcpRanks.vue';
-import AcpTool from '../components/AcpTool.vue';
+// ACP 17./18.12.2026 (ADR-049): Verwaltung im Browser mit denselben Funktionen, Rechten und Logs wie ingame.
+// Jeder Bereich erscheint nur mit dem passenden Recht; der Spielserver prüft bei jeder Anfrage erneut.
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { getJson } from '../api';
+import '../acp.css';
+import AcpAnticheat from '../components/acp/AcpAnticheat.vue';
+import AcpBalance from '../components/acp/AcpBalance.vue';
+import AcpLog from '../components/acp/AcpLog.vue';
+import AcpRights from '../components/acp/AcpRights.vue';
+import AcpSettings from '../components/acp/AcpSettings.vue';
+import AcpTeam from '../components/acp/AcpTeam.vue';
 
-const RANKS = 'Rangbezeichnungen';
-const rankFractions = ref([]);
+const ALL = [
+  { id: 'start', label: 'Übersicht', text: 'Alle Bereiche, die dein Rang freigibt.', right: null },
+  { id: 'einstellungen', label: 'Einstellungen', text: 'Werte, Werkzeuge und Rangbezeichnungen wie /settings.', right: 'settings', component: AcpSettings },
+  { id: 'team', label: 'Team', text: 'Adminränge, Team- und Fraktionsverwaltung wie /sa, /settv, /setfv.', right: 'team', component: AcpTeam },
+  { id: 'rechte', label: 'Rechte', text: 'Ab welchem Rang ein Recht gilt, und Zusatzrollen wie /rechte.', right: 'rights', component: AcpRights },
+  { id: 'balancing', label: 'Balancing', text: 'Waffenschaden und Fahrzeug-Handling wie /balance.', right: 'balance', component: AcpBalance },
+  { id: 'anticheat', label: 'Anti-Cheat', text: 'Akten, Strafen aufheben, Schwellen und Auswertung.', right: 'anticheat', component: AcpAnticheat },
+  { id: 'log', label: 'Admin-Log', text: 'Wer hat wann was geändert, ingame und im ACP.', right: 'log', component: AcpLog },
+];
 
+const route = useRoute();
+const router = useRouter();
 const state = ref('loading');
 const errorText = ref('');
+const sectionError = ref('');
 const me = ref(null);
-const areas = ref([]);
-const categories = ref([]);
-const current = ref('');
-const search = ref('');
-const draft = reactive({});
-const busy = reactive({});
-const msg = reactive({});
 
-const catsOf = (area) => categories.value.filter((c) => c.area === area);
-const all = computed(() => categories.value.flatMap((c) => c.settings.map((s) => ({ ...s, category: c.name }))));
-const shown = computed(() => {
-  const q = search.value.toLowerCase();
-  if (q) return all.value.filter((s) => `${s.label} ${s.hint} ${s.key} ${s.category}`.toLowerCase().includes(q)).slice(0, 80);
-  return all.value.filter((s) => s.category === current.value);
+const sections = computed(() => ALL.filter((s) => !s.right || me.value?.rights?.[s.right]));
+const current = computed(() => {
+  const want = String(route.query.bereich ?? 'start');
+  return sections.value.some((s) => s.id === want) ? want : 'start';
 });
-const shownTools = computed(() => {
-  const q = search.value.toLowerCase();
-  const tools = categories.value.flatMap((c) => c.tools.map((t) => ({ ...t, category: c.name })));
-  if (q) return tools.filter((t) => `${t.label} ${t.hint} ${t.category}`.toLowerCase().includes(q));
-  return tools.filter((t) => t.category === current.value);
-});
-function groupsOf(list) {
-  const out = [];
-  for (const s of list) {
-    const name = search.value ? '' : s.group || '';
-    const last = out[out.length - 1];
-    if (last && last.name === name) last.items.push(s);
-    else out.push({ name, items: [s] });
-  }
-  return out;
-}
-const show = (s, v) => (s.type === 'bool' ? (v ? 'an' : 'aus') : s.type === 'choice' ? (s.choices.find(([c]) => c === v)?.[1] ?? v) : String(v));
-const dirty = (s) => String(draft[s.key]) !== String(s.value);
-function pick(name) {
-  current.value = name;
-  search.value = '';
-}
-
-function apply(data) {
-  areas.value = data.areas;
-  categories.value = data.categories.map((c) => ({ ...c, tools: c.tools ?? [] }));
-  rankFractions.value = data.rankEditor?.fractions ?? [];
-  for (const c of data.categories) for (const s of c.settings) draft[s.key] = s.value;
-  if (current.value !== RANKS && !categories.value.some((c) => c.name === current.value)) current.value = categories.value[0]?.name ?? '';
-}
-async function reload() {
-  apply(await getJson('/api/acp/settings'));
-}
-async function send(s, value) {
-  busy[s.key] = true;
-  msg[s.key] = null;
-  try {
-    await postJson('/api/acp/settings', { key: s.key, value });
-    await reload();
-    msg[s.key] = { ok: true, text: 'Gespeichert – gilt ab sofort.' };
-  } catch (e) {
-    msg[s.key] = { ok: false, text: e.message };
-  } finally {
-    busy[s.key] = false;
-  }
-}
-const save = (s) => send(s, s.type === 'bool' ? (draft[s.key] ? 'true' : 'false') : String(draft[s.key]));
-const reset = (s) => send(s, null);
+const active = computed(() => sections.value.find((s) => s.id === current.value) ?? ALL[0]);
+const go = (id) => router.replace({ query: id === 'start' ? {} : { bereich: id } });
+watch(current, () => (sectionError.value = ''));
 
 onMounted(async () => {
   try {
     me.value = await getJson('/api/acp/me');
-    if (!me.value.rights?.settings) return (state.value = 'denied');
-    await reload();
-    state.value = 'ready';
+    state.value = Object.values(me.value.rights ?? {}).some(Boolean) ? 'ready' : 'denied';
   } catch (e) {
     if (e.status === 401) state.value = 'guest';
     else {
@@ -163,36 +104,36 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.acp-page { min-height: 100vh; padding-top: 69px; }
+.pad { padding-top: 4rem; padding-bottom: 4rem; }
 .narrow { max-width: 560px; }
-.acp { display: grid; grid-template-columns: 270px 1fr; gap: 1.5rem; align-items: start; }
-@media (max-width: 860px) { .acp { grid-template-columns: 1fr; } }
-.side { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: var(--radius); padding: 0.8rem; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; }
-@media (max-width: 860px) { .side { position: static; max-height: 320px; } }
-.search, select, input[type='number'] { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.5rem 0.65rem; font: inherit; }
-.search { margin-bottom: 0.8rem; }
-.search:focus, select:focus, input:focus { outline: none; border-color: var(--accent-bright); }
-.area { margin-bottom: 0.7rem; }
-.area-name { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); padding: 0.3rem 0.4rem; }
-.cat { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; color: var(--text-2); padding: 0.4rem 0.55rem; border-radius: var(--radius); font: inherit; font-size: 0.92rem; cursor: pointer; }
-.cat:hover { background: rgba(255, 255, 255, 0.04); color: #fff; }
-.cat.active { background: var(--accent); color: #fff; }
-.count { color: var(--text-3); font-size: 0.8rem; }
-.cat.active .count { color: var(--accent-light); }
-.bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
-.bar h2 { margin: 0; }
-.small { font-size: 0.85rem; }
-.group { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-light); margin: 1.4rem 0 0.5rem; }
-.row { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 1rem; align-items: center; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid transparent; border-radius: var(--radius); padding: 0.75rem 1rem; margin-bottom: 0.5rem; }
-.row.changed { border-left-color: var(--accent-bright); }
-.label { font-weight: 700; }
-.hint, .meta { color: var(--text-2); font-size: 0.85rem; }
-.meta { color: var(--text-3); }
-.edit { display: flex; gap: 0.4rem; align-items: center; }
-.edit select, .edit input[type='number'] { width: 170px; }
-.switch { display: inline-flex; gap: 0.45rem; align-items: center; min-width: 80px; cursor: pointer; }
-.switch input { width: 18px; height: 18px; accent-color: var(--accent-bright); }
-.msg { grid-column: 1 / -1; font-size: 0.85rem; }
-.msg.ok { color: var(--ok); }
-.msg.bad { color: var(--danger); }
-@media (max-width: 600px) { .row { grid-template-columns: 1fr; } .edit { flex-wrap: wrap; } }
+.shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: calc(100vh - 69px); }
+.nav { background: var(--bg-2); border-right: 1px solid var(--border); padding: 1.2rem 0.8rem; position: sticky; top: 69px; height: calc(100vh - 69px); display: flex; flex-direction: column; gap: 1rem; }
+.who { padding: 0 0.5rem 1rem; border-bottom: 1px solid var(--border); }
+.who-name { font-weight: 700; }
+.item { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; color: var(--text-2); padding: 0.5rem 0.7rem; font: inherit; font-size: 0.94rem; cursor: pointer; border-radius: 0 var(--radius) var(--radius) 0; }
+.item:hover { color: #fff; background: rgba(255, 255, 255, 0.03); }
+.item.active { color: #fff; border-left-color: var(--accent-bright); background: rgba(79, 153, 195, 0.1); font-weight: 600; }
+.back { margin-top: auto; font-size: 0.86rem; color: var(--text-3); padding: 0 0.5rem; }
+.back:hover { color: var(--text); }
+.content { padding: 1.6rem 2rem 3rem; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.4rem 2rem; margin-bottom: 1.4rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.head h1 { margin: 0; font-size: 1.6rem; }
+.head p { margin: 0; max-width: 520px; }
+.crumb { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; color: var(--accent-light); text-transform: uppercase; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.8rem; }
+.tile { text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 0.35rem; transition: border-color 0.15s, transform 0.15s; }
+.tile:hover { border-color: var(--accent-bright); transform: translateY(-1px); }
+.tile-title { font-weight: 700; }
+.tile-text { color: var(--text-2); font-size: 0.88rem; }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  .nav { position: static; height: auto; flex-direction: column; padding: 0.8rem; }
+  .nav nav { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .item { width: auto; border-left: 0; border-bottom: 2px solid transparent; border-radius: var(--radius); }
+  .item.active { border-bottom-color: var(--accent-bright); }
+  .back { margin-top: 0; }
+  .content { padding: 1.2rem 1rem 2.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 </style>

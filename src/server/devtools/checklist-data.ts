@@ -5902,6 +5902,31 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
+       "id": "1m6pg83",
+       "text": "ACP „Team“: Testaccount per Rang setzen (Stufe 1) und wieder auf 0 → ingame sofort, Discord-Rolle folgt; als Supporter nicht sichtbar",
+       "done": false
+      },
+      {
+       "id": "x0zeh1",
+       "text": "ACP „Rechte“: Mindestrang eines Rechts ändern und „Standard“ → ingame /rechte zeigt dasselbe; nur Projektleiter sieht den Bereich",
+       "done": false
+      },
+      {
+       "id": "6bb9la",
+       "text": "ACP „Balancing“: Waffenfaktor ändern, „Letzte Änderung zurücknehmen“ → ingame /balance zeigt dasselbe",
+       "done": false
+      },
+      {
+       "id": "mmkwic",
+       "text": "ACP „Anti-Cheat“: Akte eines Spielers öffnen, Vermerk speichern; Schwelle ändern; Auswertung 7 Tage",
+       "done": false
+      },
+      {
+       "id": "1fjwk4l",
+       "text": "ACP „Admin-Log“: Einträge aus dem ACP tragen „(ACP)“, Suche und Blättern funktionieren",
+       "done": false
+      },
+      {
        "id": "tf60tz",
        "text": "ACP „Adminränge“: Testrang einfügen, umbenennen, Farbe ändern, archivieren → ingame /adminrang liste zeigt dasselbe, Admin-Log mit „(ACP)“",
        "done": false
