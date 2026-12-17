@@ -9,6 +9,8 @@ const common = { bundle: true, sourcemap: true, logLevel: 'info', legalComments:
 await build({ ...common, entryPoints: ['src/server/main.ts'], outfile: `${out}/server.js`, platform: 'node', target: 'node22', format: 'cjs' });
 // DISCORDBOT 17.12.2026: eigenständiger Discord-Bot (systemd-Dienst islandv-discord-bot auf dem VPS, Node 22+), nicht im FXServer geladen.
 await build({ ...common, entryPoints: ['src/server/discord-bot/main.ts'], outfile: `${out}/discord-bot.js`, platform: 'node', target: 'node22', format: 'cjs' });
+// WEBSITE 17.12.2026 (ADR-048): Website-Backend (Onepager/UCP), eigener Node-Prozess wie der Bot.
+await build({ ...common, entryPoints: ['src/server/web/main.ts'], outfile: `${out}/web.js`, platform: 'node', target: 'node20', format: 'cjs' });
 // Client: V8 im Spielclient, kein Node, kein DOM.
 await build({ ...common, entryPoints: ['src/client/main.ts'], outfile: `${out}/client.js`, platform: 'neutral', target: 'es2020', format: 'iife', mainFields: ['module', 'main'] });
 // UI-Brücke: wird von ui/src/main.js als erstes importiert.

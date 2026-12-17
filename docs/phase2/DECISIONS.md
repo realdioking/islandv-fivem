@@ -526,3 +526,51 @@ Ränge die hoch gehen verschieben sich um eine Stufe hoch und die Rechtkopplung 
   archivierte Ränge werden entzogen. Gamedesigner kommt über die Zusatzrolle.
 - **ACP:** ruft später dieselben Funktionen (admin/ranks.ts) über den Spielserver auf.
 - **Bewusste Vereinfachung:** Rangvergleiche zwischen zwei Personen, also Ziele wie bei /kick oder /vmute und das Aufheben eines Mutes, nutzen weiter das Vergleichs-Level. Ein eigener Rang zählt dort wie der Grundrang direkt unter ihm. Rechte (can) nutzen dagegen die genaue Stufe.
+
+## ADR-048 · Website: Onepager, UCP, später ACP und GOV (17.12.2026)
+
+**Anlass (Betreiber):** ein Onepager wie gvmp.de (nur als Strukturvorbild) mit Zugang zu UCP und ACP, Regelwerken,
+„Unser Team“ und Guide; später eine GOV-Subdomain. Alles soll im IslandV-Design laufen, das Design des alten WBB-Forums
+schickt der Betreiber nach. Die Seite läuft zuerst lokal, später auf einem Webhost. Stack laut Betreiber: Vue 3 + Node
+im Repository.
+
+**Entscheidung:**
+- **Frontend** `web/`: eigenes Paket mit Vue 3, vue-router und Vite. Es ist unabhängig von der Spiel-NUI, die bei Vue 2.7
+  bleibt.
+  - Neue Abhängigkeiten nur dort: vue, vue-router, vite, @vitejs/plugin-vue.
+  - Das Design hängt nur an CSS-Variablen in `web/src/theme.css`. Das Forum-Design ersetzt diese Variablen sowie Logo
+    und Schriften, die Komponenten bleiben.
+- **Backend** `src/server/web/` → `dist/web.js`: eigener Node-Prozess wie der Discord-Bot, nicht im FXServer.
+  - Nutzt nur `node:http` und `mysql2` (vorhanden), keine weitere Abhängigkeit.
+  - Liest dieselbe cfg wie der Bot (`--cfg` oder `ISLANDV_CFG`). Das Discord-Secret steht nur in secrets.cfg.
+  - Liefert das gebaute Frontend aus und fällt bei unbekannten Pfaden auf index.html zurück (Vue-Router).
+- **Nur lesend:** Die Website schreibt nichts in die Spieldatenbank. Änderungen (ACP) laufen später über den Spielserver
+  (ADR-046/047), damit Spiel, DB und Discord dieselbe Logik nutzen.
+- **Anmeldung über Discord-OAuth2 (Scope `identify`)** statt Passwort. Das passt zu ADR-036, denn Accounts haben kein
+  Passwort mehr.
+  - Ein `state`-Cookie schützt gegen CSRF.
+  - Der Account wird über `account.discordID` gefunden; ohne Account gibt es einen Hinweis „erst ingame verbinden“.
+  - Sitzung: zufälliges Token im HttpOnly-Cookie mit SameSite=Lax (Secure bei https). Gespeichert wird nur der SHA-256
+    im Speicher; nach einem Neustart muss man sich neu anmelden.
+- **Sicherheit:**
+  - Header bei jeder Antwort: CSP ohne Inline-Skripte, X-Frame-Options DENY, nosniff, Referrer-Policy.
+  - Ratenlimit je IP für API und Anmeldung.
+  - Statische Pfade ohne `..` und ohne versteckte Dateien.
+  - Links aus der cfg nur mit https:/fivem:.
+  - Das Regelwerk wird vor der Darstellung escaped, nur **fett** und Zeilenumbrüche werden umgesetzt.
+  - Fehlerdetails gehen nie an den Browser.
+- **Öffentliche Daten:**
+  - Regelwerk aus `auth/rules-text.ts`, dieselbe Quelle wie im Discord.
+  - Team mit Accountname und Rang (Rangleiter ADR-047, Farbe des Rangs); Gamedesigner als eigene Gruppe.
+  - Spielerzahl aus `dynamic.json` des FXServers.
+  - 30 s zwischengespeichert.
+- **UCP (erste Fassung):** Account mit Rang, Zusatzrollen und Verwarnungen; Charaktere mit Level, Geld, Fraktion und
+  Daten.
+
+**Offen:**
+- Forum-Design übernehmen.
+- ACP mit voller Parität zu /settings, über den Spielserver.
+- GOV-Subdomain.
+- Webhost/Domain mit TLS.
+- Discord-Anwendung: Client-ID und Secret sowie Redirect-URI eintragen (Betreiber).
+- Optional Sitzungen in der DB, damit ein Neustart nicht abmeldet.

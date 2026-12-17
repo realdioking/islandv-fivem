@@ -13,6 +13,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 17.12.2026 – Discord folgt dem Spiel
 
+- Neu: Website (erste Fassung, läuft lokal): Startseite mit Über uns, Regelwerk, Unser Team und Guide; Serverstatus mit Spielerzahl. Im UCP meldest du dich mit Discord an und siehst deinen Account, Rang, Verwarnungen und deine Charaktere. Das ACP folgt, das endgültige IslandV-Design ebenfalls.
 - Neu: Der Discord-Bot gibt im Discord dieselben Ränge wie ingame (Supporter bis Projektleiter, Team, Teamverwaltung, Fraktionsverwaltung, Eventverwaltung, Gamedesigner). Fraktionsleitung ab Rang 10 bekommt „Leader“, ehemalige Teammitglieder „Ehrenmitglied“.
 - Neu: Team-Discord und Fraktions-Discord: Wer ins Team bzw. in eine Fraktion kommt, bekommt eine Einladung per Privatnachricht und nach dem Beitritt automatisch seine Rollen. Jede Fraktion hat einen eigenen Bereich mit Fraktions- und Leader-Rolle. Wer nicht mehr dazugehört, wird entfernt (Fraktionsverwaltung und ab Superadministrator bleiben auf dem Fraktions-Discord).
 - Neu: /settings → Discord: Abgleich scharf schalten (zuerst läuft er als Probelauf und ändert nichts), Abstand, Ausnahme-Rang, Einladungs-Abstand.

@@ -15,6 +15,8 @@
     "test:deploy": "npm run --silent typecheck && vitest run --silent=passed-only",
     "verify": "node scripts/gen-testcheckliste.mjs && npm run typecheck && npm test && npm run build && node scripts/smoke-server.cjs && node scripts/event-coverage.mjs && node scripts/ui-coverage.mjs",
     "build:ui": "npm run build && npm --prefix ui run build && node scripts/prune-ui-bundles.mjs",
+    "web": "node \"resources/[islandv]/islandv/dist/web.js\"",
+    "build:web": "npm run build && npm --prefix web run build",
     "test:sql": "node scripts/sql-check.mjs ../txData/FiveMBasicServerCFXDefault_1B45CD.base/secrets.cfg"
   },
   "devDependencies": {

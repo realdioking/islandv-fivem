@@ -1,0 +1,49 @@
+/*
+ * WEBSITE 17.12.2026 – Übergangs-Design. Das endgültige IslandV-Design (altes WBB-Forum) ersetzt nur diese
+ * Variablen und ggf. Schriften/Logo; die Komponenten nutzen ausschließlich var(--…).
+ */
+:root {
+  --bg: #07111c;
+  --bg-2: #0b1a2a;
+  --surface: #102338;
+  --surface-2: #15304b;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e8eef5;
+  --text-2: #9fb2c6;
+  --accent: #1ec8c8;
+  --accent-2: #f2c14e;
+  --danger: #ff6b6b;
+  --ok: #3ddc84;
+  --radius: 14px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-head: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --max: 1160px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; margin: 0 0 0.5em; }
+.container { width: min(var(--max), 100% - 2.5rem); margin-inline: auto; }
+.section { padding: 88px 0; scroll-margin-top: 64px; }
+.section.alt { background: var(--bg-2); }
+.section-title { font-size: clamp(1.7rem, 3vw, 2.3rem); }
+.section-lead { color: var(--text-2); max-width: 680px; margin: 0 0 2.5rem; }
+.eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.6rem; }
+.btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.3rem; border-radius: 999px; border: 1px solid transparent; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.15s, background 0.15s, border-color 0.15s; text-decoration: none !important; font-family: inherit; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--accent); color: #04121c; }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+.btn-ghost:hover { border-color: var(--accent); }
+.btn-discord { background: #5865f2; color: #fff; }
+.btn[disabled], .btn.disabled { opacity: 0.5; pointer-events: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.4rem; }
+.grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.muted { color: var(--text-2); }
+.notice { border-left: 3px solid var(--accent-2); background: var(--surface); padding: 0.9rem 1.1rem; border-radius: 8px; color: var(--text-2); }
+.notice.error { border-left-color: var(--danger); }
+.pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: var(--surface-2); color: var(--text-2); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }

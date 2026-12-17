@@ -5831,6 +5831,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "88. Website: Onepager und UCP (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "nx8a73",
+       "text": "Lokal: `npm run build:web`, dann `npm run web -- --cfg <secrets.cfg>` → http://localhost:8090 öffnet die Startseite",
+       "done": false
+      },
+      {
+       "id": "hgvt70",
+       "text": "Startseite: Über uns, Regelwerk (gleich wie im Discord, Abschnitte aufklappbar), Unser Team (Ränge mit Farbe, höchste oben, Gamedesigner extra), Guide; Serverstatus zeigt Spielerzahl, wenn der FXServer läuft",
+       "done": false
+      },
+      {
+       "id": "v3ta5c",
+       "text": "„Jetzt spielen“ und „Discord beitreten“ erscheinen erst, wenn islandv_web_connect / islandv_web_discord_invite gesetzt sind",
+       "done": false
+      },
+      {
+       "id": "vepfst",
+       "text": "Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI <öffentliche URL>/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion",
+       "done": false
+      },
+      {
+       "id": "1d0swz8",
+       "text": "Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login",
+       "done": false
+      },
+      {
+       "id": "zlkhvx",
+       "text": "Handy-Ansicht: Menü über ☰, alle Abschnitte lesbar",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

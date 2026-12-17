@@ -1196,6 +1196,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /sa: nur unter eigener Stufe, Manager und höher nur Projektleitung; /sa <Name> 0 entfernt den Rang
 - [ ] Discord (scharf): Rolle „Senior Moderator“ in Grün im Haupt- und Team-Discord; Umbenennen/Farbe folgen; Gamedesigner-Rolle kommt über die Zusatzrolle
 
+
+## 88. Website: Onepager und UCP (17.12.2026)
+
+- [ ] Lokal: `npm run build:web`, dann `npm run web -- --cfg <secrets.cfg>` → http://localhost:8090 öffnet die Startseite
+- [ ] Startseite: Über uns, Regelwerk (gleich wie im Discord, Abschnitte aufklappbar), Unser Team (Ränge mit Farbe, höchste oben, Gamedesigner extra), Guide; Serverstatus zeigt Spielerzahl, wenn der FXServer läuft
+- [ ] „Jetzt spielen“ und „Discord beitreten“ erscheinen erst, wenn islandv_web_connect / islandv_web_discord_invite gesetzt sind
+- [ ] Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI <öffentliche URL>/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion
+- [ ] Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login
+- [ ] Handy-Ansicht: Menü über ☰, alle Abschnitte lesbar
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
