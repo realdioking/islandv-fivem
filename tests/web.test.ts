@@ -204,3 +204,33 @@ describe('Feiertags-Design (Website)', () => {
     expect(loadWebConfig((k, d) => ({ islandv_web_season: 'quatsch' })[k] ?? d, '/w').season).toBe('auto');
   });
 });
+
+describe('UCP-Daten (UCP2)', () => {
+  it('Fahrzeuge, Häuser, Verwarnungen, Sperre und Zusatzrollen je Account', async () => {
+    const { loadUcp } = await import('../src/server/web/data');
+    const seen: string[] = [];
+    const q = {
+      async query(sql: string) {
+        seen.push(sql);
+        if (sql.includes('FROM `account` WHERE')) return [{ id: 5, username: 'Max', regDate: null, adminLevel: 0, warns: 1, maxCharacters: 2, teamver: 1, frakver: 0, banned: 0, timeban: '2099-01-01 00:00:00' }];
+        if (sql.includes('FROM `account_roles`')) return [{ role: 'gamedesign' }];
+        if (sql.includes('FROM `characters` c')) return [{ id: 3, firstname: 'Max', lastname: 'Muster', level: 4, moneyHand: 1, moneyBank: 2, fracName: null, fracRank: 0, createdDate: null, lastLogin: null }];
+        if (sql.includes('FROM `character_vehicles` cv')) return [{ owner: 3, name: 'Sultan', plate: 'IV 123', inGarage: 1, km: 12.6 }];
+        if (sql.includes('UNION ALL')) return [{ who: 3, id: 17, rel: 'Eigentümer' }, { who: 3, id: 20, rel: 'Mieter' }];
+        if (sql.includes('FROM `account_warn`')) return [{ reason: 'RDM', created_at: '2026-12-01 10:00:00', revoked_at: null }, { reason: 'Alt', created_at: '2026-01-01 10:00:00', revoked_at: '2026-02-01 10:00:00' }];
+        return [];
+      },
+      async execute() {
+        throw new Error('Website schreibt nicht');
+      },
+    };
+    const u = await loadUcp(q as never, 5);
+    expect(u?.account.roles).toEqual(['Teamverwaltung', 'Gamedesigner']);
+    expect(new Date(String(u?.account.ban?.until)).getFullYear()).toBeGreaterThan(2090);
+    expect(u?.account.warnList.map((w) => [w.reason, w.active])).toEqual([['RDM', true], ['Alt', false]]);
+    expect(u?.characters[0]?.vehicles).toEqual([{ name: 'Sultan', plate: 'IV 123', inGarage: true, km: 13 }]);
+    expect(u?.characters[0]?.houses).toEqual([{ id: 17, relation: 'Eigentümer' }, { id: 20, relation: 'Mieter' }]);
+    // nur Lesen, Fraktions-/Firmenfahrzeuge ausgeschlossen
+    expect(seen.find((s) => s.includes('character_vehicles'))).toContain('COALESCE(cv.`fractionID`, 0) = 0');
+  });
+});

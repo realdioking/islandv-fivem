@@ -13,6 +13,9 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 ## 17.12.2026 – Discord folgt dem Spiel
 
+- Neu: Admin Control Panel auf der Website (erster Teil): Alle Einstellungen aus /settings lassen sich im Browser suchen, ändern und auf Standard zurücksetzen. Es gelten dieselben Rechte wie ingame, jede Änderung wirkt sofort und steht im Admin-Log mit dem Vermerk „(ACP)“. Das ACP läuft über den Spielserver und funktioniert nur, wenn er läuft.
+- Neu: Das UCP zeigt jetzt je Charakter die eigenen Fahrzeuge (Kennzeichen, Garage, Kilometer) und Häuser (Eigentum, Schlüssel, Miete), dazu deine Verwarnungen mit Datum und eine aktive Sperre.
+- Behoben: Das UCP zeigte die Zusatzrollen Teamverwaltung und Fraktionsverwaltung nie an.
 - Geändert: Die Website nutzt überall das Original-IslandV-Blau aus Spieloberfläche und Forum (#4f6c82, hell #afc2d0, Akzent #4f99c3), auch für Login- und Discord-Knopf.
 - Neu: Website-Animationen: Abschnitte blenden beim Scrollen ein, Zahlen zählen hoch, der Hintergrund zoomt langsam, Karten heben sich leicht, eine Fortschrittsleiste läuft in der Kopfzeile und Seiten wechseln weich. Bei „Bewegung reduzieren“ im System bleibt alles ruhig.
 - Neu: Feiertags-Designs auf der Website schalten sich automatisch ein: Halloween (20.10.–01.11.) mit Fledermäusen und Orange, Weihnachten (01.12.–26.12.) mit Schnee und Rot, Ostern (Palmsonntag bis Ostermontag) mit Blüten, Eiern und Grün, jeweils mit Gruß im Einstieg. Mit `islandv_web_season` lässt sich das abschalten (aus) oder ein Design erzwingen; `?saison=halloween` zeigt eine Vorschau.

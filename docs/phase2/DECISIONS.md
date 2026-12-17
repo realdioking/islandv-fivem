@@ -634,8 +634,53 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
   - `?saison=…` ist nur eine Vorschau der Optik, ohne Serverwirkung.
 
 **Offen:**
-- ACP mit voller Parität zu /settings, über den Spielserver.
+- ACP mit voller Parität zu /settings, über den Spielserver (begonnen: ADR-049).
 - GOV-Subdomain.
 - Webhost/Domain mit TLS.
 - Discord-Anwendung: Client-ID und Secret sowie Redirect-URI eintragen (Betreiber).
 - Optional Sitzungen in der DB, damit ein Neustart nicht abmeldet.
+
+## ADR-049 · Web-ACP über den Spielserver, erweitertes UCP (17.12.2026)
+
+**Kontext:** Betreiber: „danach kannst du ACP und UCP anfangen“. Beschlossen ist, dass ACP-Aktionen über den Spielserver
+laufen (ADR-048). Einstellungen, Rechte, Ränge und Fraktionen liegen im Spielserver im Speicher und werden nur beim Start
+aus der DB geladen. Ein direkter DB-Schreibzugriff der Website würde erst nach einem Neustart wirken und die Prüfungen
+im Spielserver umgehen. Eine Verbindung zwischen den Prozessen gab es bisher nicht.
+
+**Entscheidung:**
+- **Brücke:** Das Website-Backend schickt Anfragen per POST an `/<ressource>/acp/…` (FXServer-HTTP, `src/server/acp/bridge.ts`).
+  - Absicherung mit HMAC-SHA256 über Zeitstempel, Einmalwert, Pfad und Body (`core/acp-sign.ts`).
+  - Das Geheimnis `islandv_acp_secret` steht nur in der secrets.cfg (mind. 32 Zeichen). Beide Prozesse lesen dieselbe Datei.
+  - Abgelehnt werden Anfragen älter als 60 s, wiederholte Einmalwerte, fremde Signaturen und Bodys über 64 KB.
+  - Ohne Geheimnis ist die Brücke aus (Log-Hinweis), und die Website meldet „ACP noch nicht eingerichtet“.
+- **HTTP-Verteiler** (`core/http.ts`): POST ist nur für Routen erlaubt, die es ausdrücklich anmelden. `/img/` bleibt bei
+  GET/HEAD.
+- **Rechte wie ingame:**
+  - Der Spielserver lädt den Account aus der DB (`admin/actor.ts`: Rang über `rankIdFor`, teamver/frakver,
+    `account_roles`). Gesperrte Accounts dürfen nichts.
+  - `canSubject` (core/rights.ts) ist dieselbe Regel wie `can()`, jetzt ohne Spielerobjekt; `can()` nutzt sie.
+  - Die Website reicht nur die Account-ID aus ihrer Sitzung weiter und entscheidet nichts selbst.
+- **Gleiche Logik und dasselbe Log:**
+  - `changeSettingAs` wird von /settings und vom ACP genutzt.
+  - `logAdminAccount` schreibt ins selbe `log_admin` und denselben Webhook, ohne Ort, mit dem Vermerk „(ACP)“.
+- **Website-Routen:**
+  - `GET /api/acp/me` und `GET /api/acp/settings`.
+  - `POST /api/acp/settings`, nur mit JSON, eigener Herkunft und max. 8 KB.
+  - Ratenlimit 60 je Minute und Account.
+  - Fehlermeldungen: „Spielserver nicht erreichbar“ und „Geheimnis prüfen“.
+- **UCP2** (nur lesend):
+  - Fahrzeuge je Charakter (`character_vehicles` + `vehicles`, ohne Fraktions- und Firmenfahrzeuge).
+  - Häuser (`house` als Eigentümer, `house_key`, `house_renter`).
+  - Verwarnungen (`account_warn`, letzte 50) und Sperre (`account.banned` / `timeban`).
+  - Der Name des Teammitglieds bei einer Verwarnung wird nicht gezeigt.
+
+**Alternativen:**
+- Auftrags-Tabelle in der DB, die der Spielserver abfragt: langsamer und mit Dauer-Abfrage. Verworfen.
+- Direkter DB-Schreibzugriff: verworfen, siehe Kontext.
+
+**Stand und offen (Parität zu /settings):**
+- Werkzeuge (Adminränge, Fraktionen, Absturz/Asservaten/Hehler/Schmuggel-Punkte) laufen ingame als Chat-Befehl mit
+  Spielfigur. Fürs ACP brauchen sie eine Account-Variante; Punkte „an meiner Position“ zusätzlich eine Koordinaten-Eingabe.
+- Außerdem offen: Rangbezeichnungen, Rechte-Panel (/rechte), /balance, Teamränge vergeben (/sa), Anti-Cheat.
+- Nicht getestet: der echte Aufruf vom Website-Prozess an den FXServer, weil der Spielserver lokal nicht lief. Getestet ist
+  derselbe Ablauf mit der echten Brücke im Test (`tests/acp-bridge.test.ts`).

@@ -1,17 +1,21 @@
 // WEBSITE: kleine Hilfen für das Backend (gleiche Herkunft, Cookies HttpOnly)
 export async function getJson(path) {
   const r = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-  if (!r.ok) {
-    const e = new Error(`HTTP ${r.status}`);
-    e.status = r.status;
-    throw e;
-  }
+  if (!r.ok) throw await httpError(r);
   return r.json();
+}
+
+/** Fehler mit Status und Meldung des Servers ({ error }) */
+async function httpError(r) {
+  const data = await r.json().catch(() => ({}));
+  const e = new Error(typeof data.error === 'string' ? data.error : `HTTP ${r.status}`);
+  e.status = r.status;
+  return e;
 }
 
 export async function postJson(path, body = {}) {
   const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) throw await httpError(r);
   return r.json();
 }
 

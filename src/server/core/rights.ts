@@ -128,11 +128,21 @@ export function hasRole(p: IvPlayer | null | undefined, role: Role): boolean {
 /** Zentrale Prüfung: Rang laut Häkchen oder eine Zusatzrolle, die das Recht gibt */
 export function can(p: IvPlayer | null | undefined, key: string): boolean {
   if (!p) return false;
-  if (rankAllowed(key, adminRankId(p))) return true;
+  return canSubject({ rankId: adminRankId(p), roles: rolesOf(p) }, key);
+}
+
+/** ACP 17.12.2026: Rang und Zusatzrollen ohne Spielerobjekt (z. B. Account aus der DB für das Web-ACP) */
+export interface RightsSubject {
+  rankId: number;
+  roles: readonly Role[];
+}
+/** Gleiche Regeln wie can(): Rang laut Mindestrang, eine Zusatzrolle des Rechts, Gamedesigner bei „ab Team“ */
+export function canSubject(s: RightsSubject, key: string): boolean {
+  if (rankAllowed(key, s.rankId)) return true;
   const roles = defs.get(key)?.roles;
-  if (roles && roles.some((r) => hasRole(p, r))) return true;
+  if (roles && roles.some((r) => s.roles.includes(r))) return true;
   // ADMINLEITER: Gamedesigner (Zusatzrolle, bisher Adminrang 1) hat alle Rechte „ab Team“ wie zuvor
-  return defs.has(key) && minRankOf(key) === TEAM_THRESHOLD_ID && hasRole(p, 'gamedesign');
+  return defs.has(key) && minRankOf(key) === TEAM_THRESHOLD_ID && s.roles.includes('gamedesign');
 }
 
 /* ---------- Datenbank ---------- */

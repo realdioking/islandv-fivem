@@ -78,6 +78,15 @@ export interface UcpCharacter {
   fractionRank: number;
   created: string | null;
   lastLogin: string | null;
+  /** UCP2 17.12.2026: eigene Fahrzeuge (ohne Fraktions-/Firmenfahrzeuge) */
+  vehicles: { name: string; plate: string; inGarage: boolean; km: number }[];
+  /** UCP2: Häuser – Eigentum, Schlüssel oder Mieter */
+  houses: { id: number; relation: 'Eigentümer' | 'Schlüssel' | 'Mieter' }[];
+}
+export interface UcpWarn {
+  reason: string;
+  date: string | null;
+  active: boolean;
 }
 export interface UcpAccount {
   id: number;
@@ -87,6 +96,9 @@ export interface UcpAccount {
   roles: string[];
   warns: number;
   maxCharacters: number;
+  /** UCP2: Sperre – null = keine; until null = dauerhaft */
+  ban: { until: string | null } | null;
+  warnList: UcpWarn[];
 }
 
 const ROLE_LABELS: Readonly<Record<string, string>> = { gamedesign: 'Gamedesigner', eventver: 'Eventverwaltung', teamver: 'Teamverwaltung', frakver: 'Fraktionsverwaltung' };
@@ -98,8 +110,8 @@ export async function accountIdByDiscord(q: Queryable, discordId: string): Promi
 }
 
 export async function loadUcp(q: Queryable, accountId: number): Promise<{ account: UcpAccount; characters: UcpCharacter[] } | null> {
-  const accSql = (extra: string) => `SELECT \`id\`, \`username\`, \`regDate\`, \`adminLevel\`, \`warns\`, \`maxCharacters\`${extra} FROM \`account\` WHERE \`id\` = ? LIMIT 1`;
-  type A = { id: number; username: string; regDate: string | null; adminLevel: number; warns: number; maxCharacters: number; teamver: number | null; frakver: number | null; adminRankId?: number | null };
+  const accSql = (extra: string) => `SELECT \`id\`, \`username\`, \`regDate\`, \`adminLevel\`, \`warns\`, \`maxCharacters\`, \`teamver\`, \`frakver\`, \`banned\`, \`timeban\`${extra} FROM \`account\` WHERE \`id\` = ? LIMIT 1`;
+  type A = { id: number; username: string; regDate: string | null; adminLevel: number; warns: number; maxCharacters: number; teamver: number | null; frakver: number | null; banned: number | null; timeban: string | Date | null; adminRankId?: number | null };
   const acc = (
     await q.query<A>(accSql(', `adminRankId`'), [accountId]).catch((e: { code?: string }) => {
       if (e?.code !== 'ER_BAD_FIELD_ERROR') throw e;
@@ -123,8 +135,49 @@ export async function loadUcp(q: Queryable, accountId: number): Promise<{ accoun
       'FROM `characters` c LEFT JOIN `fraction` f ON f.`id` = c.`fractionID` WHERE c.`account_id` = ? ORDER BY c.`id`',
     [accountId],
   );
+  // UCP2 17.12.2026: Fahrzeuge, Häuser, Verwarnungen, Sperre (nur lesen; fehlende Tabellen → leer)
+  const ids = chars.map((c) => Number(c.id));
+  const inIds = ids.length ? ids.map(() => '?').join(', ') : 'NULL';
+  const vehicles = ids.length
+    ? await optional(
+        q.query<{ owner: number; name: string | null; plate: string | null; inGarage: number; km: number }>(
+          'SELECT cv.`ownerCharacterID` AS `owner`, COALESCE(v.`displayName`, v.`vehicleName`) AS `name`, cv.`numberPlate` AS `plate`, cv.`inGarage`, cv.`km` ' +
+            `FROM \`character_vehicles\` cv LEFT JOIN \`vehicles\` v ON v.\`id\` = cv.\`vehicleID\` WHERE cv.\`ownerCharacterID\` IN (${inIds}) AND COALESCE(cv.\`fractionID\`, 0) = 0 AND COALESCE(cv.\`businessID\`, 0) = 0 ORDER BY cv.\`id\``,
+          ids,
+        ),
+      )
+    : [];
+  const houseRows = ids.length
+    ? await optional(
+        q.query<{ who: number; id: number; rel: string }>(
+          `SELECT \`ownerCharacterID\` AS \`who\`, \`id\`, 'Eigentümer' AS \`rel\` FROM \`house\` WHERE \`ownerCharacterID\` IN (${inIds}) AND \`disabled\` = 0 ` +
+            `UNION ALL SELECT \`characterID\`, \`houseID\`, 'Schlüssel' FROM \`house_key\` WHERE \`characterID\` IN (${inIds}) ` +
+            `UNION ALL SELECT \`characterID\`, \`houseID\`, 'Mieter' FROM \`house_renter\` WHERE \`characterID\` IN (${inIds})`,
+          [...ids, ...ids, ...ids],
+        ),
+      )
+    : [];
+  const warnList = await optional(
+    q.query<{ reason: string; created_at: string | Date | null; revoked_at: string | Date | null }>(
+      'SELECT `reason`, `created_at`, `revoked_at` FROM `account_warn` WHERE `account_id` = ? ORDER BY `created_at` DESC LIMIT 50',
+      [accountId],
+    ),
+  );
+  const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
+  const banUntil = acc.timeban ? new Date(acc.timeban) : null;
+  const ban = Number(acc.banned) === 1 ? { until: null } : banUntil && banUntil.getTime() > Date.now() ? { until: banUntil.toISOString() } : null;
   return {
-    account: { id: Number(acc.id), name: String(acc.username), registered: acc.regDate ?? null, rank, roles, warns: Number(acc.warns) || 0, maxCharacters: Number(acc.maxCharacters) || 1 },
+    account: {
+      id: Number(acc.id),
+      name: String(acc.username),
+      registered: acc.regDate ?? null,
+      rank,
+      roles,
+      warns: Number(acc.warns) || 0,
+      maxCharacters: Number(acc.maxCharacters) || 1,
+      ban,
+      warnList: warnList.map((w) => ({ reason: String(w.reason ?? ''), date: iso(w.created_at), active: !w.revoked_at })),
+    },
     characters: chars.map((c) => ({
       id: Number(c.id),
       name: `${c.firstname} ${c.lastname}`,
@@ -135,6 +188,8 @@ export async function loadUcp(q: Queryable, accountId: number): Promise<{ accoun
       fractionRank: Number(c.fracRank) || 0,
       created: c.createdDate ?? null,
       lastLogin: c.lastLogin ?? null,
+      vehicles: vehicles.filter((v) => Number(v.owner) === Number(c.id)).map((v) => ({ name: String(v.name ?? 'Fahrzeug'), plate: String(v.plate ?? ''), inGarage: Number(v.inGarage) === 1, km: Math.round(Number(v.km) || 0) })),
+      houses: houseRows.filter((h) => Number(h.who) === Number(c.id)).map((h) => ({ id: Number(h.id), relation: h.rel as 'Eigentümer' | 'Schlüssel' | 'Mieter' })),
     })),
   };
 }

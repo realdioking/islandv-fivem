@@ -7,6 +7,7 @@ import { can, defineRights } from '../core/rights';
 import { allSettings, currentValue, isOverridden, setSetting, type SettingSpec, type SettingValue } from '../core/server-settings';
 import { arg } from '../../shared/validation';
 import { logAdmin } from './log';
+import { actorOfPlayer, canActor, logActor, type AdminActor } from './actor';
 import { buildToolCommand, toolsByCategory } from './settings-tools';
 import { handleChat } from '../chat/chat';
 import { characterOf } from '../character/character';
@@ -72,16 +73,24 @@ export function panelData(): string {
 
 /** Wert setzen (raw null = Standard). Liefert Fehlertext oder null. */
 export async function changeSetting(p: IvPlayer, key: string, raw: string | null): Promise<string | null> {
-  if (!can(p, R.settings)) return 'Dazu fehlt dir das Recht.';
-  const res = await setSetting(db(), key, raw, p.accountId ?? 0);
+  return changeSettingAs(actorOfPlayer(p), key, raw);
+}
+
+/** ACP 17.12.2026: gleiche Prüfung und Protokollierung für Spieler (/settings) und Web-ACP */
+export async function changeSettingAs(a: AdminActor, key: string, raw: string | null): Promise<string | null> {
+  if (!canActor(a, R.settings)) return 'Dazu fehlt dir das Recht.';
+  const res = await setSetting(db(), key, raw, a.accountId);
   if ('error' in res) return res.error;
   if (res.before === res.after) return null;
-  logAdmin(p, 'Einstellungen', `${p.accountName ?? `Spieler ${p.id}`} hat „${key}“ von ${text(res.before)} auf ${text(res.after)} gesetzt${raw === null ? ' (Standard)' : ''}.`, true, {
+  logActor(a, 'Einstellungen', `${a.name}${a.player ? '' : ' (ACP)'} hat „${key}“ von ${text(res.before)} auf ${text(res.after)} gesetzt${raw === null ? ' (Standard)' : ''}.`, true, {
     before: res.before,
     after: res.after,
   });
   return null;
 }
+
+/** ACP: Recht für /settings (für die Brücke) */
+export const SETTINGS_RIGHT = R.settings;
 
 export function registerSettingsPanel(): void {
   command('/settings', ({ p }) => {

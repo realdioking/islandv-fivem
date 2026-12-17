@@ -21,12 +21,14 @@ import {
   seasonFor,
   type WebConfig,
 } from './core';
+import { acpHeaders, acpSecretValid } from '../core/acp-sign';
 
 /**
  * WEBSITE 17.12.2026 (ADR-048): HTTP-Handler des Website-Backends.
  * - /api/site, /api/rules, /api/team, /api/stats, /api/server: öffentlich, nur lesend, kurz zwischengespeichert
  * - /auth/discord → /auth/callback: Discord-Login (OAuth2, nur Scope identify, state gegen CSRF), /auth/logout (POST)
  * - /api/me: UCP-Daten des angemeldeten Accounts
+ * - /api/acp/…: Web-ACP; leitet signiert an den Spielserver weiter (ADR-049), der prüft Rechte und führt aus
  * - alles andere: gebautes Frontend (web/dist), unbekannte Seiten → index.html (Vue-Router)
  */
 
@@ -51,6 +53,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
   const secure = d.config.publicUrl.startsWith('https://');
   const authLimit = new RateLimit(20, 60_000, now);
   const apiLimit = new RateLimit(240, 60_000, now);
+  const acpLimit = new RateLimit(60, 60_000, now);
   const cache = new Map<string, { until: number; value: unknown }>();
   const cached = async <T>(key: string, load: () => Promise<T>): Promise<T> => {
     const c = cache.get(key);
@@ -70,6 +73,29 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
     res.end();
   };
   const ipOf = (req: IncomingMessage) => req.socket.remoteAddress ?? '?';
+  const foreignOrigin = (req: IncomingMessage) => {
+    const origin = req.headers.origin;
+    return !!origin && origin !== d.config.publicUrl && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  };
+  /** ACP: Anfrage signiert an den Spielserver; Antwort (Status + JSON) unverändert zurück */
+  const callGame = async (path: string, payload: Record<string, unknown>): Promise<{ status: number; data: unknown }> => {
+    const body = JSON.stringify(payload);
+    const full = `/acp/${path}`;
+    try {
+      const r = await d.fetch(`${d.config.fivemUrl}/${d.config.gameResource}${full}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...acpHeaders(d.config.acpSecret, full, body, now()) },
+        body,
+        signal: AbortSignal.timeout(8000),
+      });
+      const data: unknown = await r.json().catch(() => ({}));
+      if (r.status === 401) return { status: 502, data: { error: 'Spielserver lehnt das ACP ab (Geheimnis prüfen).' } };
+      if (r.status === 404 && !(data && typeof data === 'object' && 'error' in data)) return { status: 503, data: { error: 'ACP im Spielserver nicht aktiv.' } };
+      return { status: r.status, data };
+    } catch {
+      return { status: 503, data: { error: 'Spielserver nicht erreichbar. Das ACP funktioniert nur, wenn der Server läuft.' } };
+    }
+  };
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -141,8 +167,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
     }
     if (path === '/auth/logout') {
       if (method !== 'POST') return json(res, 405, { error: 'Nur POST' });
-      const origin = req.headers.origin;
-      if (origin && origin !== d.config.publicUrl && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return json(res, 403, { error: 'Fremde Herkunft' });
+      if (foreignOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
       d.sessions.delete(cookies.get(SESSION_COOKIE));
       return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(SESSION_COOKIE, '', { maxAge: 0, secure }) });
     }
@@ -155,6 +180,34 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
         return json(res, 401, { error: 'Account nicht gefunden' });
       }
       return json(res, 200, { discord: { name: s.discordName, avatar: s.avatar }, ...data });
+    }
+    // ---------- ACP (über den Spielserver) ----------
+    if (path.startsWith('/api/acp/')) {
+      const s = d.sessions.get(cookies.get(SESSION_COOKIE));
+      if (!s) return json(res, 401, { error: 'Nicht angemeldet' });
+      if (!acpSecretValid(d.config.acpSecret)) return json(res, 503, { error: 'ACP ist noch nicht eingerichtet (islandv_acp_secret).' });
+      if (!acpLimit.take(`acc:${s.accountId}`)) return json(res, 429, { error: 'Zu viele Anfragen – bitte kurz warten.' });
+      const sub = path.slice('/api/acp/'.length);
+      if (method === 'GET' && (sub === 'me' || sub === 'settings')) {
+        const r = await callGame(sub, { accountId: s.accountId });
+        return json(res, r.status, r.data);
+      }
+      if (method === 'POST' && sub === 'settings') {
+        if (foreignOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
+        if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return json(res, 415, { error: 'Nur JSON' });
+        const raw = await readBody(req, 8 * 1024);
+        let b: Record<string, unknown> | null = null;
+        try {
+          const p: unknown = raw === null ? null : JSON.parse(raw);
+          if (p && typeof p === 'object' && !Array.isArray(p)) b = p as Record<string, unknown>;
+        } catch {
+          b = null;
+        }
+        if (!b) return json(res, 400, { error: 'Ungültige Eingabe.' });
+        const r = await callGame('settings/set', { accountId: s.accountId, key: b.key, value: b.value ?? null });
+        return json(res, r.status, r.data);
+      }
+      return json(res, 404, { error: 'Nicht gefunden' });
     }
     if (path.startsWith('/api/') || path.startsWith('/auth/')) return json(res, 404, { error: 'Nicht gefunden' });
 
@@ -177,6 +230,29 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       else res.end();
     });
   };
+}
+
+/** Request-Body mit Obergrenze lesen (zu groß → null) */
+function readBody(req: IncomingMessage, max: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    const finish = (v: string | null) => {
+      if (done) return;
+      done = true;
+      resolve(v);
+    };
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > max) {
+        finish(null);
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => finish(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', () => finish(null));
+  });
 }
 
 function isFile(p: string): boolean {

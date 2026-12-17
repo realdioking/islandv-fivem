@@ -22,6 +22,10 @@ export interface WebConfig {
   discordClientSecret: string;
   /** Feiertags-Design: auto (nach Datum), aus, oder fest halloween / weihnachten / ostern (zum Testen) */
   season: SeasonMode;
+  /** ACP: gemeinsames Geheimnis mit dem Spielserver (islandv_acp_secret, ≥ 32 Zeichen; leer = ACP aus) */
+  acpSecret: string;
+  /** Name der Spielserver-Ressource für die ACP-Brücke (/<ressource>/acp/…) */
+  gameResource: string;
 }
 
 export type Season = 'halloween' | 'weihnachten' | 'ostern';
@@ -42,6 +46,8 @@ export function loadWebConfig(get: (k: string, d: string) => string, staticDefau
     discordInvite: str(get, 'islandv_web_discord_invite'),
     discordClientId: str(get, 'islandv_discord_client_id'),
     discordClientSecret: str(get, 'islandv_discord_client_secret'),
+    acpSecret: str(get, 'islandv_acp_secret'),
+    gameResource: /^[a-z0-9_-]{1,64}$/i.test(str(get, 'islandv_web_resource', 'islandv')) ? str(get, 'islandv_web_resource', 'islandv') : 'islandv',
     season: SEASON_MODES.find((m) => m === str(get, 'islandv_web_season', 'auto').toLowerCase()) ?? 'auto',
   };
 }

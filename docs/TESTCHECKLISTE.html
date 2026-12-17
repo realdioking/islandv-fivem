@@ -1347,9 +1347,20 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="vepfst"><input type="checkbox"><span class="box"></span><span class="txt">Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI &lt;öffentliche URL&gt;/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion</span></label>
 <label class="item" data-id="1d0swz8"><input type="checkbox"><span class="box"></span><span class="txt">Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login</span></label>
 <label class="item" data-id="zlkhvx"><input type="checkbox"><span class="box"></span><span class="txt">Handy-Ansicht: Menü über ☰, alle Abschnitte lesbar</span></label>
+<label class="item" data-id="1w8cku4"><input type="checkbox"><span class="box"></span><span class="txt">UCP: je Charakter Fahrzeuge (Kennzeichen, Garage/unterwegs, km) und Häuser (Eigentümer/Schlüssel/Mieter); Verwarnungen mit Datum (aufgehobene blass); gesperrter Account zeigt Hinweis mit Datum</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="89"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="89"><summary><span class="st">89. Web-ACP über den Spielserver (17.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="drofq0"><input type="checkbox"><span class="box"></span><span class="txt"><code>islandv_acp_secret</code> (gleicher Wert, mind. 32 Zeichen) in der secrets.cfg; FXServer neu starten → Konsole „ACP-Brücke aktiv“; Website neu starten</span></label>
+<label class="item" data-id="1gds8dm"><input type="checkbox"><span class="box"></span><span class="txt">Ohne Login: /acp zeigt „Zum Login“; mit Login ohne Recht: Hinweis „fehlen dir die Rechte“</span></label>
+<label class="item" data-id="xek09u"><input type="checkbox"><span class="box"></span><span class="txt">Projektleiter: /acp zeigt dieselben Bereiche und Kategorien wie /settings; Suche findet Einstellungen</span></label>
+<label class="item" data-id="16jozfl"><input type="checkbox"><span class="box"></span><span class="txt">Wert ändern → „Gespeichert – gilt ab sofort“; ingame /settings zeigt sofort den neuen Wert; Admin-Log/Webhook: „… (ACP) hat …“</span></label>
+<label class="item" data-id="19dqeyx"><input type="checkbox"><span class="box"></span><span class="txt">Ungültiger Wert (außerhalb der Grenzen) → Fehlermeldung, nichts geändert; „Standard“ setzt zurück</span></label>
+<label class="item" data-id="1xbta76"><input type="checkbox"><span class="box"></span><span class="txt">Spielserver aus → ACP meldet „Spielserver nicht erreichbar“; falsches Geheimnis → „Geheimnis prüfen“, FXServer-Log „ACP-Anfrage abgelehnt“</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="90"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

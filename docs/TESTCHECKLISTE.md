@@ -1208,6 +1208,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI <öffentliche URL>/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion
 - [ ] Discord-Konto ohne IslandV-Account → Hinweis „noch keinen IslandV-Account“; Abmelden → UCP fragt wieder nach Login
 - [ ] Handy-Ansicht: Menü über ☰, alle Abschnitte lesbar
+- [ ] UCP: je Charakter Fahrzeuge (Kennzeichen, Garage/unterwegs, km) und Häuser (Eigentümer/Schlüssel/Mieter); Verwarnungen mit Datum (aufgehobene blass); gesperrter Account zeigt Hinweis mit Datum
+
+## 89. Web-ACP über den Spielserver (17.12.2026)
+
+- [ ] `islandv_acp_secret` (gleicher Wert, mind. 32 Zeichen) in der secrets.cfg; FXServer neu starten → Konsole „ACP-Brücke aktiv“; Website neu starten
+- [ ] Ohne Login: /acp zeigt „Zum Login“; mit Login ohne Recht: Hinweis „fehlen dir die Rechte“
+- [ ] Projektleiter: /acp zeigt dieselben Bereiche und Kategorien wie /settings; Suche findet Einstellungen
+- [ ] Wert ändern → „Gespeichert – gilt ab sofort“; ingame /settings zeigt sofort den neuen Wert; Admin-Log/Webhook: „… (ACP) hat …“
+- [ ] Ungültiger Wert (außerhalb der Grenzen) → Fehlermeldung, nichts geändert; „Standard“ setzt zurück
+- [ ] Spielserver aus → ACP meldet „Spielserver nicht erreichbar“; falsches Geheimnis → „Geheimnis prüfen“, FXServer-Log „ACP-Anfrage abgelehnt“
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

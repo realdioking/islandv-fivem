@@ -175,6 +175,7 @@ import { registerLaptopDutyTime } from './laptop/duty-time';
 import { registerServiceLog } from './fraction/service-log';
 import { registerLaptopServiceLog } from './laptop/service-log';
 import { registerUploads } from './uploads/uploads'; // 14.12.2026 UPLOAD
+import { registerAcpBridge } from './acp/bridge'; // 17.12.2026 ACP
 import { registerLaptopDefcon } from './fraction/defcon'; // 14.12.2026 DEFCON per Laptop
 import { loadLaunderingPoints, registerLaundering } from './economy/laundering'; // 13.12.2026 CRIME2
 import { loadSmuggling, registerSmuggling } from './economy/smuggling'; // 13.12.2026 CRIME2
@@ -502,6 +503,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'service-log', register: () => registerServiceLog() }, // 14.12.2026 LAPSTAFF: Dienstprotokoll – tägliches Aufräumen (V094)
   { name: 'laptop-service-log', register: () => registerLaptopServiceLog() }, // 14.12.2026 LAPSTAFF: Verwaltung → „Protokoll“
   { name: 'uploads', register: () => registerUploads() }, // 14.12.2026 UPLOAD: Bild-Upload vom PC (HTTP /islandv/img/, upload_image, /bildloeschen, nächtliches Aufräumen)
+  { name: 'acp-bridge', register: () => registerAcpBridge() }, // 17.12.2026 ACP: Web-ACP → Spielserver (signiert, ADR-049)
   { name: 'laundering', register: () => registerLaundering() }, // 13.12.2026 CRIME2: Schwarzgeld, /waschen, /waschadmin
   { name: 'crash-events', register: () => registerCrashEvents() },
   { name: 'evidence-transport', register: () => registerEvidenceTransport() }, // CRASH 15.12.2026: Asservaten-LKW // CRASH 15.12.2026: MAZ/Heli-Absturz, Militärkiste, /absturzadmin

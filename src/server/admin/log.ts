@@ -67,15 +67,31 @@ export function flushAdminWebhook(): void {
  * Phase 1c: zusätzlich Rang, Ort/Dimension, Ziel-Account und Vorher/Nachher (V016) sowie Discord-Webhook `admin`.
  */
 export function logAdmin(p: IvPlayer, type: string, text: string, sendText = false, detail: AdminLogDetail = {}): void {
-  const place = placeOf(p);
-  const rank = adminLevel(p);
+  writeAdminLog({ accountId: p.accountId ?? -1, name: p.accountName ?? '?', rank: adminLevel(p), place: placeOf(p), self: p }, type, text, sendText, detail);
+}
+
+/** ACP 17.12.2026: Admin-Log für Aktionen ohne Spielfigur (Web-ACP); Ort bleibt leer, Herkunft steht im Text */
+export function logAdminAccount(acc: { accountId: number; name: string; adminLevel: number }, type: string, text: string, sendText = false, detail: AdminLogDetail = {}): void {
+  writeAdminLog({ accountId: acc.accountId, name: acc.name, rank: acc.adminLevel, place: { x: null, y: null, z: null, dimension: null }, self: null }, type, text, sendText, detail);
+}
+
+interface LogActor {
+  accountId: number;
+  name: string;
+  rank: number;
+  place: { x: number | null; y: number | null; z: number | null; dimension: number | null };
+  self: IvPlayer | null;
+}
+function writeAdminLog(a: LogActor, type: string, text: string, sendText: boolean, detail: AdminLogDetail): void {
+  const place = a.place;
+  const rank = a.rank;
   const before = valueText(detail.before);
   const after = valueText(detail.after);
   fire(
     'INSERT INTO `log_admin` (`accID`, `type`, `text`, `admin_rank`, `target_account`, `x`, `y`, `z`, `dimension`, `before_value`, `after_value`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [p.accountId ?? -1, type, text, rank, detail.targetAccount ?? null, place.x, place.y, place.z, place.dimension, before, after],
+    [a.accountId, type, text, rank, detail.targetAccount ?? null, place.x, place.y, place.z, place.dimension, before, after],
   );
-  const lines = [text, `Admin: ${p.accountName ?? '?'} (Acc ${p.accountId ?? '?'}, Rang ${rank})`];
+  const lines = [text, `Admin: ${a.name} (Acc ${a.accountId}, Rang ${rank})`];
   if (detail.targetAccount) lines.push(`Ziel-Account: ${detail.targetAccount}`);
   if (place.x !== null) lines.push(`Ort: ${place.x}, ${place.y}, ${place.z} · Dimension ${place.dimension}`);
   if (before !== null) lines.push(`Vorher: ${before.slice(0, 300)}`);
@@ -83,7 +99,7 @@ export function logAdmin(p: IvPlayer, type: string, text: string, sendText = fal
   queueWebhook({ title: type, description: lines.join('\n').slice(0, 4000), color: '15105570' });
   if (!sendText) return;
   for (const c of characters.values()) {
-    if (adminLevel(c.player) >= 6 && c.player !== p && c.showAdminMSG) notify(c.player, 'yellow', 'Admin', text);
+    if (adminLevel(c.player) >= 6 && c.player !== a.self && c.showAdminMSG) notify(c.player, 'yellow', 'Admin', text);
   }
 }
 

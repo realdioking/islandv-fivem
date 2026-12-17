@@ -5880,6 +5880,51 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "zlkhvx",
        "text": "Handy-Ansicht: Menü über ☰, alle Abschnitte lesbar",
        "done": false
+      },
+      {
+       "id": "1w8cku4",
+       "text": "UCP: je Charakter Fahrzeuge (Kennzeichen, Garage/unterwegs, km) und Häuser (Eigentümer/Schlüssel/Mieter); Verwarnungen mit Datum (aufgehobene blass); gesperrter Account zeigt Hinweis mit Datum",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "89. Web-ACP über den Spielserver (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "drofq0",
+       "text": "`islandv_acp_secret` (gleicher Wert, mind. 32 Zeichen) in der secrets.cfg; FXServer neu starten → Konsole „ACP-Brücke aktiv“; Website neu starten",
+       "done": false
+      },
+      {
+       "id": "1gds8dm",
+       "text": "Ohne Login: /acp zeigt „Zum Login“; mit Login ohne Recht: Hinweis „fehlen dir die Rechte“",
+       "done": false
+      },
+      {
+       "id": "xek09u",
+       "text": "Projektleiter: /acp zeigt dieselben Bereiche und Kategorien wie /settings; Suche findet Einstellungen",
+       "done": false
+      },
+      {
+       "id": "16jozfl",
+       "text": "Wert ändern → „Gespeichert – gilt ab sofort“; ingame /settings zeigt sofort den neuen Wert; Admin-Log/Webhook: „… (ACP) hat …“",
+       "done": false
+      },
+      {
+       "id": "19dqeyx",
+       "text": "Ungültiger Wert (außerhalb der Grenzen) → Fehlermeldung, nichts geändert; „Standard“ setzt zurück",
+       "done": false
+      },
+      {
+       "id": "1xbta76",
+       "text": "Spielserver aus → ACP meldet „Spielserver nicht erreichbar“; falsches Geheimnis → „Geheimnis prüfen“, FXServer-Log „ACP-Anfrage abgelehnt“",
+       "done": false
       }
      ]
     }

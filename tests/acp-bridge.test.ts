@@ -1,0 +1,149 @@
+import { createServer, type Server } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Queryable, Row, SqlParam } from '../src/server/core/db';
+
+/** ACP 17.12.2026 (ADR-049): Signatur, Spielserver-Brücke und Weiterleitung durch das Website-Backend. */
+const g = globalThis as Record<string, unknown>;
+Object.assign(g, {
+  on: () => undefined,
+  onNet: () => undefined,
+  emitNet: () => undefined,
+  GetConvar: (_n: string, fb: string) => fb,
+  GetPlayerName: (src: string) => 'Spieler' + src,
+  source: 0,
+});
+
+const SECRET = 'x'.repeat(40);
+const executed: { sql: string; params: readonly SqlParam[] }[] = [];
+const accounts: Record<number, { username: string; adminLevel: number; adminRankId: number | null; banned: number; timeban: string | null; roles: string | null }> = {
+  1: { username: 'Chef', adminLevel: 8, adminRankId: 8, banned: 0, timeban: null, roles: null },
+  2: { username: 'Supporter', adminLevel: 3, adminRankId: 3, banned: 0, timeban: null, roles: null },
+  3: { username: 'Gesperrt', adminLevel: 8, adminRankId: 8, banned: 1, timeban: null, roles: null },
+};
+const fakeDb: Queryable = {
+  async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
+    if (sql.includes('FROM `account` a LEFT JOIN `account_roles`')) {
+      const a = accounts[Number(p[0])];
+      return (a ? [{ id: Number(p[0]), ...a, teamver: 0, frakver: 0 }] : []) as unknown as T[];
+    }
+    return [];
+  },
+  async execute(sql: string, params: readonly SqlParam[] = []) {
+    executed.push({ sql, params });
+    return { affectedRows: 1, insertId: 0 };
+  },
+};
+
+let sign: typeof import('../src/server/core/acp-sign');
+let bridge: typeof import('../src/server/acp/bridge');
+let settings: typeof import('../src/server/core/server-settings');
+let http: typeof import('../src/server/core/http');
+let deps: import('../src/server/acp/bridge').AcpDeps;
+let t = 1_800_000_000_000;
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const dbm = await import('../src/server/core/db');
+  dbm.setDb(fakeDb as unknown as import('../src/server/core/db').Database);
+  sign = await import('../src/server/core/acp-sign');
+  settings = await import('../src/server/core/server-settings');
+  http = await import('../src/server/core/http');
+  settings.defineSetting({ key: 'acptest.wert', label: 'Testwert', category: 'Test', type: 'int', default: 5, min: 0, max: 10 });
+  bridge = await import('../src/server/acp/bridge');
+  deps = { secret: SECRET, q: () => fakeDb, now: () => t, guard: new sign.NonceGuard() };
+});
+
+const signed = (path: string, payload: unknown, secret = SECRET, at = t) => {
+  const body = JSON.stringify(payload);
+  return { method: 'POST', path, body, headers: sign.acpHeaders(secret, path, body, at), address: '1.2.3.4' };
+};
+const parse = (r: { body?: string | Buffer }) => JSON.parse(String(r.body)) as Record<string, unknown>;
+
+describe('ACP-Signatur', () => {
+  it('gültig einmal, Wiederholung, falsches Geheimnis, abgelaufen, manipulierter Body', () => {
+    const guard = new sign.NonceGuard();
+    const h = sign.acpHeaders(SECRET, '/acp/me', '{"a":1}', t);
+    expect(sign.verifyAcp(SECRET, h, '/acp/me', '{"a":1}', t, guard)).toBeNull();
+    expect(sign.verifyAcp(SECRET, h, '/acp/me', '{"a":1}', t, guard)).toBe('Wiederholung');
+    expect(sign.verifyAcp(SECRET, sign.acpHeaders('y'.repeat(40), '/acp/me', '{}', t), '/acp/me', '{}', t, guard)).toBe('Signatur falsch');
+    expect(sign.verifyAcp(SECRET, sign.acpHeaders(SECRET, '/acp/me', '{}', t - 120_000), '/acp/me', '{}', t, guard)).toBe('Zeitstempel abgelaufen');
+    expect(sign.verifyAcp(SECRET, sign.acpHeaders(SECRET, '/acp/me', '{"a":1}', t), '/acp/me', '{"a":2}', t, guard)).toBe('Signatur falsch');
+    expect(sign.verifyAcp('kurz', h, '/acp/me', '{"a":1}', t, guard)).toBe('kein Geheimnis');
+    expect(sign.verifyAcp(SECRET, {}, '/acp/me', '', t, guard)).toBe('Kopfzeilen fehlen');
+  });
+});
+
+describe('ACP-Brücke im Spielserver', () => {
+  it('ohne gültige Signatur passiert nichts', async () => {
+    const r = await bridge.handleAcp(signed('/acp/settings/set', { accountId: 1, key: 'acptest.wert', value: '7' }, 'z'.repeat(40)), deps);
+    expect(r.status).toBe(401);
+    expect(settings.currentValue('acptest.wert')).toBe(5);
+  });
+  it('Rechte wie ingame: Projektleiter darf, Supporter nicht, gesperrte Accounts gar nicht', async () => {
+    expect(parse(await bridge.handleAcp(signed('/acp/me', { accountId: 1 }), deps))).toMatchObject({ name: 'Chef', rights: { settings: true } });
+    expect(parse(await bridge.handleAcp(signed('/acp/me', { accountId: 2 }), deps))).toMatchObject({ rights: { settings: false } });
+    expect((await bridge.handleAcp(signed('/acp/settings', { accountId: 2 }), deps)).status).toBe(403);
+    expect((await bridge.handleAcp(signed('/acp/me', { accountId: 3 }), deps)).status).toBe(403);
+    expect((await bridge.handleAcp(signed('/acp/me', { accountId: 99 }), deps)).status).toBe(403);
+  });
+  it('Einstellung lesen, prüfen, setzen (sofort wirksam, Admin-Log mit ACP-Vermerk) und zurücksetzen', async () => {
+    const list = parse(await bridge.handleAcp(signed('/acp/settings', { accountId: 1 }), deps)) as { categories: { name: string; settings: { key: string }[] }[] };
+    expect(list.categories.find((c) => c.name === 'Test')?.settings.map((s) => s.key)).toContain('acptest.wert');
+    const bad = await bridge.handleAcp(signed('/acp/settings/set', { accountId: 1, key: 'acptest.wert', value: '99' }), deps);
+    expect(bad.status).toBe(400);
+    expect(parse(bad).error).toContain('0–10');
+    expect((await bridge.handleAcp(signed('/acp/settings/set', { accountId: 2, key: 'acptest.wert', value: '7' }), deps)).status).toBe(400);
+    expect(settings.currentValue('acptest.wert')).toBe(5);
+    expect((await bridge.handleAcp(signed('/acp/settings/set', { accountId: 1, key: 'acptest.wert', value: '7' }), deps)).status).toBe(200);
+    expect(settings.currentValue('acptest.wert')).toBe(7);
+    const logRow = executed.find((e) => e.sql.startsWith('INSERT INTO `log_admin`'));
+    expect(String(logRow?.params[2])).toContain('Chef (ACP) hat „acptest.wert“ von 5 auf 7');
+    expect(logRow?.params[0]).toBe(1);
+    expect((await bridge.handleAcp(signed('/acp/settings/set', { accountId: 1, key: 'acptest.wert', value: null }), deps)).status).toBe(200);
+    expect(settings.currentValue('acptest.wert')).toBe(5);
+  });
+  it('HTTP-Verteiler: POST nur für freigegebene Routen, Body-Grenze', async () => {
+    http.resetHttpRoutes();
+    http.registerHttpRoute('/img/', () => ({ status: 200, body: 'bild' }));
+    http.registerHttpRoute('/acp/', (req) => bridge.handleAcp(req, deps), { post: true });
+    expect((await http.dispatchHttp({ method: 'POST', path: '/img/a.jpg', body: '' })).status).toBe(405);
+    expect((await http.dispatchHttp({ method: 'GET', path: '/acp/me' })).status).toBe(405);
+    expect((await http.dispatchHttp({ method: 'POST', path: '/acp/me', body: 'x'.repeat(http.MAX_POST_BODY + 1) })).status).toBe(413);
+    expect((await http.dispatchHttp(signed('/acp/me', { accountId: 1 }))).status).toBe(200);
+  });
+});
+
+describe('Website leitet das ACP signiert weiter', () => {
+  let server: Server;
+  let base = '';
+  let token = '';
+  beforeAll(async () => {
+    const web = await import('../src/server/web/server');
+    const core = await import('../src/server/web/core');
+    const config = core.loadWebConfig((k, d) => ({ islandv_acp_secret: SECRET, islandv_web_fivem_url: 'http://game' })[k] ?? d, '/nirgends');
+    const sessions = new core.SessionStore(3_600_000, () => t);
+    token = sessions.create({ accountId: 1, discordId: '1', discordName: 'Chef', avatar: null });
+    // „Spielserver“: ruft die echte Brücke mit dem, was die Website schickt
+    const gameFetch = async (url: string, init: { headers: Record<string, string>; body: string }) => {
+      const path = new URL(url).pathname.replace(/^\/islandv/, '');
+      const r = await bridge.handleAcp({ method: 'POST', path, headers: init.headers, body: init.body }, deps);
+      return { status: r.status, ok: r.status < 300, json: async () => JSON.parse(String(r.body)) };
+    };
+    server = createServer(web.createWebHandler({ config, db: fakeDb, sessions, fetch: gameFetch as never, now: () => t }));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const a = server.address();
+    base = `http://127.0.0.1:${typeof a === 'object' && a ? a.port : 0}`;
+  });
+  afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+  it('ohne Anmeldung 401, mit Anmeldung Daten vom Spielserver; Änderung nur per POST mit JSON und eigener Herkunft', async () => {
+    expect((await fetch(base + '/api/acp/me')).status).toBe(401);
+    const cookie = `iv_session=${token}`;
+    expect(await (await fetch(base + '/api/acp/me', { headers: { cookie } })).json()).toMatchObject({ name: 'Chef', rights: { settings: true } });
+    const post = (body: string, headers: Record<string, string> = {}) => fetch(base + '/api/acp/settings', { method: 'POST', headers: { cookie, 'content-type': 'application/json', ...headers }, body });
+    expect((await post('{"key":"acptest.wert","value":"8"}', { origin: 'https://boese.example' })).status).toBe(403);
+    expect((await post('key=acptest.wert', { 'content-type': 'application/x-www-form-urlencoded' })).status).toBe(415);
+    expect((await post('{"key":"acptest.wert","value":"8"}')).status).toBe(200);
+    expect(settings.currentValue('acptest.wert')).toBe(8);
+  });
+});
