@@ -752,6 +752,6 @@ User ändern können sowie Business, Fahrzeuge, Fraktionen – anhand des Rechts
   Nummern wie „I-3.2“ entstehen aus der Reihenfolge. Die Discord-Nachricht bleibt vorerst beim bisherigen Text (`auth/rules-text.ts`).
   Sobald die Website öffentlich erreichbar ist, wird sie auf einen Link zur Regelwerk-Seite mit kurzem Text und dem Knopf
   „Akzeptieren“ umgestellt (Betreiber). Danach ist rulebook.ts die einzige Quelle.
-- Website-Design nach Forum „IslandV V2“ und Spiel-UI als eigene Ebene `web/src/skin.css` (Probe, eigener Commit,
-  rücknehmbar). Aufbau der Seiten unverändert.
+- Website-Design nach Forum „IslandV V2“ und Spiel-UI als eigene Ebene `web/src/skin.css` (Betreiber hat es am 18.12.2026
+  abgenommen: „Ja, behalten“). Aufbau der Seiten unverändert.
 

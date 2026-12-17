@@ -8,14 +8,14 @@
   - Suche über alle Kategorien.
 - Offen: Die Discord-Regelwerk-Nachricht zeigt künftig nur noch einen Link zur Regelwerk-Seite mit kurzem Text, darunter weiterhin „Akzeptieren“. Umgestellt wird erst, wenn die Website über den Webhost öffentlich erreichbar ist.
 
-## 18.12.2026 – Website-Design nach Forum und Spiel-UI (Probe)
+## 18.12.2026 – Website-Design nach Forum und Spiel-UI
 
 - Geändert: Die Website übernimmt Bausteine aus dem alten Forum und der Spieloberfläche, der Aufbau bleibt gleich:
   - bläuliche Dunkeltöne des Forums
   - blaue Kopfleisten mit hellblauer Großschrift wie die Spielfenster (ACP-Kästen, UCP-Reiter, Hauptknöpfe)
   - Pfeil-Tags und Karten mit Lichtkante beim Überfahren wie im Forum
   - Kopfmenü und Fußbereich in Forumfarben
-  Zurücknehmbar in einem Schritt (web/src/skin.css).
+  Vom Betreiber abgenommen und übernommen.
 
 ## 18.12.2026 – UCP-Ausbau, Spieler werben Spieler, ACP-Verwaltung, Teamfarben
 

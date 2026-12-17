@@ -7,7 +7,7 @@
  *   #1a1b1f, Box-Titel als blaue Leiste, Pfeil-Tags #4f6c82, Titel #afc2d0 mit Schatten, Knöpfe mit Lichtkante beim Hover.
  * - Spiel-UI (ui/src/style, z. B. charselect.css): Kopfleiste #4f6c82 mit Verlauf zu 10 % Weiß, Rand rgba(0,0,0,.2),
  *   Großbuchstaben mit Laufweite in #afc2d0 und Schatten; Inhalt rgba(38,40,47,.9) mit blauen Seitenkanten.
- * Zum Zurücknehmen genügt es, diese Datei (und den Import in main.js) zu entfernen.
+ * Vom Betreiber abgenommen (18.12.2026, „Ja, behalten“) – gilt für alle weiteren Seiten.
  */
 :root {
   --bg: #1a2127;
