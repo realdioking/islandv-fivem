@@ -3,7 +3,7 @@ import { createServer, request, type Server } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Queryable } from '../src/server/core/db';
-import { authorizeUrl, discordUserFromCode, loadWebConfig, parseCookies, RateLimit, safeLink, SessionStore, staticPath, type WebConfig } from '../src/server/web/core';
+import { authorizeUrl, discordUserFromCode, easterSunday, loadWebConfig, seasonFor, parseCookies, RateLimit, safeLink, SessionStore, staticPath, type WebConfig } from '../src/server/web/core';
 import { buildTeam, parseDynamic } from '../src/server/web/data';
 import { createWebHandler } from '../src/server/web/server';
 
@@ -105,7 +105,7 @@ describe('WEBSITE: HTTP-Handler', () => {
       throw new Error('Website schreibt nicht');
     },
   };
-  const config = loadWebConfig((k, d) => ({ islandv_discord_client_id: '123456789012345678', islandv_discord_client_secret: 's'.repeat(32), islandv_web_connect: 'javascript:alert(1)' })[k] ?? d, ROOT);
+  const config = loadWebConfig((k, d) => ({ islandv_discord_client_id: '123456789012345678', islandv_discord_client_secret: 's'.repeat(32), islandv_web_connect: 'javascript:alert(1)', islandv_web_season: 'weihnachten' })[k] ?? d, ROOT);
 
   beforeAll(async () => {
     mkdirSync(join(ROOT, 'assets'), { recursive: true });
@@ -130,7 +130,7 @@ describe('WEBSITE: HTTP-Handler', () => {
 
   it('öffentliche API, Sicherheits-Header, Frontend mit SPA-Fallback', async () => {
     const site = await (await get('/api/site')).json();
-    expect(site).toEqual({ connectUrl: '', discordInvite: '', loginAvailable: true });
+    expect(site).toEqual({ connectUrl: '', discordInvite: '', loginAvailable: true, season: 'weihnachten' });
     const rules = await get('/api/rules');
     expect(rules.headers.get('x-frame-options')).toBe('DENY');
     expect(rules.headers.get('content-security-policy')).toContain("script-src 'self'");
@@ -173,5 +173,34 @@ describe('WEBSITE: HTTP-Handler', () => {
     expect((await fetch(base + '/auth/logout', { method: 'POST', headers: { cookie: session } })).status).toBe(200);
     expect((await get('/api/me', session)).status).toBe(401);
     expect(queries.every((q) => !/UPDATE|INSERT|DELETE/i.test(q))).toBe(true);
+  });
+});
+
+describe('Feiertags-Design (Website)', () => {
+  const at = (iso: string) => new Date(iso);
+  it('Ostersonntag stimmt für bekannte Jahre', () => {
+    expect(easterSunday(2024)).toEqual([3, 31]);
+    expect(easterSunday(2025)).toEqual([4, 20]);
+    expect(easterSunday(2026)).toEqual([4, 5]);
+    expect(easterSunday(2027)).toEqual([3, 28]);
+  });
+  it('Zeiträume nach deutscher Zeit', () => {
+    expect(seasonFor(at('2026-10-19T12:00:00Z'))).toBeNull();
+    expect(seasonFor(at('2026-10-19T22:30:00Z'))).toBe('halloween'); // 20.10. 00:30 in Berlin
+    expect(seasonFor(at('2026-11-01T12:00:00Z'))).toBe('halloween');
+    expect(seasonFor(at('2026-11-02T12:00:00Z'))).toBeNull();
+    expect(seasonFor(at('2026-12-01T08:00:00Z'))).toBe('weihnachten');
+    expect(seasonFor(at('2026-12-26T20:00:00Z'))).toBe('weihnachten');
+    expect(seasonFor(at('2026-12-27T08:00:00Z'))).toBeNull();
+    expect(seasonFor(at('2026-03-28T12:00:00Z'))).toBeNull(); // Samstag vor Palmsonntag
+    expect(seasonFor(at('2026-03-29T12:00:00Z'))).toBe('ostern'); // Palmsonntag
+    expect(seasonFor(at('2026-04-06T12:00:00Z'))).toBe('ostern'); // Ostermontag
+    expect(seasonFor(at('2026-04-07T12:00:00Z'))).toBeNull();
+  });
+  it('Betreiber kann abschalten oder erzwingen; ungültige Werte = auto', () => {
+    expect(seasonFor(at('2026-12-10T12:00:00Z'), 'aus')).toBeNull();
+    expect(seasonFor(at('2026-06-10T12:00:00Z'), 'ostern')).toBe('ostern');
+    expect(loadWebConfig((k, d) => ({ islandv_web_season: 'Halloween' })[k] ?? d, '/w').season).toBe('halloween');
+    expect(loadWebConfig((k, d) => ({ islandv_web_season: 'quatsch' })[k] ?? d, '/w').season).toBe('auto');
   });
 });

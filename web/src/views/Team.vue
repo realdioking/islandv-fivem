@@ -9,7 +9,7 @@
       <div v-for="g in groups" v-else :key="g.rank" class="group">
         <h2 :style="{ color: g.color || 'var(--accent-light)' }">{{ g.rank }} <span class="count">{{ g.members.length }}</span></h2>
         <div class="members">
-          <div v-for="m in g.members" :key="m" class="card member" :style="{ borderTopColor: g.color || 'var(--accent)' }">
+          <div v-for="m in g.members" :key="m" class="card hover member" :style="{ borderTopColor: g.color || 'var(--accent)' }">
             <span class="avatar" :style="{ background: g.color || 'var(--accent)' }">{{ m.slice(0, 2).toUpperCase() }}</span>
             <div>
               <strong>{{ m }}</strong>

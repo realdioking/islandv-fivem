@@ -5847,6 +5847,16 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "dzgo7",
+       "text": "Animationen: Abschnitte blenden beim Scrollen ein, Zahlen zählen hoch, Karten heben sich bei Maus; mit „Bewegung reduzieren“ (Windows: Animationen aus) bleibt alles ruhig",
+       "done": false
+      },
+      {
+       "id": "1ki2w8a",
+       "text": "Feiertags-Design: im Dezember bis 26.12. Schnee + „Frohe Weihnachten“; Vorschau mit /?saison=halloween und /?saison=ostern; mit islandv_web_season \"aus\" keine Deko",
+       "done": false
+      },
+      {
        "id": "15z3d8k",
        "text": "/regelwerk: gleich wie im Discord, Abschnitte aufklappbar; /team: Ränge mit Farbe, höchste oben, Gamedesigner extra",
        "done": false

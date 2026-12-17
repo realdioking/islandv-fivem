@@ -2,7 +2,18 @@
 import { reactive } from 'vue';
 import { getJson } from './api';
 
-const site = reactive({ connectUrl: '', discordInvite: '', loginAvailable: false, loaded: false });
+const site = reactive({ connectUrl: '', discordInvite: '', loginAvailable: false, season: null, loaded: false });
+const SEASONS = ['halloween', 'weihnachten', 'ostern'];
+
+/** Feiertags-Design: vom Backend nach Datum; ?saison=… zeigt eines zur Vorschau (nur Optik), ?saison=aus schaltet ab */
+function applySeason() {
+  const q = new URLSearchParams(location.search).get('saison');
+  if (q === 'aus') site.season = null;
+  else if (SEASONS.includes(q)) site.season = q;
+  else if (!SEASONS.includes(site.season)) site.season = null;
+  if (site.season) document.documentElement.dataset.season = site.season;
+  else delete document.documentElement.dataset.season;
+}
 const server = reactive({ online: false, players: 0, maxPlayers: 0, loaded: false });
 let started = false;
 
@@ -12,7 +23,10 @@ function start() {
   getJson('/api/site')
     .then((d) => Object.assign(site, d))
     .catch(() => undefined)
-    .finally(() => (site.loaded = true));
+    .finally(() => {
+      applySeason();
+      site.loaded = true;
+    });
   getJson('/api/server')
     .then((d) => Object.assign(server, d))
     .catch(() => undefined)

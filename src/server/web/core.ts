@@ -20,7 +20,13 @@ export interface WebConfig {
   discordInvite: string;
   discordClientId: string;
   discordClientSecret: string;
+  /** Feiertags-Design: auto (nach Datum), aus, oder fest halloween / weihnachten / ostern (zum Testen) */
+  season: SeasonMode;
 }
+
+export type Season = 'halloween' | 'weihnachten' | 'ostern';
+export type SeasonMode = 'auto' | 'aus' | Season;
+const SEASON_MODES: readonly SeasonMode[] = ['auto', 'aus', 'halloween', 'weihnachten', 'ostern'];
 
 const str = (get: (k: string, d: string) => string, k: string, d = '') => get(k, d).trim();
 
@@ -36,7 +42,35 @@ export function loadWebConfig(get: (k: string, d: string) => string, staticDefau
     discordInvite: str(get, 'islandv_web_discord_invite'),
     discordClientId: str(get, 'islandv_discord_client_id'),
     discordClientSecret: str(get, 'islandv_discord_client_secret'),
+    season: SEASON_MODES.find((m) => m === str(get, 'islandv_web_season', 'auto').toLowerCase()) ?? 'auto',
   };
+}
+
+/** Ostersonntag (gregorianisch, Anonymer Algorithmus nach Meeus/Jones/Butcher) als [Monat 1–12, Tag] */
+export function easterSunday(y: number): [number, number] {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  return [month, ((h + l - 7 * m + 114) % 31) + 1];
+}
+
+/**
+ * Feiertags-Design nach deutschem Kalenderdatum (Europe/Berlin):
+ * Halloween 20.10.–01.11., Weihnachten 01.12.–26.12., Ostern Palmsonntag bis Ostermontag.
+ */
+export function seasonFor(now: Date, mode: SeasonMode = 'auto'): Season | null {
+  if (mode === 'aus') return null;
+  if (mode !== 'auto') return mode;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: 'numeric', day: 'numeric' })
+    .formatToParts(now).map((x) => [x.type, Number(x.value)]));
+  const y = p.year, m = p.month, d = p.day;
+  if ((m === 10 && d >= 20) || (m === 11 && d === 1)) return 'halloween';
+  if (m === 12 && d <= 26) return 'weihnachten';
+  const [em, ed] = easterSunday(y);
+  const day = Date.UTC(y, m - 1, d), easter = Date.UTC(y, em - 1, ed), DAY = 86_400_000;
+  if (day >= easter - 7 * DAY && day <= easter + DAY) return 'ostern';
+  return null;
 }
 
 export const discordLoginConfigured = (c: WebConfig): boolean => /^\d{17,20}$/.test(c.discordClientId) && c.discordClientSecret.length >= 16;

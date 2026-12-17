@@ -8,6 +8,7 @@ import Regelwerk from './views/Regelwerk.vue';
 import Team from './views/Team.vue';
 import NotFound from './views/NotFound.vue';
 import './theme.css';
+import { reveal } from './motion';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -21,7 +22,7 @@ const router = createRouter({
   ],
   scrollBehavior(to, from) {
     // Abschnitte laden ihre Daten nach – beim ersten Aufruf mit #anker kurz warten, damit die Position stimmt
-    if (to.hash) return new Promise((r) => setTimeout(() => r({ el: to.hash, behavior: from.matched.length ? 'smooth' : 'auto', top: 66 }), from.matched.length ? 0 : 400));
+    if (to.hash) return new Promise((r) => setTimeout(() => r({ el: to.hash, behavior: from.matched.length ? 'smooth' : 'auto', top: 66 }), !from.matched.length ? 400 : from.path === to.path ? 0 : 320));
     return { top: 0 };
   },
 });
@@ -29,4 +30,4 @@ router.afterEach((to) => {
   document.title = to.meta.title || 'IslandV Roleplay';
 });
 
-createApp(App).use(router).mount('#app');
+createApp(App).use(router).directive('reveal', reveal).mount('#app');

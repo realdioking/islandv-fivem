@@ -1201,6 +1201,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Lokal: `npm run build:web`, dann `npm run web -- --cfg <secrets.cfg>` → http://localhost:8090 öffnet die Startseite
 - [ ] Startseite: Hero mit Serverstatus (Spielerzahl, wenn der FXServer läuft), Über uns mit echten Zahlen, Features, Rollen (Reiter klicken), FAQ aufklappbar, Mitmachen, Zugänge
+- [ ] Animationen: Abschnitte blenden beim Scrollen ein, Zahlen zählen hoch, Karten heben sich bei Maus; mit „Bewegung reduzieren“ (Windows: Animationen aus) bleibt alles ruhig
+- [ ] Feiertags-Design: im Dezember bis 26.12. Schnee + „Frohe Weihnachten“; Vorschau mit /?saison=halloween und /?saison=ostern; mit islandv_web_season "aus" keine Deko
 - [ ] /regelwerk: gleich wie im Discord, Abschnitte aufklappbar; /team: Ränge mit Farbe, höchste oben, Gamedesigner extra
 - [ ] „Jetzt spielen“ und „Discord beitreten“ erscheinen erst, wenn islandv_web_connect / islandv_web_discord_invite gesetzt sind
 - [ ] Discord-Login (islandv_discord_client_id/_secret in secrets.cfg, Redirect-URI <öffentliche URL>/auth/callback im Developer-Portal eingetragen): Anmelden → UCP zeigt Account, Rang, Zusatzrollen, Verwarnungen, Charaktere mit Geld und Fraktion

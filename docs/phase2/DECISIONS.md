@@ -603,6 +603,35 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
     „Scrollen für mehr“.
   - Kopfzeile: V-Logo links, Menü in Großbuchstaben mittig, blauer Login-Knopf rechts (führt ins UCP).
   - Der Serverstatus steht jetzt bei den Zahlen unter „Über uns“.
+- **Farben und Animationen** (Betreiber: „überall das Original-IslandV-Blau wie damals das Forum“, „mehr Animationen, moderner“):
+  - Blau aus der RageMP-Spieloberfläche (häufigste Farben dort) und dem Forum: #4f6c82 Haupt, #afc2d0 hell,
+    #4f99c3 Akzent. Eigene Blautöne und Discord-Lila sind ersetzt.
+  - `web/src/motion.js`: v-reveal mit einem gemeinsamen IntersectionObserver, kein Tick. Lichtschein auf Karten über
+    ein passives pointermove. `CountUp.vue` zählt nur echte Zahlen hoch.
+  - Reine CSS-Animationen: Hintergrund-Zoom, Lichtpunkte, Logo-Einflug und -Glühen, Knopf-Glanz, Fortschrittsleiste,
+    Seitenwechsel (Vue Transition).
+  - `prefers-reduced-motion` schaltet alle Animationen ab.
+- **Weniger nach KI-Baukasten** (Betreiber: „mach, dass es weniger aussieht wie KI“):
+  - Entfernt: Pillen-Labels mit pulsierendem Punkt, Verlaufsschrift, Lichtkegel unter der Maus, Glanz auf Knöpfen,
+    Glühen, schwebende Lichtpunkte.
+  - Features als Liste mit Trennlinien statt neun gleicher Kacheln. Kleine Radien (4 px), Karten mit blauer Oberkante
+    wie im Forum.
+  - Überschriften sachlich („Features“, „Rollen“ …) mit einem kurzen Strich darunter. Weniger Gedankenstriche im Text.
+  - Geblieben sind Einblenden beim Scrollen, Hochzählen, langsamer Hintergrund-Zoom und Seitenwechsel.
+- **Logo mit Skyline** (Betreiber): `IslandV-Frontend/.../Login/logo_beta - old.png` (540×260, nur gelesen). Der Schriftzug
+  „Open Beta“ steht frei über dem V und ist transparent ausgeschnitten, das V selbst ist unverändert. Ergebnis:
+  `logo-islandv.webp` (519×234) und `logo-islandv-small.webp`. Es gibt kein größeres Original; 519 px reicht für
+  die Anzeige (max. 380 px).
+- **Feiertags-Designs** (Betreiber: „automatisierte Feiertage … Halloween, Weihnachten, Ostern“):
+  - `seasonFor()` in `src/server/web/core.ts` rechnet mit dem deutschen Kalenderdatum (Europe/Berlin).
+  - Zeiträume: Halloween 20.10.–01.11., Weihnachten 01.12.–26.12., Ostern Palmsonntag bis Ostermontag (Osterdatum nach
+    dem gregorianischen Algorithmus). Das Ergebnis geht als `season` über `/api/site` raus.
+  - Convar `islandv_web_season`: auto (Standard), aus, halloween, weihnachten oder ostern.
+  - Die Zeiträume stehen fest im Code statt in /settings, weil die Website ohne Spielserver läuft und es nur drei feste
+    Feiertage sind. Abschalten und Erzwingen gehen über das Convar.
+  - Frontend: `data-season` am `<html>` ändert nur die Akzentfarbe und tönt den Einstieg. `SeasonDeco.vue` zeigt
+    Schnee, Fledermäuse oder Blüten und Eier, reines CSS und bei reduzierter Bewegung aus. Dazu ein Gruß über dem Logo.
+  - `?saison=…` ist nur eine Vorschau der Optik, ohne Serverwirkung.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.

@@ -18,6 +18,7 @@ import {
   SessionStore,
   staticPath,
   type DiscordUser,
+  seasonFor,
   type WebConfig,
 } from './core';
 
@@ -85,6 +86,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
         connectUrl: safeLink(d.config.connectUrl),
         discordInvite: safeLink(d.config.discordInvite, ['https:']),
         loginAvailable: discordLoginConfigured(d.config) && d.db !== null,
+        season: seasonFor(new Date(), d.config.season),
       });
     }
     if (method === 'GET' && path === '/api/rules') return json(res, 200, RULES_SECTIONS);
