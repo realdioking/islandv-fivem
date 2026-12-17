@@ -417,3 +417,44 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
 des Buttons im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“. IDs sind per Convar änderbar
 (`islandv_discord_rules_channel/_message/_role`), Standard sind die IDs oben. Der Bot-Dienst darf nur **einmal** laufen
 (ein zweiter Prozess mit demselben Token bekäme denselben Klick; der langsamere könnte ihn nicht mehr bestätigen).
+
+## ADR-045 · Discord-Rollen und -Mitgliedschaften folgen dem Spiel (17.12.2026)
+
+**Anlass (Betreiber):** Adminrang und Zusatzränge ingame → gleiche Rollen im Discord; Fraktionsrang R10+ → „Leader“;
+ehemaliges Team → „Ehrenmitglied“. Zwei weitere Discords (Team, Fraktionen): wer Team bzw. Fraktion wird, wird eingeladen
+und bekommt seine Rollen (je Fraktion eigene Rolle, Leader-Rolle, eigener Bereich); wer nicht mehr dazugehört, wird
+gekickt – außer Fraktionsverwaltung und ab Superadministrator auf dem Fraktions-Discord („sollen weiterhin
+überwachen“). „Egal ob via ACP oder ingame /settings … sollen sie auch auf den Discord-Servern sowie in der Datenbank
+alles übernehmen.“ Antworten 17.12.2026: Einreisebeamter/Eventverwaltung als Rollen anlegen; Ausnahme ab Rang 6; erst
+Probelauf; Einladung per Einmal-Link als DM.
+
+**Entscheidung:**
+- **Datenbank ist die einzige Quelle.** Der Bot-Dienst (ADR-044) gleicht alle `discord.syncSeconds` (Standard 60 s) und
+  sofort nach jedem Beitritt (Gateway-Intent GUILD_MEMBERS, in der Anwendung freigeschaltet) ab:
+  `account.adminLevel/teamver/frakver`, `account_roles`, `characters.fractionID/fracRank`, `fraction`. Damit wirkt jede
+  Änderung – Spiel, /settings, später ACP – ohne eigene Schnittstelle auf alle drei Discords. `/sf` speichert Fraktion
+  und Rang dafür jetzt sofort (vorher erst beim nächsten Speichern des Charakters) und prüft, ob die Fraktion existiert.
+- **Nur verknüpfte Nutzer, nur verwaltete Rollen:** Abgeglichen wird nur, wer per `account.discordID` mit einem Account
+  verknüpft ist, und nur die Rollen aus `discord-bot/role-sync.ts` (Ränge, Team, Zusatzrollen, Leader, Ehrenmitglied,
+  Fraktionsrollen). Entwickler, Booster, Bürger usw. und nicht verknüpfte Nutzer bleiben unangetastet; Bots und der
+  Eigentümer eines Discords werden nie geändert oder gekickt.
+- **„Ehrenmitglied“:** `discord_team_history` (V118) vermerkt jeden, den der Bot als Team sieht – ingame oder mit einer
+  Team-Rolle im Haupt-Discord (so zählen auch Teammitglieder von vor dem Bot). Nicht mehr Team → Ehrenmitglied statt
+  Teamrollen; wieder Team → Ehrenmitglied fällt weg.
+- **Fraktionsbereiche:** Rolle „<Fraktion>“, „<Fraktion> Leader“, private Kategorie (allgemein, Sprachkanal, leitung nur
+  für Leader); vorhandene Rollen/Kategorien gleichen Namens werden übernommen. `discord_fraction_map` merkt die IDs:
+  Umbenennung → Rolle/Kategorie folgen. **Der Bot löscht nie Rollen oder Kanäle** (Betreiber 17.12.2026: „löschen …
+  sollte nicht funktionieren … das gesamte System soll sicher sein“): fehlt eine Fraktion in der Datenbank, steht nur ein
+  Hinweis im Journal – ein Lesefehler darf keinen Discord leeren.
+- **Sicherungen:** Probelauf als Standard (`discord.syncLive` aus): nur Journal, nur bei geändertem Plan. Mehr als
+  max(3, 25 % der verknüpften Mitglieder) Kicks in einem Durchlauf → keine Kicks; mehr als max(5, 25 %) Mitglieder mit
+  Rollen-Entzug → kein Entzug (nur Vergabe); jeweils Warnung (z. B. leere DB-Abfrage, versehentlich zurückgesetzte Ränge).
+  Lädt der Spielstand nicht, entfällt der ganze Durchlauf. Bot legt nur fehlende Rollen an, löscht keine.
+  Einladung höchstens alle `discord.inviteDays` Tage je Nutzer und Discord (`discord_invite`).
+- **Einladung per DM:** Ein Bot kann niemanden ohne dessen Zustimmung auf einen Server setzen (nur mit OAuth-Scope
+  `guilds.join` – kommt mit dem Discord-Login der Website/UCP). Bis dahin Einmal-Link per DM; wer DMs geschlossen hat,
+  wird im Journal vermerkt.
+
+**Folgen:** Team- und Fraktions-Discord brauchen den Bot mit Administrator-Recht; IDs per Convar
+`islandv_discord_team_guild` / `islandv_discord_fraction_guild`. Fraktionen anlegen/bearbeiten/löschen ingame bzw. im ACP
+folgt als eigener Schritt (viele Systeme hängen an festen Fraktions-IDs); der Discord-Teil ist damit schon abgedeckt.

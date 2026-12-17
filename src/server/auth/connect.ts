@@ -7,6 +7,7 @@ import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
 import { registerRulesButtonCommand } from './discord-rules';
+import './discord-sync-settings'; // DISCORDSYNC 17.12.2026: Einstellungen des Bot-Abgleichs in /settings
 import { AUTH_TEXT } from './messages';
 
 /**

@@ -11,6 +11,13 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 
 
+## 17.12.2026 – Discord folgt dem Spiel
+
+- Neu: Der Discord-Bot gibt im Discord dieselben Ränge wie ingame (Supporter bis Projektleiter, Team, Teamverwaltung, Fraktionsverwaltung, Eventverwaltung, Gamedesigner). Fraktionsleitung ab Rang 10 bekommt „Leader“, ehemalige Teammitglieder „Ehrenmitglied“.
+- Neu: Team-Discord und Fraktions-Discord: Wer ins Team bzw. in eine Fraktion kommt, bekommt eine Einladung per Privatnachricht und nach dem Beitritt automatisch seine Rollen. Jede Fraktion hat einen eigenen Bereich mit Fraktions- und Leader-Rolle. Wer nicht mehr dazugehört, wird entfernt (Fraktionsverwaltung und ab Superadministrator bleiben auf dem Fraktions-Discord).
+- Neu: /settings → Discord: Abgleich scharf schalten (zuerst läuft er als Probelauf und ändert nichts), Abstand, Ausnahme-Rang, Einladungs-Abstand.
+- Geändert: /sf speichert Fraktion und Rang sofort und nimmt nur noch Fraktionen an, die es gibt.
+
 ## 17.12.2026 – Closed Alpha, Regelwerk und Startpaket
 
 - Neu: Wer im Discord unter dem Regelwerk auf „Akzeptieren“ klickt, bekommt sofort die Regelwerk-Rolle und eine kurze Bestätigung.

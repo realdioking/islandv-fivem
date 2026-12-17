@@ -1158,6 +1158,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /settings → Einsteiger: Werte ändern (z. B. Fahrzeug „keins“) wirkt beim nächsten neuen Account
 - [ ] Datenbank: `account_alpha` füllt sich mit Spieltagen
 
+## 85. Discord folgt dem Spiel (17.12.2026)
+
+- [ ] Server startet mit V118 ohne Fehler; `journalctl -u islandv-discord-bot` zeigt „PROBELAUF main-Discord …“
+- [ ] Probelauf-Liste prüfen: stimmen die geplanten Rollen (+/-) und Kicks? Keine Fremdrollen (Entwickler, Booster, Bürger) in der Liste
+- [ ] /settings → Discord → „Rollen-Abgleich scharf“ an → Einreisebeamter/Eventverwaltung werden angelegt, Rollen vergeben
+- [ ] /sa auf Supporter → innerhalb 1 min Rollen „Supporter“ + „Team“; /sa 0 → Teamrollen weg, „Ehrenmitglied“ da
+- [ ] /setfv bzw. /settv → Rolle Fraktionsverwaltung/Teamverwaltung kommt und geht
+- [ ] Charakter auf Fraktionsrang 10 → „Leader“ im Haupt-Discord; Rang 9 → Leader weg
+- [ ] Team-Discord: neues Teammitglied bekommt DM mit Einladung; nach Beitritt sofort Teamrang; /sa 0 → Kick + DM
+- [ ] Fraktions-Discord: Fraktionsbereich je Fraktion angelegt (Rolle, Leader-Rolle, Kategorie mit allgemein/Sprachkanal/leitung)
+- [ ] Fraktions-Einladung ingame → DM mit Einladung; nach Beitritt Fraktionsrolle; Uninvite → Kick (Superadministrator/Fraktionsverwaltung ohne Fraktion bleibt)
+- [ ] /sf ändert Fraktion → Discord-Rolle folgt (ohne Relog)
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

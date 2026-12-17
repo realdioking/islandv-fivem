@@ -13,7 +13,7 @@ import { toggleAduty } from '../aduty';
 import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
 import { can, defineRights, MAX_RANK } from '../../core/rights';
-import { applyDutyStatus, releaseFractionRoles } from '../../fraction/core';
+import { applyDutyStatus, fractionById, releaseFractionRoles } from '../../fraction/core';
 import { rankLevelError } from '../../fraction/recruit';
 import { announceRankChange } from '../../fraction/rank-names';
 import { memberCap, memberCapState, memberCapText } from '../../fraction/member-cap';
@@ -231,6 +231,8 @@ export function registerRightsCommands(): void {
     const fid = tryInt(check[1 + sel.used]);
     const rank = tryInt(check[2 + sel.used]);
     if (fid === null || rank === null) return notify(p, 'red', 'Syntax', sfUsage);
+    // DISCORDSYNC 17.12.2026: nur bestehende Fraktionen (0 = keine Fraktion) – der Discord-Abgleich liest die Datenbank
+    if (fid !== 0 && !fractionById(fid)) return notify(p, 'red', 'Fehler', `Fraktion ${fid} gibt es nicht.`);
     // 13.12.2026: Admins dürfen das Mindest-Visum (Rekrut 3, Staat ab Rang 1: 4, Bad ab Rang 1: 5) übersteuern – nur Hinweis
     const levelHint = rankLevelError(fid, rank, t.level, `${t.firstname} ${t.lastname}`);
     if (levelHint) notify(p, 'yellow', 'Hinweis', `${levelHint} Rang wird trotzdem gesetzt (Admin-Übersteuerung).`);
@@ -251,6 +253,9 @@ export function registerRightsCommands(): void {
     const rankChange = t.fractionId === fid && t.fracRank !== rank ? { oldRank: t.fracRank, newRank: rank } : null;
     t.fracRank = rank;
     t.fractionId = fid;
+    // DISCORDSYNC 17.12.2026 (Betreiber: „egal ob ingame oder ACP … in der Datenbank alles übernehmen“): Fraktion und Rang
+    // sofort speichern (bisher erst beim nächsten Speichern des Charakters) – der Discord-Bot gleicht aus der DB ab
+    await db().execute('UPDATE `characters` SET `fractionID` = ?, `fracRank` = ? WHERE `id` = ?', [fid, rank, t.characterId]);
     if (t.online) void hooks.fractionChanged.run(t.player); // ADMINTAG2
     // 13.12.2026: Suspendierte bleiben außer Dienst (Dienstsperre gilt auch für /sf)
     const onDuty = !isSuspended(t);

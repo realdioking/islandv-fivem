@@ -166,6 +166,12 @@ Nur die Button-Nachricht (letzter Abschnitt + Button; alternativ txAdmin-Konsole
 cd ~/fivem/data && node "../live/[islandv]/islandv/dist/discord-bot.js" post-button
 ```
 Danach `islandv_discord_rules_message` auf die erste Regelwerk-Nachricht setzen (Link in der Abweisungsmeldung).
+**Rollen-Abgleich (DISCORDSYNC, ADR-045):** Der Bot gleicht Haupt-, Team- und Fraktions-Discord mit der Datenbank ab
+(Ränge, Zusatzrollen, Leader, Ehrenmitglied, Fraktionsrollen, Einladungen per DM, Kicks). Standard ist der Probelauf –
+im Journal steht „PROBELAUF … würde ändern“. Scharf schalten: ingame /settings → Discord. Team- und Fraktions-Discord per
+Convar `islandv_discord_team_guild` / `islandv_discord_fraction_guild` (Bot muss dort mit Administrator-Recht Mitglied
+sein).
+
 Befehle: `sudo systemctl restart islandv-discord-bot`, `systemctl status islandv-discord-bot`. Beendet sich der Bot mit
 Code 78 (Token ungültig, IDs fehlen), startet systemd ihn nicht neu – Ursache steht im Journal. Der Dienst darf nur
 einmal laufen (nicht zusätzlich auf einem zweiten Server mit demselben Token).

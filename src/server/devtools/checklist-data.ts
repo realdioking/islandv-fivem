@@ -5653,6 +5653,66 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "85. Discord folgt dem Spiel (17.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1wphwyx",
+       "text": "Server startet mit V118 ohne Fehler; `journalctl -u islandv-discord-bot` zeigt „PROBELAUF main-Discord …“",
+       "done": false
+      },
+      {
+       "id": "1016ex2",
+       "text": "Probelauf-Liste prüfen: stimmen die geplanten Rollen (+/-) und Kicks? Keine Fremdrollen (Entwickler, Booster, Bürger) in der Liste",
+       "done": false
+      },
+      {
+       "id": "1cgwes1",
+       "text": "/settings → Discord → „Rollen-Abgleich scharf“ an → Einreisebeamter/Eventverwaltung werden angelegt, Rollen vergeben",
+       "done": false
+      },
+      {
+       "id": "ybh8qu",
+       "text": "/sa auf Supporter → innerhalb 1 min Rollen „Supporter“ + „Team“; /sa 0 → Teamrollen weg, „Ehrenmitglied“ da",
+       "done": false
+      },
+      {
+       "id": "e41p4a",
+       "text": "/setfv bzw. /settv → Rolle Fraktionsverwaltung/Teamverwaltung kommt und geht",
+       "done": false
+      },
+      {
+       "id": "hzw7xa",
+       "text": "Charakter auf Fraktionsrang 10 → „Leader“ im Haupt-Discord; Rang 9 → Leader weg",
+       "done": false
+      },
+      {
+       "id": "1pzz01e",
+       "text": "Team-Discord: neues Teammitglied bekommt DM mit Einladung; nach Beitritt sofort Teamrang; /sa 0 → Kick + DM",
+       "done": false
+      },
+      {
+       "id": "ye883i",
+       "text": "Fraktions-Discord: Fraktionsbereich je Fraktion angelegt (Rolle, Leader-Rolle, Kategorie mit allgemein/Sprachkanal/leitung)",
+       "done": false
+      },
+      {
+       "id": "1xuf4jx",
+       "text": "Fraktions-Einladung ingame → DM mit Einladung; nach Beitritt Fraktionsrolle; Uninvite → Kick (Superadministrator/Fraktionsverwaltung ohne Fraktion bleibt)",
+       "done": false
+      },
+      {
+       "id": "1nabl1n",
+       "text": "/sf ändert Fraktion → Discord-Rolle folgt (ohne Relog)",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

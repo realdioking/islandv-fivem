@@ -6,6 +6,8 @@ import { applyTimezone } from '../core/timezone';
 import { createGateway, createRulesHandler, dbRulesStore, loadRulesConfig, postRulebook, postRulesButton, rulesConfigured, rulesLink, type Interaction } from '../auth/discord-bot-core';
 import { discordCheckConfigured, loadDiscordAuthConfig } from '../auth/discord-guild';
 import { readCfg } from './cfg';
+import { DiscordApi } from './discord-api';
+import { DiscordSync, type SyncGuild } from './sync-runner';
 
 /**
  * Eigenständiger IslandV-Discord-Bot (Betreiber 17.12.2026: „Der Button soll immer funktionieren … die gesamte
@@ -19,10 +21,18 @@ import { readCfg } from './cfg';
  * Konfiguration: dieselben Convars wie der Spielserver, gelesen aus der cfg (Standard `server.cfg` im Arbeitsordner,
  * also ~/fivem/data/server.cfg samt `exec secrets.cfg`; anderer Pfad über die Umgebungsvariable ISLANDV_CFG):
  *   islandv_discord_bot_token, islandv_discord_guild_id, islandv_discord_rules_channel/_message/_role,
- *   islandv_mysql (optional, für den Vermerk in discord_rules_accepted), islandv_timezone.
+ *   islandv_mysql (für den Vermerk in discord_rules_accepted und den Rollen-Abgleich), islandv_timezone,
+ *   islandv_discord_team_guild, islandv_discord_fraction_guild (DISCORDSYNC: Team- und Fraktions-Discord).
+ *
+ * DISCORDSYNC 17.12.2026: Rollen-Abgleich Spiel → Discord (sync-runner.ts) – braucht islandv_mysql und den
+ * Server-Members-Intent der Anwendung (Developer Portal → Bot → „Server Members Intent“).
  * Exit-Code 78 = Konfigurationsfehler (Token ungültig, IDs fehlen) – systemd startet dann nicht endlos neu.
  */
 const CONFIG_ERROR = 78;
+/** Gateway-Intent GUILD_MEMBERS (Beitritte → sofortiger Abgleich); in der Anwendung freigeschaltet */
+const GUILD_MEMBERS_INTENT = 1 << 1;
+/** Team- und Fraktions-Discord (Standard, per Convar änderbar); leer = nicht abgleichen */
+const DISCORD_GUILD_DEFAULTS = { team: '', faction: '' } as const;
 setLogColors(false); // systemd-Journal: keine FiveM-Farbcodes
 const log = createLogger('discord-bot');
 
@@ -76,10 +86,20 @@ function run(): void {
   if (!database) log.warn('islandv_mysql nicht gesetzt – Annahmen werden nur als Rolle vermerkt, nicht in discord_rules_accepted');
   const handle = createRulesHandler(auth, rules, { store: database ? dbRulesStore(() => database) : undefined });
 
+  const syncGuilds: SyncGuild[] = [{ kind: 'main', guildId: auth.guildId }];
+  for (const [kind, name] of [['team', 'islandv_discord_team_guild'], ['faction', 'islandv_discord_fraction_guild']] as const) {
+    const id = get(name, DISCORD_GUILD_DEFAULTS[kind]).trim();
+    if (/^\d{17,20}$/.test(id)) syncGuilds.push({ kind, guildId: id });
+    else log.warn(`${name} nicht gesetzt – ${kind === 'team' ? 'Team' : 'Fraktions'}-Discord wird nicht abgeglichen`);
+  }
+  const sync = database ? new DiscordSync(new DiscordApi(auth.botToken), database, syncGuilds) : null;
+  if (!sync) log.warn('Rollen-Abgleich aus: islandv_mysql fehlt');
+
   let stopping = false;
   const shutdown = (code: number) => {
     if (stopping) return;
     stopping = true;
+    sync?.stop();
     gateway.stop();
     void (database?.close() ?? Promise.resolve())
       .catch(() => undefined)
@@ -88,15 +108,18 @@ function run(): void {
   const gateway = createGateway(auth.botToken, {
     onDispatch(type, data) {
       if (type === 'READY') log.info('Discord-Gateway verbunden – Regelwerk-Button aktiv');
+      if (type === 'GUILD_MEMBER_ADD') sync?.memberJoined(String((data as { guild_id?: unknown } | null)?.guild_id ?? ''));
       if (type === 'RESUMED') log.info('Discord-Gateway: Sitzung fortgesetzt');
       if (type === 'INTERACTION_CREATE') void handle(data as Interaction).catch((e: unknown) => log.error('Regelwerk-Klick fehlgeschlagen', e));
     },
+    intents: GUILD_MEMBERS_INTENT,
     onFatal: () => shutdown(CONFIG_ERROR),
   });
   process.on('SIGTERM', () => shutdown(0));
   process.on('SIGINT', () => shutdown(0));
   log.info('IslandV-Discord-Bot startet');
   void gateway.start();
+  sync?.start();
 }
 
 if (command === 'post-button') void postButton();

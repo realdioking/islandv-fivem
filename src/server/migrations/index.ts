@@ -71,6 +71,7 @@ import { PHONE_PRIVACY_MIGRATIONS } from './v114-phone-privacy';
 import { QUICK_ROW2_MIGRATIONS } from './v115-quick-slots-row2';
 import { DISCORD_RULES_MIGRATIONS } from './v116-discord-rules';
 import { STARTER_MIGRATIONS } from './v117-starter-alpha';
+import { DISCORD_SYNC_MIGRATIONS } from './v118-discord-sync';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1064,4 +1065,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...QUICK_ROW2_MIGRATIONS,
   ...DISCORD_RULES_MIGRATIONS,
   ...STARTER_MIGRATIONS,
+  ...DISCORD_SYNC_MIGRATIONS,
 ];

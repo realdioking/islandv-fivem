@@ -266,6 +266,8 @@ export interface GatewayOptions {
   clearTimer?: (t: unknown) => void;
   random?: () => number;
   onDispatch: (type: string, data: unknown) => void;
+  /** Gateway-Intents (Standard 0; DISCORDSYNC: 2 = GUILD_MEMBERS für Beitritte, privilegiert) */
+  intents?: number;
   /** Verbindung endgültig abgelehnt (Token/Intents) – kein neuer Versuch */
   onFatal?: (reason: string) => void;
 }
@@ -361,7 +363,7 @@ export function createGateway(token: string, opts: GatewayOptions): Gateway {
         acked = true;
         scheduleHeartbeat(interval, Math.floor(interval * random()));
         if (sessionId && seq !== null) send(OP.RESUME, { token, session_id: sessionId, seq });
-        else send(OP.IDENTIFY, { token, intents: 0, properties: { os: 'linux', browser: 'islandv', device: 'islandv' } });
+        else send(OP.IDENTIFY, { token, intents: opts.intents ?? 0, properties: { os: 'linux', browser: 'islandv', device: 'islandv' } });
         return;
       }
       case OP.HEARTBEAT_ACK:

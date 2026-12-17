@@ -95,6 +95,8 @@ const fakeDb = {
       if (vehTypeGate) await vehTypeGate;
       return [{ vehicleType: 3 }];
     }
+    // DISCORDSYNC 17.12.2026: /sf nur für bestehende Fraktionen (fraction/core.ts loadFractions)
+    if (sql === 'SELECT * FROM `fraction`') return [2, 3, 12].map((id) => ({ id, name: 'F' + id, fractionGarage: null }));
     if (sql.includes('FROM `business` WHERE')) return businessRows;
     if (sql.includes('FROM `business_member`')) return memberRows;
     return [];
@@ -141,6 +143,7 @@ beforeAll(async () => {
   V = await import('../src/server/vehicles/vehicle');
   dealer = await import('../src/server/vehicles/dealer');
   handleChat = (await import('../src/server/chat/chat')).handleChat;
+  await (await import('../src/server/fraction/core')).loadFractions(fakeDb as never);
   (await import('../src/server/admin/commands')).registerAdminCommands();
   (await import('../src/server/inventory/catalog')).setItemCatalog([
     { itemID: 4, name: 'Smartphone' },
