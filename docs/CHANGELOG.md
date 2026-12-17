@@ -15,7 +15,7 @@ Was ingame noch geprüft werden muss, steht in `docs/TESTCHECKLISTE.md`.
 
 - Neu: Wer im Discord unter dem Regelwerk auf „Akzeptieren“ klickt, bekommt sofort die Regelwerk-Rolle und eine kurze Bestätigung.
 - Neu: Unser Bot postet die Nachricht mit dem Button „Akzeptieren“ selbst unter das Regelwerk (Server-Konsole: `islandv_regelwerk_button`).
-- Geändert: Die Nachricht mit dem Button „Akzeptieren“ zeigt Abschnitt 6 des Regelwerks (6.1–6.3).
+- Neu: Vollständiges Regelwerk für Discord und Gameserver (§1 Allgemeines bis §8 Accounts & Sanktionen, mit den gängigen Discord- und RP-Regeln wie RDM, VDM, Metagaming, Powergaming, New-Life-Rule). Der Bot postet es als übersichtliche Kästen im IslandV-Blau, der Button „Akzeptieren“ steht ganz unten.
 - Geändert: Der Discord-Bot läuft als eigener Dienst dauerhaft auf dem VPS – der Button funktioniert auch während Server-Neustarts.
 - Geändert: Zeigt Discord beim Klick „Interaktion fehlgeschlagen“, gilt das Regelwerk nicht als angenommen und es gibt keine Rolle; einfach erneut klicken. Kurze Störungen bei Discord versucht der Bot vorher selbst noch einmal.
 - Behoben: Wer gerade auf „Akzeptieren“ geklickt hat, kann sich sofort einen Account erstellen (vorher bis zu 1 Minute Verzögerung möglich).

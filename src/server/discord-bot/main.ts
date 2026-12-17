@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { Database } from '../core/db';
 import { createLogger, setLogColors } from '../core/logger';
 import { applyTimezone } from '../core/timezone';
-import { createGateway, createRulesHandler, dbRulesStore, loadRulesConfig, postRulesButton, rulesConfigured, rulesLink, type Interaction } from '../auth/discord-bot-core';
+import { createGateway, createRulesHandler, dbRulesStore, loadRulesConfig, postRulebook, postRulesButton, rulesConfigured, rulesLink, type Interaction } from '../auth/discord-bot-core';
 import { discordCheckConfigured, loadDiscordAuthConfig } from '../auth/discord-guild';
 import { readCfg } from './cfg';
 
@@ -13,7 +13,8 @@ import { readCfg } from './cfg';
  * unabhängig vom Spielserver – Neustarts in txAdmin unterbrechen den Regelwerk-Button nicht mehr.
  *
  *   node dist/discord-bot.js               Dienst: Gateway-Verbindung, Klicks auf „Akzeptieren“ → Regelwerk-Rolle
- *   node dist/discord-bot.js post-button   Button-Nachricht einmal in den Regelwerk-Channel posten, dann beenden
+ *   node dist/discord-bot.js post-button   Button-Nachricht (letzter Regelwerk-Abschnitt + Button) posten, dann beenden
+ *   node dist/discord-bot.js post-rules    komplettes Regelwerk (auth/rules-text.ts) posten, letzter Abschnitt mit Button
  *
  * Konfiguration: dieselben Convars wie der Spielserver, gelesen aus der cfg (Standard `server.cfg` im Arbeitsordner,
  * also ~/fivem/data/server.cfg samt `exec secrets.cfg`; anderer Pfad über die Umgebungsvariable ISLANDV_CFG):
@@ -31,7 +32,7 @@ function fail(msg: string): never {
 }
 
 const command = process.argv[2];
-if (command !== undefined && command !== 'post-button') fail(`Unbekannter Befehl „${command}“ – erlaubt: (ohne) oder post-button`);
+if (command !== undefined && command !== 'post-button' && command !== 'post-rules') fail(`Unbekannter Befehl „${command}“ – erlaubt: (ohne), post-button, post-rules`);
 
 const cfgPath = resolve(process.env.ISLANDV_CFG || 'server.cfg');
 const { vars, missing } = readCfg(cfgPath, (p) => readFileSync(p, 'utf8'));
@@ -52,6 +53,17 @@ async function postButton(): Promise<never> {
     process.exit(0);
   }
   log.error(`Regelwerk-Button nicht gepostet: ${r.detail}`);
+  process.exit(1);
+}
+
+async function postRules(): Promise<never> {
+  const r = await postRulebook(auth, rules).catch((e: unknown) => ({ ok: false as const, detail: (e as Error)?.message ?? 'Netzwerkfehler', messageIds: [] as string[] }));
+  for (const id of r.messageIds) log.info(`Regelwerk-Nachricht gepostet: ${id}`);
+  if (r.ok) {
+    log.info(`Regelwerk komplett gepostet (${r.messageIds.length} Nachrichten). Link-Ziel für islandv_discord_rules_message: ${r.messageIds[0]}`);
+    process.exit(0);
+  }
+  log.error(`Regelwerk nicht vollständig gepostet: ${r.detail}`);
   process.exit(1);
 }
 
@@ -88,4 +100,5 @@ function run(): void {
 }
 
 if (command === 'post-button') void postButton();
+else if (command === 'post-rules') void postRules();
 else run();

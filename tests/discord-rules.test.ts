@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   postRulesButton,
+  postRulebook,
+  packRulebook,
+  RULES_BUTTON_SECTION,
+  RULES_EMBED_COLOR,
+  RULES_FOOTER,
   RULES_BUTTON_ID,
   createGateway,
   createRulesHandler,
@@ -13,6 +18,7 @@ import {
   type WsLike,
 } from '../src/server/auth/discord-rules';
 import { discordRoles } from '../src/server/auth/discord-guild';
+import { RULES_SECTIONS } from '../src/server/auth/rules-text';
 
 /** RULESROLE 17.12.2026: Button „Akzeptieren“ unter der Regelwerk-Nachricht → Regelwerk-Rolle (Discord nachgebildet) */
 const AUTH = { botToken: 'TESTTOKEN', guildId: '987654321098765432', invite: '' };
@@ -148,12 +154,54 @@ describe('Regelwerk-Button: Nachricht posten', () => {
     expect(sent[0]!.url).toBe(`https://discord.com/api/v10/channels/${RULES.channelId}/messages`);
     expect(sent[0]!.auth).toBe('Bot TESTTOKEN');
     expect(sent[0]!.body.allowed_mentions).toEqual({ parse: [] });
-    expect(sent[0]!.body.content).toBe('**6.1.** Doppelaccounts sind verboten.\n**6.2.** Das Serverteam kann jederzeit Regeln ergänzen oder anpassen.\n**6.3.** Wer gegen die Regeln verstößt, muss mit Verwarnungen, Mutes, Kicks oder permanentem Bann rechnen.');
+    expect(sent[0]!.body.embeds).toEqual([{ title: RULES_BUTTON_SECTION.title, description: RULES_BUTTON_SECTION.text, color: RULES_EMBED_COLOR, footer: { text: RULES_FOOTER } }]);
     expect(sent[0]!.body.components[0].components[0]).toMatchObject({ type: 2, style: 3, label: 'Akzeptieren', custom_id: RULES_BUTTON_ID });
     const denied = (async () => res(403, {})) as unknown as typeof fetch;
     const r = await postRulesButton(AUTH, RULES, denied);
     expect(r).toMatchObject({ ok: false });
     expect((r as { detail: string }).detail).toContain('Nachrichten senden');
+  });
+});
+
+describe('Regelwerk: komplett posten (Embeds)', () => {
+  it('Text: Discord-Grenzen eingehalten, Regeln 8.1–8.3 des Betreibers enthalten', () => {
+    const packed = packRulebook(RULES_SECTIONS);
+    for (const msg of packed) {
+      expect(msg.length).toBeLessThanOrEqual(10);
+      expect(msg.reduce((n, e) => n + e.title.length + e.description.length + (e.footer?.text.length ?? 0), 0)).toBeLessThanOrEqual(6000);
+      for (const e of msg) {
+        expect(e.title.length).toBeLessThanOrEqual(256);
+        expect(e.description.length).toBeLessThanOrEqual(4096);
+      }
+    }
+    expect(packed.flat()).toHaveLength(RULES_SECTIONS.length);
+    expect(packed.flat().filter((e) => e.footer)).toHaveLength(1);
+    expect(packed.at(-1)!.at(-1)!.footer).toEqual({ text: RULES_FOOTER });
+    const all = RULES_SECTIONS.map((x) => x.text).join('\n');
+    expect(all).toContain('**8.1.** Doppelaccounts sind verboten.');
+    expect(all).toContain('**8.2.** Das Serverteam kann jederzeit Regeln ergänzen oder anpassen.');
+    expect(all).toContain('**8.3.** Wer gegen die Regeln verstößt, muss mit Verwarnungen, Mutes, Kicks oder permanentem Bann rechnen.');
+  });
+
+  it('postet alle Nachrichten der Reihe nach, nur die letzte mit Button; Ratenlimit einmal abgewartet', async () => {
+    const bodies: any[] = [];
+    let first = true;
+    const f = (async (_url: string, init: { body: string }) => {
+      if (first) {
+        first = false;
+        return res(429, { retry_after: 0.3 });
+      }
+      bodies.push(JSON.parse(init.body));
+      return res(200, { id: String(800000000000000000 + bodies.length) });
+    }) as unknown as typeof fetch;
+    const waits: number[] = [];
+    const r = await postRulebook(AUTH, RULES, RULES_SECTIONS, f, async (ms) => void waits.push(ms));
+    const n = packRulebook(RULES_SECTIONS).length;
+    expect(r.ok).toBe(true);
+    expect(r.messageIds).toHaveLength(n);
+    expect(bodies.map((b) => Boolean(b.components))).toEqual([...Array(n - 1).fill(false), true]);
+    expect(bodies.at(-1).components[0].components[0].custom_id).toBe(RULES_BUTTON_ID);
+    expect(waits[0]).toBe(300);
   });
 });
 

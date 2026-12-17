@@ -397,6 +397,10 @@ dieser Rolle; zum Release Wipe von Geld/Besitz (Accounts bleiben) mit Alpha-Belo
   Account-Erstellung und kann den Button weiter posten (`islandv_regelwerk_button`, gleichwertig
   `node dist/discord-bot.js post-button`). Fehlt die Rolle im 60-s-Zwischenspeicher, fragt die Erstellung einmal frisch
   bei Discord nach.
+- **Eigenes Regelwerk** (Betreiber 17.12.2026: „ein vernünftiges Regelwerk … gängigste Discord-Regeln sowie die gängigsten
+  RP-Server-Regeln“, „schöner darstellen“): `auth/rules-text.ts`, §1–§8, die bisherigen Regeln 6.1–6.3 als 8.1–8.3. Der
+  Bot postet es als Embeds (Befehl `post-rules`), der Button steht unter der letzten Nachricht. Einzelne Werte (z. B.
+  Mindestalter 16) sind Vorschläge und im Text änderbar.
 - **„Fehlgeschlagen“ heißt nicht angenommen** (Betreiber 17.12.2026): Kann der Klick nicht binnen 3 s bestätigt werden,
   sieht der Nutzer „Interaktion fehlgeschlagen“ – dann wird auch keine Rolle vergeben. Vorübergehende Störungen bei der
   Rollenvergabe (Netz, 429, 5xx) werden bis zu dreimal versucht; erst danach „konnte nicht vergeben werden“, ohne Vermerk.

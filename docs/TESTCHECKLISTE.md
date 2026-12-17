@@ -1144,6 +1144,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Bot-Dienst eingerichtet (deploy/server/README.md → Discord-Bot); `journalctl -u islandv-discord-bot` zeigt „Discord-Gateway verbunden – Regelwerk-Button aktiv“
 - [ ] Discord: Bot hat „Rollen verwalten“, steht über der Regelwerk-Rolle, darf im Regelwerk-Channel „Kanal ansehen“ + „Nachrichten senden“
 - [ ] txAdmin-Konsole `islandv_regelwerk_button` → Log „Regelwerk-Button gepostet: …“, im Channel steht unter dem Regelwerk die Nachricht mit grünem Button „Akzeptieren“ (Befehl nur einmal ausführen)
+- [ ] Regelwerk im Channel: Kästen im IslandV-Blau (§1–§8), Button „Akzeptieren“ unter der letzten Nachricht; Link in der Abweisungsmeldung führt zum Anfang des Regelwerks
 - [ ] Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“
 - [ ] Neuer Spieler ohne Rolle: Account erstellen → Meldung mit Link zum Regelwerk; nach dem Klick erneut verbinden → Account wird angelegt
 - [ ] Team entfernt einem Spieler die Rolle per Hand → Account-Erstellung wieder abgewiesen, bis er erneut klickt

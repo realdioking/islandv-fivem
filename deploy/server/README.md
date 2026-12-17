@@ -157,10 +157,15 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now islandv-discord-bot.service islandv-discord-bot-reload.path
 journalctl -u islandv-discord-bot -n 20 --no-pager    # „Discord-Gateway verbunden – Regelwerk-Button aktiv“
 ```
-Button-Nachricht posten (nur einmal; alternativ in der txAdmin-Konsole `islandv_regelwerk_button`):
+Komplettes Regelwerk (Text in `src/server/auth/rules-text.ts`) als Embeds posten, Button unter der letzten Nachricht:
+```
+cd ~/fivem/data && node "../live/[islandv]/islandv/dist/discord-bot.js" post-rules
+```
+Nur die Button-Nachricht (letzter Abschnitt + Button; alternativ txAdmin-Konsole `islandv_regelwerk_button`):
 ```
 cd ~/fivem/data && node "../live/[islandv]/islandv/dist/discord-bot.js" post-button
 ```
+Danach `islandv_discord_rules_message` auf die erste Regelwerk-Nachricht setzen (Link in der Abweisungsmeldung).
 Befehle: `sudo systemctl restart islandv-discord-bot`, `systemctl status islandv-discord-bot`. Beendet sich der Bot mit
 Code 78 (Token ungültig, IDs fehlen), startet systemd ihn nicht neu – Ursache steht im Journal. Der Dienst darf nur
 einmal laufen (nicht zusätzlich auf einem zweiten Server mit demselben Token).

@@ -5584,6 +5584,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "1dgxj0c",
+       "text": "Regelwerk im Channel: Kästen im IslandV-Blau (§1–§8), Button „Akzeptieren“ unter der letzten Nachricht; Link in der Abweisungsmeldung führt zum Anfang des Regelwerks",
+       "done": false
+      },
+      {
        "id": "1stj7tq",
        "text": "Testaccount klickt „Akzeptieren“ → sofort Rolle + Meldung „Regelwerk angenommen …“ (nur für ihn sichtbar); erneuter Klick → „bereits angenommen“",
        "done": false

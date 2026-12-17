@@ -1,6 +1,7 @@
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import type { DiscordAuthConfig } from './discord-guild';
+import { RULES_SECTIONS, type RulesSection } from './rules-text';
 
 /**
  * RULESROLE (Betreiber 17.12.2026): Kern des Regelwerk-Buttons – ohne FXServer-Abhängigkeiten, damit er im eigenständigen
@@ -38,11 +39,43 @@ const EPHEMERAL = 64;
 const PUT_ATTEMPTS = 3;
 /** Feste Kennung des Buttons, den unser Bot postet */
 export const RULES_BUTTON_ID = 'islandv_rules_accept';
-/** Text der Button-Nachricht: Abschnitt 6 des Regelwerks (Betreiber 17.12.2026), der Button steht darunter */
-export const RULES_BUTTON_MESSAGE =
-  '**6.1.** Doppelaccounts sind verboten.\n' +
-  '**6.2.** Das Serverteam kann jederzeit Regeln ergänzen oder anpassen.\n' +
-  '**6.3.** Wer gegen die Regeln verstößt, muss mit Verwarnungen, Mutes, Kicks oder permanentem Bann rechnen.';
+/** Button-Nachricht: letzter Abschnitt des Regelwerks (rules-text.ts), der Button steht darunter */
+export const RULES_BUTTON_SECTION: RulesSection = RULES_SECTIONS[RULES_SECTIONS.length - 1]!;
+/** Farbbalken der Regelwerk-Embeds (IslandV-Blau) */
+export const RULES_EMBED_COLOR = 0x3b82f6;
+export const RULES_FOOTER = 'IslandV Roleplay • Mit „Akzeptieren“ bestätigst du das Regelwerk';
+/** Discord-Grenzen je Nachricht: 10 Embeds, 6000 Zeichen in allen Embeds zusammen (etwas Puffer) */
+const MAX_EMBEDS = 10;
+const MAX_EMBED_CHARS = 5800;
+
+interface Embed {
+  title: string;
+  description: string;
+  color: number;
+  footer?: { text: string };
+}
+const embedOf = (s: RulesSection, footer: boolean): Embed => ({ title: s.title, description: s.text, color: RULES_EMBED_COLOR, ...(footer ? { footer: { text: RULES_FOOTER } } : {}) });
+const embedChars = (e: Embed) => e.title.length + e.description.length + (e.footer?.text.length ?? 0);
+
+/** Abschnitte als Embeds auf möglichst wenige Nachrichten verteilen; Fußzeile am allerletzten Embed */
+export function packRulebook(sections: readonly RulesSection[]): Embed[][] {
+  const out: Embed[][] = [];
+  let cur: Embed[] = [];
+  let chars = 0;
+  sections.forEach((s, n) => {
+    const e = embedOf(s, n === sections.length - 1);
+    const c = embedChars(e);
+    if (cur.length > 0 && (cur.length >= MAX_EMBEDS || chars + c > MAX_EMBED_CHARS)) {
+      out.push(cur);
+      cur = [];
+      chars = 0;
+    }
+    cur.push(e);
+    chars += c;
+  });
+  if (cur.length > 0) out.push(cur);
+  return out;
+}
 
 export const RULES_DEFAULTS = {
   channelId: '892457691287527494',
@@ -436,20 +469,66 @@ export function createGateway(token: string, opts: GatewayOptions): Gateway {
  * Button-Nachricht unseres Bots in den Regelwerk-Channel posten. Liefert die Nachrichten-ID oder einen Fehlertext.
  * Nur über den Konsolenbefehl (der Betreiber entscheidet, wann gepostet wird).
  */
-export async function postRulesButton(auth: DiscordAuthConfig, rules: RulesConfig, doFetch: typeof fetch = fetch): Promise<{ ok: true; messageId: string } | { ok: false; detail: string }> {
-  const res = await doFetch(`${API}/channels/${rules.channelId}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bot ${auth.botToken}`, 'User-Agent': 'DiscordBot (IslandV-FiveM, 1.0)', 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      content: RULES_BUTTON_MESSAGE,
-      allowed_mentions: { parse: [] },
-      components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Akzeptieren', emoji: { name: '✅' }, custom_id: RULES_BUTTON_ID }] }],
-    }),
+export type PostResult = { ok: true; messageId: string } | { ok: false; detail: string };
+
+async function postMessage(auth: DiscordAuthConfig, rules: RulesConfig, embeds: Embed[], withButton: boolean, doFetch: typeof fetch, sleep: (ms: number) => Promise<void>): Promise<PostResult> {
+  const body = JSON.stringify({
+    embeds,
+    allowed_mentions: { parse: [] },
+    ...(withButton ? { components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Akzeptieren', emoji: { name: '✅' }, custom_id: RULES_BUTTON_ID }] }] } : {}),
   });
-  const body = (await res.json().catch(() => null)) as { id?: unknown } | null;
-  if (res.status === 200 && typeof body?.id === 'string') return { ok: true, messageId: body.id };
+  const send = () =>
+    doFetch(`${API}/channels/${rules.channelId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bot ${auth.botToken}`, 'User-Agent': 'DiscordBot (IslandV-FiveM, 1.0)', 'Content-Type': 'application/json' },
+      body,
+    });
+  let res = await send();
+  let parsed = (await res.json().catch(() => null)) as { id?: unknown; retry_after?: unknown } | null;
+  if (res.status === 429) {
+    // Ratenlimit (mehrere Nachrichten hintereinander): einmal nach der vorgegebenen Wartezeit erneut
+    const wait = Number(parsed?.retry_after);
+    await sleep(Number.isFinite(wait) && wait > 0 ? Math.min(wait * 1000, 10_000) : 2000);
+    res = await send();
+    parsed = (await res.json().catch(() => null)) as typeof parsed;
+  }
+  if (res.status === 200 && typeof parsed?.id === 'string') return { ok: true, messageId: parsed.id };
   if (res.status === 403) return { ok: false, detail: 'HTTP 403 – Bot darf im Regelwerk-Channel nicht schreiben (Kanal ansehen + Nachrichten senden)' };
   if (res.status === 404) return { ok: false, detail: 'Regelwerk-Channel nicht gefunden (islandv_discord_rules_channel prüfen)' };
   if (res.status === 401) return { ok: false, detail: 'HTTP 401 – Bot-Token ungültig' };
+  if (res.status === 400) return { ok: false, detail: 'HTTP 400 – Nachricht abgelehnt (Embed zu lang?)' };
   return { ok: false, detail: `HTTP ${res.status}` };
+}
+
+const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Nur die Button-Nachricht (letzter Regelwerk-Abschnitt + Button) in den Regelwerk-Channel posten.
+ * Nur über einen Konsolenbefehl (der Betreiber entscheidet, wann gepostet wird).
+ */
+export function postRulesButton(auth: DiscordAuthConfig, rules: RulesConfig, doFetch: typeof fetch = fetch, sleep = realSleep): Promise<PostResult> {
+  return postMessage(auth, rules, [embedOf(RULES_BUTTON_SECTION, true)], true, doFetch, sleep);
+}
+
+/**
+ * Komplettes Regelwerk posten (Betreiber 17.12.2026): Abschnitte als Embeds, auf möglichst wenige Nachrichten verteilt,
+ * die letzte mit Button. Zwischen den Nachrichten kurze Pause (Discord-Ratenlimit 5 Nachrichten / 5 s je Channel). Bricht beim ersten Fehler ab.
+ * Liefert die IDs der geposteten Nachrichten (die erste ist das Ziel des Regelwerk-Links).
+ */
+export async function postRulebook(
+  auth: DiscordAuthConfig,
+  rules: RulesConfig,
+  sections: readonly RulesSection[] = RULES_SECTIONS,
+  doFetch: typeof fetch = fetch,
+  sleep = realSleep,
+): Promise<{ ok: true; messageIds: string[] } | { ok: false; detail: string; messageIds: string[] }> {
+  const ids: string[] = [];
+  const messages = packRulebook(sections);
+  for (let n = 0; n < messages.length; n++) {
+    if (n > 0) await sleep(1200);
+    const r = await postMessage(auth, rules, messages[n]!, n === messages.length - 1, doFetch, sleep);
+    if (!r.ok) return { ok: false, detail: `Nachricht ${n + 1}/${messages.length}: ${r.detail}`, messageIds: ids };
+    ids.push(r.messageId);
+  }
+  return { ok: true, messageIds: ids };
 }
