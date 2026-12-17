@@ -1,18 +1,19 @@
 <template>
-  <section class="section page">
-    <div class="container">
-      <div class="eyebrow">User Control Panel</div>
-      <h1 class="section-title">UCP</h1>
+  <div class="layout single">
+    <div>
+      <h1 class="page-title">User Control Panel</h1>
 
       <p v-if="errorText" class="notice error">{{ errorText }}</p>
 
       <p v-if="state === 'loading'" class="muted">Lade …</p>
 
-      <div v-else-if="state === 'guest'" class="card login">
-        <h2>Anmelden</h2>
+      <div v-else-if="state === 'guest'" class="login">
+        <div class="bar section-bar">Anmelden</div>
+        <div class="card">
         <p class="muted">Melde dich mit dem Discord-Konto an, das mit deinem IslandV-Account verknüpft ist. Wir lesen nur deinen Discord-Namen und deine ID.</p>
         <a v-if="site.loginAvailable" href="/auth/discord" class="btn btn-discord">Mit Discord anmelden</a>
         <p v-else class="notice">Der Discord-Login ist auf diesem Server noch nicht eingerichtet.</p>
+        </div>
       </div>
 
       <div v-else-if="state === 'user'" class="ucp">
@@ -30,7 +31,7 @@
           <button class="btn btn-ghost logout" @click="logout">Abmelden</button>
         </div>
 
-        <h2 class="sub">Charaktere <span class="muted small">({{ me.characters.length }} / {{ me.account.maxCharacters }})</span></h2>
+        <div class="bar section-bar sub">Charaktere ({{ me.characters.length }} / {{ me.account.maxCharacters }})</div>
         <p v-if="!me.characters.length" class="notice">Du hast noch keinen Charakter – du erstellst ihn beim ersten Verbinden ingame.</p>
         <div class="grid">
           <article v-for="c in me.characters" :key="c.id" class="card char">
@@ -47,13 +48,14 @@
         </div>
       </div>
     </div>
-  </section>
+  </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { date, getJson, money, postJson } from '../api';
+import { useSite } from '../store';
 
 const ERRORS = {
   'kein-account': 'Zu diesem Discord-Konto gibt es noch keinen IslandV-Account. Verbinde dich zuerst einmal mit dem Spielserver.',
@@ -68,15 +70,10 @@ const route = useRoute();
 const router = useRouter();
 const state = ref('loading');
 const me = ref(null);
-const site = reactive({ loginAvailable: false });
+const site = useSite();
 const errorText = computed(() => ERRORS[route.query.fehler] || '');
 
 async function load() {
-  try {
-    Object.assign(site, await getJson('/api/site'));
-  } catch {
-    /* ohne Login-Button */
-  }
   try {
     me.value = await getJson('/api/me');
     state.value = 'user';
@@ -99,9 +96,8 @@ onMounted(load);
 </script>
 
 <style scoped>
-.page { padding-top: 120px; min-height: 80vh; }
 .login { max-width: 520px; }
-.login h2 { font-size: 1.3rem; }
+.login .card p { margin-top: 0; }
 .head { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: 2rem; }
 .head img { border-radius: 50%; }
 .head h2 { margin: 0; }
@@ -109,7 +105,7 @@ onMounted(load);
 .pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .pill.rank { background: var(--accent); color: var(--on-accent); }
 .pill.warn { background: var(--danger); color: #fff; }
-.sub { font-size: 1.3rem; }
+.sub { margin-bottom: 0.5rem; }
 .small { font-size: 0.9rem; font-weight: 400; }
 .char h3 { font-size: 1.15rem; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }

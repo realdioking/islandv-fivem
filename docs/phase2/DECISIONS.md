@@ -576,6 +576,15 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
   apple-touch-icon und die Cover-Textur. Eckenradius und Schatten wie im Forum.
 - **Schrift** wie in dieser Fassung: Helvetica, Verdana. Keine Webfont, nichts von Google.
 - Die Archive selbst liegen nicht im Repository, nur die genutzten Bilder unter web/public.
+- **Layout** nach dem Forum-Screenshot des Betreibers:
+  - Gerahmte Seite (95 %, max. 1400 px) auf dunklem Hintergrund.
+  - Stahlblaue Verlaufsleisten für Navigation, Brotkrumen (mit Serverstatus), Bereichsköpfe und Fußzeile.
+  - Großer Logo-Kopf.
+  - Inhalt als Zeilen wie die Forenliste; Seitenleiste mit Kästen (Jetzt spielen, Serverstatus, Schnellzugriff).
+- **Noch nicht im Original vorhanden:**
+  - Der Schriftzug „ISLAND“ des Forums ist eine Grafik, die in keinem Archiv steckt. Bis dahin ist er mit CSS
+    nachgebaut (Impact mit Silberverlauf) neben dem echten V-Logo.
+  - Das Hintergrundfoto (`/images/core/bg2.jpg`) fehlt ebenfalls; die Variable `--page-image` ist dafür vorbereitet.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.

@@ -17,7 +17,7 @@ const router = createRouter({
   ],
   scrollBehavior(to, from) {
     // Abschnitte laden ihre Daten nach – beim ersten Aufruf mit #anker kurz warten, damit die Position stimmt
-    if (to.hash) return new Promise((r) => setTimeout(() => r({ el: to.hash, behavior: from.matched.length ? 'smooth' : 'auto', top: 72 }), from.matched.length ? 0 : 400));
+    if (to.hash) return new Promise((r) => setTimeout(() => r({ el: to.hash, behavior: from.matched.length ? 'smooth' : 'auto', top: 60 }), from.matched.length ? 0 : 400));
     return { top: 0 };
   },
 });

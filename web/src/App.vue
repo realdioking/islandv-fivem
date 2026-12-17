@@ -1,7 +1,9 @@
 <template>
-  <SiteHeader />
-  <main><RouterView /></main>
-  <SiteFooter />
+  <div class="frame">
+    <SiteHeader />
+    <main class="panel"><RouterView /></main>
+    <SiteFooter />
+  </div>
 </template>
 
 <script setup>
