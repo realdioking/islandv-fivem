@@ -596,7 +596,13 @@ vom Juli 2021 („islandv-v2-style - Kopie.tgz“).
   zugeschnitten und als WebP abgelegt: `web/public/logo-islandv.webp` (1000 px) für den Einstieg und
   `logo-islandv-small.webp` (80 px hoch) für Kopf- und Fußzeile. Der CSS-Nachbau ist entfernt. Favicon und
   Apple-Icon bleiben das V aus dem Forum-Style.
-- Das Hintergrundfoto fehlt weiterhin; `--page-image` ist dafür vorbereitet.
+- **Einstieg nach Vorlage des Betreibers** (Screenshot 17.12.2026, „so wäre gut“):
+  - Vollbild mit abgedunkeltem GTA-Skyline-Bild (Laptop-Wallpaper aus dem RageMP-Frontend, `wallpaper4.jpg` →
+    `web/public/hero-bg.webp`).
+  - Darüber das Logo, der Text des Betreibers, ein Knopf (Discord, sonst „Jetzt spielen“ / „Jetzt starten“) und
+    „Scrollen für mehr“.
+  - Kopfzeile: V-Logo links, Menü in Großbuchstaben mittig, blauer Login-Knopf rechts (führt ins UCP).
+  - Der Serverstatus steht jetzt bei den Zahlen unter „Über uns“.
 
 **Offen:**
 - ACP mit voller Parität zu /settings, über den Spielserver.

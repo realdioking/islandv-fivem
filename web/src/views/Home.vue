@@ -2,23 +2,18 @@
   <!-- Hero -->
   <section class="hero">
     <div class="container hero-inner">
-      <span class="tag">GTA-V-Roleplay auf FiveM</span>
-      <p class="welcome">Willkommen auf</p>
       <h1 class="logo"><img src="/logo-islandv.webp" alt="IslandV" width="1000" height="452" /></h1>
-      <p class="lead">Schreib deine eigene Geschichte in Los Santos – als Polizist, Sanitäter, Unternehmer oder auf der anderen Seite des Gesetzes. Seit RageMP-Zeiten dabei, jetzt neu auf FiveM.</p>
+      <p class="lead">Erlebe authentisches Roleplay in einer dynamischen Community. Gestalte deine eigene Geschichte in einer der führenden deutschen GTA-5-Roleplay-Welten.</p>
       <div class="cta">
-        <a v-if="site.connectUrl" :href="site.connectUrl" class="btn btn-primary"><span class="i" v-html="ICONS.play" />Jetzt spielen</a>
-        <RouterLink v-else to="/#mitmachen" class="btn btn-primary"><span class="i" v-html="ICONS.play" />Jetzt starten</RouterLink>
-        <RouterLink to="/regelwerk" class="btn btn-outline">Regelwerk lesen</RouterLink>
-        <a v-if="site.discordInvite" :href="site.discordInvite" class="btn btn-discord" target="_blank" rel="noopener noreferrer"><span class="i" v-html="ICONS.discord" />Discord beitreten</a>
-      </div>
-      <div class="status" :class="{ on: server.online }">
-        <span class="dot" />
-        <template v-if="server.online">Server online · {{ server.players }} / {{ server.maxPlayers }} Spieler</template>
-        <template v-else-if="server.loaded">Server gerade nicht erreichbar</template>
-        <template v-else>Serverstatus wird geladen …</template>
+        <a v-if="site.discordInvite" :href="site.discordInvite" class="btn btn-hero" target="_blank" rel="noopener noreferrer"><span class="i" v-html="ICONS.discord" />Discord beitreten</a>
+        <a v-if="site.connectUrl" :href="site.connectUrl" class="btn btn-hero"><span class="i" v-html="ICONS.play" />Jetzt spielen</a>
+        <RouterLink v-if="!site.discordInvite && !site.connectUrl" to="/#mitmachen" class="btn btn-hero"><span class="i" v-html="ICONS.play" />Jetzt starten</RouterLink>
       </div>
     </div>
+    <RouterLink to="/#ueber" class="scroll">
+      <span>Scrollen für mehr</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 7 6 5 6-5M6 13l6 5 6-5" /></svg>
+    </RouterLink>
   </section>
 
   <!-- Über uns -->
@@ -34,7 +29,7 @@
         <div class="stat card"><strong>{{ num(stats.accounts) }}</strong><span>Accounts</span></div>
         <div class="stat card"><strong>{{ num(stats.characters) }}</strong><span>Charaktere</span></div>
         <div class="stat card"><strong>{{ num(stats.factions) }}</strong><span>Fraktionen</span></div>
-        <div class="stat card"><strong>{{ server.online ? server.players : '–' }}</strong><span>gerade online</span></div>
+        <div class="stat card"><strong>{{ server.online ? server.players : '–' }}</strong><span>{{ server.online ? 'gerade online' : server.loaded ? 'Server offline' : 'gerade online' }}</span></div>
       </div>
     </div>
   </section>
@@ -190,17 +185,20 @@ const faq = [
 .i { display: inline-flex; width: 18px; height: 18px; }
 .i :deep(svg) { width: 18px; height: 18px; }
 
-.hero { position: relative; min-height: 100vh; display: flex; align-items: center; text-align: center; padding: 120px 0 90px; background: radial-gradient(900px 480px at 50% 35%, rgba(79, 108, 130, 0.38), transparent 65%), linear-gradient(180deg, rgba(22, 23, 27, 0.2), var(--bg) 92%), var(--page-image) center / cover, url(/cover.webp) center / cover, var(--bg-3); }
+.hero { position: relative; min-height: 100vh; display: flex; align-items: center; text-align: center; padding: 110px 0 120px; background: linear-gradient(180deg, rgba(16, 17, 20, 0.45) 0%, rgba(16, 17, 20, 0.3) 45%, var(--bg) 100%), var(--page-image) center / cover, url(/hero-bg.webp) center / cover no-repeat, var(--bg-3); }
 .hero-inner { display: flex; flex-direction: column; align-items: center; }
-.welcome { margin: 0; font-size: clamp(1.4rem, 3.4vw, 2.6rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.logo { margin: 0.4rem 0 1.4rem; line-height: 0; }
-.logo img { width: min(620px, 88vw); height: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); }
-.lead { color: var(--text-2); font-size: clamp(1.05rem, 2vw, 1.25rem); max-width: 680px; margin: 0 0 2rem; }
+.logo { margin: 0 0 1.6rem; line-height: 0; }
+.logo img { width: min(360px, 72vw); height: auto; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); }
+.lead { color: rgba(225, 232, 238, 0.88); font-size: clamp(1.15rem, 2.1vw, 1.65rem); line-height: 1.75; max-width: 820px; margin: 0 0 2.4rem; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
 .cta { display: flex; gap: 0.8rem; flex-wrap: wrap; justify-content: center; }
 .cta.center { margin-top: 2.5rem; }
-.status { margin-top: 2.2rem; display: inline-flex; align-items: center; gap: 0.6rem; color: var(--text-2); font-size: 0.92rem; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); padding: 0.45rem 1rem; border-radius: var(--radius); }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
-.status.on .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.btn-hero { background: rgba(30, 62, 98, 0.85); color: #9cc4ea; border: 1px solid rgba(80, 140, 200, 0.35); border-radius: 2px; padding: 0.85rem 1.8rem; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.95rem; }
+.btn-hero:hover { background: rgba(36, 80, 125, 0.95); color: #fff; }
+.scroll { position: absolute; left: 50%; bottom: 2.2rem; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: rgba(255, 255, 255, 0.75); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+.scroll svg { width: 22px; height: 22px; color: #7fb0dc; animation: bob 1.8s ease-in-out infinite; }
+.scroll:hover { color: #fff; }
+@keyframes bob { 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .scroll svg { animation: none; } }
 
 .about { display: grid; grid-template-columns: 1.1fr 1fr; gap: 3rem; align-items: center; }
 @media (max-width: 860px) { .about { grid-template-columns: 1fr; } }

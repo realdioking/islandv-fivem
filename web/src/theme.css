@@ -58,6 +58,8 @@ h1, h2, h3 { font-family: var(--font-head); line-height: 1.2; margin: 0 0 0.5em;
 .btn-ghost:hover { color: #fff; border-color: var(--accent-light); }
 .btn-discord { background: rgba(88, 101, 242, 0.15); border-color: rgba(88, 101, 242, 0.5); color: #c9cdfb; font-weight: 600; }
 .btn-discord:hover { background: rgba(88, 101, 242, 0.3); }
+.btn-cta { background: #22608f; color: #fff; border-color: #2a6ea3; }
+.btn-cta:hover { background: #2a6ea3; }
 .btn-sm { padding: 0.5rem 1rem; font-size: 0.9rem; }
 .btn[disabled], .btn.disabled { opacity: 0.5; pointer-events: none; }
 
