@@ -457,7 +457,7 @@ describe('Anmeldeablauf First-Connect + Discord', () => {
     const a = await connect(['license2:rule1', 'discord:' + D1]);
     await fire('login_createAccount', a);
     expect(kickOf(a)).toContain('Regelwerk');
-    expect(kickOf(a)).toContain('https://discord.com/channels/987654321098765432/892457691287527494/1456737836740116512');
+    expect(kickOf(a)).toContain('https://discord.com/channels/987654321098765432/892457691287527494/1583204198680633534');
     expect(kickOf(a)).toContain('Akzeptieren');
     expect(accounts).toHaveLength(0);
     memberResult = { status: 'member', name: 'Mit Rolle', roles: [RULES_ROLE] }; // Button geklickt, Bot hat die Rolle vergeben

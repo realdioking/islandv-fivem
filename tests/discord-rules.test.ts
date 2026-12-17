@@ -60,7 +60,7 @@ const click = (over: Partial<Interaction> = {}): Interaction => ({
 describe('Regelwerk-Button: Konfiguration', () => {
   it('Standard sind die IDs des IslandV-Discords; Rollen aus der Member-Antwort', () => {
     const c = loadRulesConfig((_n, fb) => fb);
-    expect(c).toEqual({ channelId: '892457691287527494', messageId: '1456737836740116512', roleId: '1456731947564007458' });
+    expect(c).toEqual({ channelId: '892457691287527494', messageId: '1583204198680633534', roleId: '1456731947564007458' });
     expect(rulesConfigured(c)).toBe(true);
     expect(rulesConfigured({ ...c, roleId: 'abc' })).toBe(false);
     expect(discordRoles({ roles: ['1456731947564007458', 'x', 5] })).toEqual(['1456731947564007458']);

@@ -79,7 +79,8 @@ export function packRulebook(sections: readonly RulesSection[]): Embed[][] {
 
 export const RULES_DEFAULTS = {
   channelId: '892457691287527494',
-  messageId: '1456737836740116512',
+  /** erste Nachricht des Regelwerks unseres Bots (post-rules, 17.12.2026); vorher die Nachricht des fremden Bots */
+  messageId: '1583204198680633534',
   roleId: '1456731947564007458',
 } as const;
 
