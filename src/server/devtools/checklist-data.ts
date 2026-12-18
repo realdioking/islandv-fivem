@@ -6411,6 +6411,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "99. Ladebildschirm (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1ovx48b",
+       "text": "Beim Verbinden: Foto, IslandV-Logo, Kasten „Verbindung“ mit Prozent, Schritt 1–5 und Balken; Tipps wechseln alle 8 s",
+       "done": false
+      },
+      {
+       "id": "1sf0xvd",
+       "text": "Mit music/loading.mp3: Musik startet leise und wird lauter; Pause per Knopf und Leertaste, Stumm, Lautstärke; nach erneutem Verbinden bleibt die Einstellung",
+       "done": false
+      },
+      {
+       "id": "y6ouso",
+       "text": "Ohne Musikdatei: kein Musik-Kasten, Tipp-Kasten geht bis zum rechten Rand",
+       "done": false
+      },
+      {
+       "id": "1nm7vof",
+       "text": "Mauszeiger ist auf dem Ladebildschirm sichtbar; nach dem Laden verschwindet der Ladebildschirm wie bisher",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

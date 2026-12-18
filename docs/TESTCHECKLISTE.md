@@ -1323,6 +1323,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] DMs zugelassen → spätestens nach einer Stunde kommt die Einladung per DM; danach beim Spawn kein Hinweis mehr
 - [ ] Spieler mit offenen DMs bekommt nie einen Hinweis
 
+## 99. Ladebildschirm (18.12.2026)
+
+- [ ] Beim Verbinden: Foto, IslandV-Logo, Kasten „Verbindung“ mit Prozent, Schritt 1–5 und Balken; Tipps wechseln alle 8 s
+- [ ] Mit music/loading.mp3: Musik startet leise und wird lauter; Pause per Knopf und Leertaste, Stumm, Lautstärke; nach erneutem Verbinden bleibt die Einstellung
+- [ ] Ohne Musikdatei: kein Musik-Kasten, Tipp-Kasten geht bis zum rechten Rand
+- [ ] Mauszeiger ist auf dem Ladebildschirm sichtbar; nach dem Laden verschwindet der Ladebildschirm wie bisher
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

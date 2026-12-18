@@ -4,201 +4,240 @@
 <meta charset="utf-8">
 <title>IslandV</title>
 <!--
-  IslandV – Ladebildschirm.
-  Idee: Nacht über der Insel; der Ladefortschritt ist ein Sonnenaufgang hinter dem Horizont.
-  Eine Datei, keine externen Abhängigkeiten (kein CDN, keine Schriftarten aus dem Netz).
+  IslandV – Ladebildschirm (LOADING2 18.12.2026, Betreiber: „passend, nicht zu sehr 0815 KI-generiert, IslandV-Design“).
+  Bildsprache wie Website und Spiel-UI: Foto von Los Santos (web/public/hero-bg.webp), echtes IslandV-Logo, Kästen mit
+  der blaugrauen Kopfleiste und dunklen Flächen wie Inventar/Handy – keine Glas- oder Glow-Effekte.
+  Musik: music/loading.mp3 (vom Betreiber bereitgestellt; fehlt die Datei, bleibt der Musik-Kasten aus).
+  Lautstärke/Stumm merkt sich der Browser von FiveM (localStorage). Keine externen Abhängigkeiten.
   FiveM schickt den Fortschritt per postMessage (loadProgress, startInitFunctionOrder, onDataFileEntry …).
 -->
 <style>
   :root {
-    --p: 0;                 /* Fortschritt 0–1, setzt das Skript */
-    --accent: #4f6c82;
-    --text: #e9edf2;
-    --muted: rgba(233, 237, 242, 0.55);
+    --p: 0;
+    --head: rgba(79, 108, 130, 0.92);
+    --head-text: #d6e2ea;
+    --surface: rgba(30, 39, 46, 0.94);
+    --surface-2: #263038;
+    --line: rgba(162, 193, 216, 0.14);
+    --accent: #8cc3e3;
+    --accent-2: #4f99c3;
+    --text: #e6ecf1;
+    --muted: #8fa3b2;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #070b16; }
-  body {
-    font-family: 'Segoe UI', 'Inter', 'Roboto', Arial, sans-serif;
-    color: var(--text);
-    -webkit-font-smoothing: antialiased;
-    user-select: none;
-  }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #11171c; }
+  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; user-select: none; }
 
-  /* Himmel: Nacht → Morgendämmerung mit dem Fortschritt */
-  .sky { position: absolute; inset: 0; background: linear-gradient(180deg, #060a15 0%, #0b1426 55%, #13203a 100%); }
-  .dawn {
-    position: absolute; inset: 0;
-    background: linear-gradient(180deg, #0f1b36 0%, #2a3b66 45%, #b9706a 78%, #f0b27a 100%);
-    opacity: calc(var(--p) * 0.85);
-    transition: opacity 1.2s ease;
-  }
-  .stars { position: absolute; inset: 0 0 35% 0; opacity: calc(1 - var(--p) * 0.9); transition: opacity 1.2s ease; }
-  .stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: twinkle 4s ease-in-out infinite; }
-  @keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+  /* Hintergrund: Foto, langsamer Schwenk; unten dunkler für die Kästen */
+  .bg { position: absolute; inset: -3%; background: url('img/bg.webp') center / cover no-repeat; animation: pan 60s ease-in-out infinite alternate; }
+  @keyframes pan { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+  .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17, 23, 28, 0.15) 0%, rgba(17, 23, 28, 0) 35%, rgba(17, 23, 28, 0.55) 72%, rgba(17, 23, 28, 0.92) 100%); }
 
-  /* Sonne: steigt mit dem Fortschritt hinter dem Horizont auf */
-  .sun {
-    position: absolute; left: 50%; bottom: 30%;
-    width: 22vh; height: 22vh; margin-left: -11vh; border-radius: 50%;
-    background: radial-gradient(circle, #ffe2b0 0%, #ffbf7a 45%, rgba(255, 160, 100, 0) 70%);
-    transform: translateY(calc(16vh - var(--p) * 20vh));
-    opacity: calc(0.25 + var(--p) * 0.75);
-    filter: blur(0.3px);
-    transition: transform 1.2s ease, opacity 1.2s ease;
-  }
-  .glow {
-    position: absolute; left: 0; right: 0; bottom: 30%; height: 30vh;
-    background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(255, 190, 130, 0.35), transparent 70%);
-    opacity: var(--p); transition: opacity 1.2s ease;
-  }
+  /* Kopf: Logo links, Zeile rechts */
+  .top { position: absolute; left: 5vh; right: 5vh; top: 4.5vh; display: flex; align-items: flex-start; justify-content: space-between; }
+  .logo { height: 11vh; filter: drop-shadow(0 0.6vh 1.6vh rgba(0, 0, 0, 0.55)); }
+  .server { text-align: right; font-size: 1.3vh; letter-spacing: 0.32vh; text-transform: uppercase; color: var(--head-text); }
+  .server b { display: block; font-size: 1.9vh; letter-spacing: 0.2vh; color: #fff; margin-bottom: 0.4vh; }
 
-  /* Meer und Insel */
-  .sea { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, #0b1528 0%, #060a14 100%); overflow: hidden; }
-  .sea::before { /* Spiegelung der Sonne */
-    content: ''; position: absolute; left: 50%; top: 0; width: 18vh; height: 100%; margin-left: -9vh;
-    background: linear-gradient(180deg, rgba(255, 200, 140, 0.45), transparent 75%);
-    opacity: var(--p); filter: blur(6px); transition: opacity 1.2s ease;
-  }
-  .waves { position: absolute; left: 0; top: 0; width: 200%; height: 100%; }
-  .waves path { fill: none; stroke: rgba(160, 190, 255, 0.10); stroke-width: 1.2; }
-  .w1 { animation: drift 26s linear infinite; }
-  .w2 { animation: drift 38s linear infinite reverse; top: 22%; }
-  .w3 { animation: drift 52s linear infinite; top: 48%; }
-  @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  .island { position: absolute; right: 12%; bottom: 29.6%; width: 34vh; height: 15vh; }
-  .island path { fill: #04070f; }
+  /* Kästen wie in der Spiel-UI */
+  .row { position: absolute; left: 5vh; right: 5vh; bottom: 5vh; display: flex; gap: 1.6vh; align-items: stretch; }
+  .row > .status { flex: 0 0 34vh; }
+  .row > .tipbox { flex: 1 1 auto; min-width: 0; }
+  .row > .music { flex: 0 0 40vh; }
+  .box { background: var(--surface); border: 1px solid var(--line); }
+  .box h2 { background: var(--head); color: var(--head-text); font-size: 1.15vh; font-weight: 600; letter-spacing: 0.3vh; text-transform: uppercase; padding: 0.75vh 1.4vh; display: flex; justify-content: space-between; align-items: center; }
+  .box h2 span { letter-spacing: 0.1vh; font-weight: 400; opacity: 0.8; text-transform: none; }
+  .box .in { padding: 1.4vh; }
 
-  /* Schriftzug */
-  .brand { position: absolute; left: 0; right: 0; top: 24%; text-align: center; }
-  .brand h1 { font-weight: 300; font-size: 7.2vh; letter-spacing: 1.6vh; text-indent: 1.6vh; color: var(--text); }
-  .brand h1 b { font-weight: 600; color: var(--accent); text-shadow: 0 0 3vh rgba(79, 108, 130, 0.45); }
-  .brand p { margin-top: 1.4vh; font-size: 1.5vh; letter-spacing: 0.9vh; text-indent: 0.9vh; text-transform: uppercase; color: var(--muted); }
-  .brand .line { width: 6vh; height: 1px; margin: 2.2vh auto 0; background: rgba(233, 237, 242, 0.25); }
+  /* Fortschritt */
+  .pct { font-size: 4.4vh; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pct small { font-size: 2vh; color: var(--muted); margin-left: 0.3vh; }
+  .stage { margin-top: 0.8vh; font-size: 1.4vh; color: var(--muted); min-height: 1.9vh; }
+  .track { margin-top: 1.3vh; height: 0.5vh; background: var(--surface-2); }
+  .track i { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--accent-2); transition: width 0.8s ease; }
 
-  /* Fußzeile: Status, Tipp, Fortschritt */
-  .foot { position: absolute; left: 5vh; right: 5vh; bottom: 4vh; display: flex; align-items: flex-end; justify-content: space-between; gap: 4vh; }
-  .status { font-size: 1.45vh; color: var(--muted); min-width: 30vh; }
-  .status b { display: block; font-size: 3.2vh; font-weight: 300; color: var(--text); margin-bottom: 0.4vh; font-variant-numeric: tabular-nums; }
-  .tip { max-width: 64vh; text-align: right; font-size: 1.8vh; line-height: 1.5; color: rgba(233, 237, 242, 0.9); transition: opacity 0.6s ease; }
-  .tip small { display: block; font-size: 1.25vh; letter-spacing: 0.35vh; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5vh; }
-  .tip kbd {
-    display: inline-block; min-width: 2.6vh; padding: 0.1vh 0.7vh; margin: 0 0.2vh;
-    border: 1px solid rgba(233, 237, 242, 0.3); border-radius: 0.6vh; background: rgba(255, 255, 255, 0.06);
-    font: 600 1.35vh 'Segoe UI', Arial, sans-serif; text-align: center; color: var(--text);
-  }
-  .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); background: linear-gradient(90deg, rgba(79, 108, 130, 0.4), #ffd2a0); box-shadow: 0 0 1.2vh rgba(255, 210, 160, 0.6); transition: width 0.8s ease; }
+  /* Tipp */
+  .tip { font-size: 1.75vh; line-height: 1.55; min-height: 5.4vh; transition: opacity 0.5s ease; }
+  .tip kbd { display: inline-block; min-width: 2.5vh; padding: 0 0.65vh; margin: 0 0.15vh; background: var(--surface-2); border: 1px solid var(--line); border-bottom-width: 2px; font: 600 1.3vh 'Segoe UI', Arial, sans-serif; line-height: 2.1vh; text-align: center; color: #fff; }
+  .dots { display: flex; gap: 0.5vh; margin-top: 1.1vh; }
+  .dots i { width: 1.6vh; height: 0.3vh; background: var(--surface-2); }
+  .dots i.on { background: var(--accent); }
+
+  /* Musik */
+  .music.off { display: none; }
+  .now { display: flex; gap: 1.2vh; align-items: center; }
+  .eq { display: flex; align-items: flex-end; gap: 0.3vh; width: 2.6vh; height: 2.6vh; flex: none; }
+  .eq i { flex: 1; background: var(--accent); height: 30%; }
+  .playing .eq i { animation: eq 1.1s ease-in-out infinite; }
+  .playing .eq i:nth-child(2) { animation-delay: -0.4s; }
+  .playing .eq i:nth-child(3) { animation-delay: -0.8s; }
+  @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+  .title { font-size: 1.55vh; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { font-size: 1.25vh; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2vh; }
+  .meta { min-width: 0; flex: 1; }
+  .ctrl { display: flex; align-items: center; gap: 1vh; margin-top: 1.3vh; }
+  .btn { width: 3.4vh; height: 3.4vh; flex: none; background: var(--surface-2); border: 1px solid var(--line); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .btn:hover { background: var(--accent-2); }
+  .btn svg { width: 1.5vh; height: 1.5vh; fill: currentColor; }
+  input[type=range] { -webkit-appearance: none; flex: 1; height: 0.5vh; background: linear-gradient(90deg, var(--accent-2) var(--v, 30%), var(--surface-2) var(--v, 30%)); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 1.4vh; height: 1.4vh; background: #fff; border: 0; }
+  .vol { font-size: 1.15vh; color: var(--muted); width: 3.4vh; text-align: right; font-variant-numeric: tabular-nums; }
+  .hint { margin-top: 0.9vh; font-size: 1.1vh; color: var(--muted); }
 </style>
 </head>
 <body>
-  <div class="sky"></div>
-  <div class="dawn"></div>
-  <div class="stars" id="stars"></div>
-  <div class="glow"></div>
-  <div class="sun"></div>
+  <div class="bg"></div>
+  <div class="shade"></div>
 
-  <div class="sea">
-    <svg class="waves w1" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 125 10 250 20 T 500 20 T 750 20 T 1000 20 T 1250 20 T 1500 20 T 1750 20 T 2000 20"/></svg>
-    <svg class="waves w2" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 100 12 200 20 T 400 20 T 600 20 T 800 20 T 1000 20 T 1200 20 T 1400 20 T 1600 20 T 1800 20 T 2000 20"/></svg>
-    <svg class="waves w3" viewBox="0 0 2000 100" preserveAspectRatio="none"><path d="M0 20 Q 160 8 320 20 T 640 20 T 960 20 T 1280 20 T 1600 20 T 1920 20 T 2240 20"/></svg>
+  <div class="top">
+    <img class="logo" src="img/logo.webp" alt="IslandV">
+    <div class="server"><b>Willkommen auf IslandV</b>German Roleplay · FiveM</div>
   </div>
 
-  <!-- Insel mit zwei Palmen, nur Silhouette -->
-  <svg class="island" viewBox="0 0 340 150" preserveAspectRatio="xMidYMax meet">
-    <path d="M0 150 C 40 128 90 112 150 110 C 215 108 270 122 340 150 Z"/>
-    <path d="M150 112 C 152 80 158 52 170 28 L 173 29 C 162 54 157 82 156 112 Z"/>
-    <path d="M171 28 C 150 18 128 20 112 32 C 132 26 150 27 168 32 Z"/>
-    <path d="M171 28 C 186 12 208 8 228 16 C 208 16 190 22 174 32 Z"/>
-    <path d="M171 28 C 168 10 176 -2 190 -4 C 180 6 176 16 174 30 Z"/>
-    <path d="M171 29 C 158 34 146 46 142 60 C 152 48 162 40 173 33 Z"/>
-    <path d="M171 29 C 190 30 206 40 214 54 C 200 44 188 38 172 33 Z"/>
-    <path d="M206 116 C 207 96 211 80 219 66 L 221 67 C 214 82 211 98 211 116 Z"/>
-    <path d="M220 66 C 206 60 192 62 182 70 C 196 66 208 67 219 70 Z"/>
-    <path d="M220 66 C 232 56 246 54 258 60 C 246 60 234 64 222 70 Z"/>
-    <path d="M220 67 C 212 72 206 80 204 90 C 210 82 216 76 222 71 Z"/>
-    <path d="M220 67 C 232 70 240 78 243 88 C 236 80 228 75 221 71 Z"/>
-  </svg>
+  <div class="row">
+    <section class="box status">
+      <h2>Verbindung <span id="step">1 / 5</span></h2>
+      <div class="in">
+        <div class="pct"><span id="pct">0</span><small>%</small></div>
+        <div class="stage" id="stage">Verbindung wird aufgebaut …</div>
+        <div class="track"><i></i></div>
+      </div>
+    </section>
 
-  <div class="brand">
-    <h1>ISLAND<b>V</b></h1>
-    <div class="line"></div>
-    <p>Roleplay</p>
+    <section class="box tipbox">
+      <h2>Gut zu wissen</h2>
+      <div class="in">
+        <div class="tip" id="tip"></div>
+        <div class="dots" id="dots"></div>
+      </div>
+    </section>
+
+    <section class="box music off" id="music">
+      <h2>Musik <span>Leertaste: Pause</span></h2>
+      <div class="in">
+        <div class="now">
+          <div class="eq"><i></i><i></i><i></i></div>
+          <div class="meta"><div class="title" id="mTitle"></div><div class="artist" id="mArtist"></div></div>
+        </div>
+        <div class="ctrl">
+          <button class="btn" id="mPlay" title="Abspielen/Pause"><svg viewBox="0 0 16 16" id="mIcon"></svg></button>
+          <button class="btn" id="mMute" title="Stumm"><svg viewBox="0 0 16 16"><path id="mMuteIcon" d=""/></svg></button>
+          <input type="range" id="mVol" min="0" max="100" step="1">
+          <span class="vol" id="mVolText"></span>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <div class="foot">
-    <div class="status"><b id="pct">0 %</b><span id="stage">Verbindung wird aufgebaut …</span></div>
-    <div class="tip" id="tip"></div>
-  </div>
-  <div class="bar"></div>
+  <audio id="audio" src="music/loading.mp3" loop preload="auto"></audio>
 
 <script>
-  // Sterne einmalig verteilen
-  (function () {
-    var box = document.getElementById('stars');
-    for (var i = 0; i < 90; i++) {
-      var s = document.createElement('i');
-      s.style.left = (Math.random() * 100) + '%';
-      s.style.top = (Math.random() * 100) + '%';
-      s.style.opacity = (0.2 + Math.random() * 0.6).toFixed(2);
-      s.style.animationDelay = (Math.random() * 4).toFixed(2) + 's';
-      if (Math.random() < 0.15) { s.style.width = s.style.height = '3px'; }
-      box.appendChild(s);
-    }
-  })();
+  /* ---------- Musik ---------- */
+  var TRACK = { title: 'Flower In A Hurricane', artist: 'Justice feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard' };
+  var audio = document.getElementById('audio');
+  var box = document.getElementById('music');
+  var vol = document.getElementById('mVol');
+  var volText = document.getElementById('mVolText');
+  var PLAY = '<path d="M4 2.5v11l9-5.5z"/>';
+  var PAUSE = '<path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/>';
+  var SPEAKER = 'M2 6h3l4-3.5v11L5 10H2z';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem('islandv_loading_music') || '{}'); } catch (e) { saved = {}; }
+  var volume = typeof saved.volume === 'number' ? saved.volume : 0.3;
+  var muted = saved.muted === true;
+  var paused = saved.paused === true;
+  function store() { try { localStorage.setItem('islandv_loading_music', JSON.stringify({ volume: volume, muted: muted, paused: paused })); } catch (e) {} }
+  function render() {
+    var v = Math.round(volume * 100);
+    vol.value = v;
+    vol.style.setProperty('--v', (muted ? 0 : v) + '%');
+    volText.textContent = muted ? 'stumm' : v + ' %';
+    document.getElementById('mIcon').innerHTML = audio.paused ? PLAY : PAUSE;
+    document.getElementById('mMuteIcon').setAttribute('d', muted || volume === 0 ? SPEAKER + 'M11 5.5l4 5M15 5.5l-4 5' : SPEAKER + 'M11 5.5c1 1.3 1 3.7 0 5M13 4c2 2.2 2 5.8 0 8');
+    document.getElementById('mMuteIcon').setAttribute('stroke', 'currentColor');
+    document.getElementById('mMuteIcon').setAttribute('stroke-width', '1.3');
+    box.classList.toggle('playing', !audio.paused && !muted && volume > 0);
+  }
+  function apply() { audio.volume = volume; audio.muted = muted; render(); }
+  function tryPlay() { var r = audio.play(); if (r && r.catch) r.catch(function () { render(); }); }
+  function togglePause() { if (audio.paused) { paused = false; tryPlay(); } else { paused = true; audio.pause(); } store(); render(); }
+  document.getElementById('mTitle').textContent = TRACK.title;
+  document.getElementById('mArtist').textContent = TRACK.artist;
+  audio.addEventListener('canplay', function () { box.classList.remove('off'); apply(); if (!paused) tryPlay(); }, { once: true });
+  audio.addEventListener('play', render);
+  audio.addEventListener('pause', render);
+  audio.addEventListener('error', function () { box.classList.add('off'); });
+  document.getElementById('mPlay').addEventListener('click', togglePause);
+  document.getElementById('mMute').addEventListener('click', function () { muted = !muted; if (!muted && volume === 0) volume = 0.3; apply(); store(); });
+  vol.addEventListener('input', function () { volume = vol.value / 100; muted = false; apply(); store(); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space') { e.preventDefault(); togglePause(); } });
+  // Sanft einblenden statt mit voller Lautstärke loszulegen
+  audio.addEventListener('playing', function fade() {
+    audio.removeEventListener('playing', fade);
+    var target = volume, t = 0;
+    audio.volume = 0;
+    var f = setInterval(function () { t += 0.05; audio.volume = Math.min(target, volume, target * t); if (t >= 1) { clearInterval(f); audio.volume = volume; } }, 100);
+  });
 
-  // Tipps (Tasten wie im Spiel voreingestellt, änderbar unter Einstellungen → Tastenbelegung → FiveM)
+  /* ---------- Tipps ---------- */
   var TIPS = [
     'Mit <kbd>F2</kbd> holst du dein Smartphone heraus.',
-    '<kbd>I</kbd> öffnet dein Inventar.',
+    '<kbd>I</kbd> öffnet dein Inventar – Gewicht und Schnellplätze inklusive.',
     'Halte <kbd>X</kbd> und schau eine Person an, um mit ihr zu interagieren.',
-    'Mit <kbd>E</kbd> interagierst du mit Türen, Läden und Automaten.',
+    'Mit <kbd>E</kbd> benutzt du Türen, Läden und Automaten.',
     '<kbd>L</kbd> schließt dein Fahrzeug auf und ab, <kbd>O</kbd> startet den Motor.',
-    'Mit <kbd>Y</kbd> änderst du, wie weit man dich hören kann.',
+    'Mit <kbd>Y</kbd> stellst du ein, wie weit man dich hören kann.',
     '<kbd>F5</kbd> öffnet die Animationen.',
     'Das Funkgerät erreichst du mit <kbd>F4</kbd>.',
     '<kbd>F6</kbd> blendet den Mauszeiger ein und aus.',
     'Mit <kbd>F9</kbd> blendest du das HUD aus – perfekt für Screenshots.',
-    'Mit <kbd>/design neu</kbd> probierst du die neue Oberfläche aus.',
-    'Alle Tasten kannst du unter Einstellungen → Tastenbelegung → FiveM anpassen.'
+    'Neue Spieler bekommen ein Startpaket und sieben Tage Login-Bonus.',
+    'Alle Tasten änderst du unter Einstellungen → Tastenbelegung → FiveM.'
   ];
   var tipEl = document.getElementById('tip');
+  var dots = document.getElementById('dots');
   var order = TIPS.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; });
-  var tipIndex = 0;
+  var DOTS = 5, tipIndex = 0;
+  for (var d = 0; d < DOTS; d++) dots.appendChild(document.createElement('i'));
   function showTip() {
     tipEl.style.opacity = 0;
+    var i = tipIndex++;
     setTimeout(function () {
-      tipEl.innerHTML = '<small>Tipp</small>' + TIPS[order[tipIndex++ % order.length]];
+      tipEl.innerHTML = TIPS[order[i % order.length]];
       tipEl.style.opacity = 1;
-    }, 600);
+      for (var k = 0; k < DOTS; k++) dots.children[k].className = k === i % DOTS ? 'on' : '';
+    }, 500);
   }
   showTip();
   setInterval(showTip, 8000);
 
-  // Fortschritt: nur vorwärts, sanft
+  /* ---------- Fortschritt (nur vorwärts) ---------- */
   var shown = 0;
   var pctEl = document.getElementById('pct');
   var stageEl = document.getElementById('stage');
+  var stepEl = document.getElementById('step');
+  var STAGES = {
+    INIT_CORE: ['Spiel wird vorbereitet …', 2],
+    INIT_BEFORE_MAP_LOADED: ['Ressourcen werden geladen …', 3],
+    MAP: ['Los Santos wird aufgebaut …', 4],
+    INIT_AFTER_MAP_LOADED: ['Letzte Details …', 4],
+    INIT_SESSION: ['Gleich geht es los …', 5]
+  };
+  function setStage(key) { var s = STAGES[key]; if (!s) return; stageEl.textContent = s[0]; stepEl.textContent = s[1] + ' / 5'; }
   function setProgress(f) {
     f = Math.max(shown, Math.min(1, Number(f) || 0));
     shown = f;
     document.documentElement.style.setProperty('--p', f.toFixed(3));
-    pctEl.textContent = Math.round(f * 100) + ' %';
+    pctEl.textContent = Math.round(f * 100);
   }
-  var STAGES = {
-    INIT_CORE: 'Spiel wird vorbereitet …',
-    INIT_BEFORE_MAP_LOADED: 'Ressourcen werden geladen …',
-    MAP: 'Die Insel wird aufgebaut …',
-    INIT_AFTER_MAP_LOADED: 'Letzte Details …',
-    INIT_SESSION: 'Gleich geht es los …'
-  };
   var gotMessage = false;
   window.addEventListener('message', function (e) {
     var d = e.data || {};
     gotMessage = true;
     if (d.eventName === 'loadProgress') setProgress(d.loadFraction);
-    else if (d.eventName === 'startInitFunctionOrder' && STAGES[d.type]) stageEl.textContent = STAGES[d.type];
-    else if (d.eventName === 'startDataFileEntries') stageEl.textContent = 'Spieldaten werden geladen …';
-    else if (d.eventName === 'performMapLoadFunction') stageEl.textContent = 'Die Insel wird aufgebaut …';
+    else if (d.eventName === 'startInitFunctionOrder') setStage(d.type);
+    else if (d.eventName === 'startDataFileEntries') { stageEl.textContent = 'Spieldaten werden geladen …'; stepEl.textContent = '3 / 5'; }
+    else if (d.eventName === 'performMapLoadFunction') setStage('MAP');
   });
 
   // Außerhalb von FiveM (Vorschau im Browser): Ablauf vorführen
@@ -206,12 +245,13 @@
     if (gotMessage || window.invokeNative) return;
     var keys = Object.keys(STAGES), f = 0;
     var t = setInterval(function () {
-      f = Math.min(1, f + 0.01 + Math.random() * 0.02);
+      f = Math.min(1, f + 0.004 + Math.random() * 0.008);
       setProgress(f);
-      stageEl.textContent = STAGES[keys[Math.min(keys.length - 1, Math.floor(f * keys.length))]];
+      setStage(keys[Math.min(keys.length - 1, Math.floor(f * keys.length))]);
       if (f >= 1) clearInterval(t);
     }, 220);
   }, 1500);
+  render();
 </script>
 </body>
 </html>
