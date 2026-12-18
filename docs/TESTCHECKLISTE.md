@@ -1354,6 +1354,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] `freigabe zurueck` → alter Stand aktiv, Meldung zum Neustart
 - [ ] Spieler im Chat /freigabe → passiert nichts
 
+## 102. Automatischer Neustart (18.12.2026)
+
+- [ ] 11:30 bzw. 01:30: rote Ankündigung „Der Server wird um 12:00 Uhr neu gestartet (in 30 Minuten)“
+- [ ] 11:55 bzw. 01:55: rote Erinnerung „in 5 Minuten (12:00 Uhr)“, danach jede Minute Hinweis; Neustart um 12:00/02:00
+- [ ] Nach dem Neustart um 02:00 ist der Tagesbonus zurückgesetzt
+- [ ] /restart 3 → rote Ankündigung mit Uhrzeit, Neustart nach 3 Minuten
+- [ ] /settings → Server: erste Ankündigung und Vorwarnzeit ändern wirkt beim nächsten Mal
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Automatischer Neustart pünktlich um 02:00 und 12:00
+
+- Geändert: Der automatische Neustart passiert jetzt genau um 02:00 und 12:00 Uhr (bisher begann der 5-Minuten-Countdown erst zur vollen Stunde, Neustart also 02:05/12:05).
+- Neu: Rote Ankündigung an alle 30 Minuten vorher („Der Server wird um 12:00 Uhr neu gestartet“) und 5 Minuten vorher die Erinnerung mit Countdown. Beide Zeiten in /settings (Kategorie Server) einstellbar.
+- Neu: Auch /restart und der Update-Neustart kündigen sich rot an.
+
 ## 18.12.2026 – Freigabe aus der txAdmin-Konsole
 
 - Neu: Konsolenbefehl `freigabe` (txAdmin → Live Console): gibt den Testserver-Stand für den offiziellen Server frei und meldet am Ende „FERTIG – … jetzt in txAdmin neu starten“ oder „FEHLGESCHLAGEN“. Dazu `freigabe status` und `freigabe zurueck`. Nur aus der Konsole nutzbar, nicht von Spielern.

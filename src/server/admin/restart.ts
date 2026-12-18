@@ -4,7 +4,7 @@ import { db } from '../core/db';
 import { runLimited, ShutdownGuard } from '../core/concurrency';
 import { hooks } from '../core/hooks';
 import { createLogger } from '../core/logger';
-import { notify } from '../core/notify';
+import { announceAll, notify } from '../core/notify';
 import { players } from '../core/player';
 import { defineSetting } from '../core/server-settings';
 import { DAILY_BONUS_SECONDS } from '../character/daily-bonus';
@@ -24,8 +24,22 @@ const CATEGORY = 'Server';
 export const RESTART_SETTINGS = {
   firstHour: defineSetting({ key: 'restart.firstHour', label: 'Automatischer Neustart 1: Stunde', category: CATEGORY, type: 'int', default: 12, min: 0, max: 23, hint: 'Serverzeit, jeweils zur vollen Stunde' }),
   secondHour: defineSetting({ key: 'restart.secondHour', label: 'Automatischer Neustart 2: Stunde', category: CATEGORY, type: 'int', default: 2, min: 0, max: 23, hint: 'Serverzeit; ein Neustart in dieser Stunde setzt den Tagesbonus zurück' }),
-  countdownMinutes: defineSetting({ key: 'restart.autoCountdownMinutes', label: 'Automatischer Neustart: Vorwarnzeit (Minuten)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 30 }),
+  countdownMinutes: defineSetting({ key: 'restart.autoCountdownMinutes', label: 'Automatischer Neustart: Vorwarnzeit (Minuten)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 30, hint: 'Erinnerung (rote Ankündigung) und Countdown so viele Minuten vor der vollen Stunde' }),
+  announceMinutes: defineSetting({ key: 'restart.autoAnnounceMinutes', label: 'Automatischer Neustart: erste Ankündigung (Minuten vorher)', category: CATEGORY, type: 'int', default: 30, min: 0, max: 180, hint: 'Rote Ankündigung an alle; 0 = keine (nur die Erinnerung zur Vorwarnzeit)' }),
 };
+
+/** RESTART2 18.12.2026 (Betreiber: „neustart soll mit announce angekündigt werden in rot“): Farbe der Ankündigungen */
+export const RESTART_ANNOUNCE_COLOR = '#c62828';
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Uhrzeit des Neustarts in Minuten ab jetzt, z. B. „12:00“ */
+export function restartClock(minutes: number, now: Date = new Date()): string {
+  const at = new Date(now.getTime() + minutes * 60_000);
+  return `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
+}
+/** Minuten bis zur nächsten vollen Stunde `hour` (0 = genau jetzt) */
+export function minutesUntilHour(hour: number, d: Date): number {
+  return (((hour * 60 - (d.getHours() * 60 + d.getMinutes())) % 1440) + 1440) % 1440;
+}
 let handle: ReturnType<typeof setTimeout> | null = null;
 /** Var.restartMode: nur der automatische Restart setzt es (Verarbeiter/Herstellung gesperrt). */
 let restartModeFlag = false;
@@ -109,6 +123,8 @@ export function restartQuitFailed(id: number): boolean {
  */
 export function scheduleRestart(minutes: number, quit: () => void = () => ExecuteCommand('quit "Serverrestart"')): number {
   timer = minutes;
+  // RESTART2: rote Ankündigung an alle (automatisch, /restart und Update-Neustart)
+  announceAll('Serverneustart', `Der Server wird in ${minutes} Minute${minutes === 1 ? '' : 'n'} (${restartClock(minutes)} Uhr) neu gestartet. Bitte beende laufende Aktionen.`, RESTART_ANNOUNCE_COLOR, 20);
   if (handle) clearTimeout(handle);
   const id = ++restartSeq;
   const tick = async (): Promise<void> => {
@@ -162,21 +178,40 @@ export function restartPending(id: number): boolean {
 }
 
 /**
- * SaveThreads.checkRestart: alle 55 s; um 12:00 und 02:00 startet ein 5-Minuten-Restart und setzt restartMode.
+ * SaveThreads.checkRestart: alle 55 s. RESTART2 18.12.2026 (Betreiber: „der server soll 02:00 Uhr und 12:00 Uhr
+ * neugestartet werden, 5min vor dem neustart soll nochmal erinnert werden“): Neustart jetzt GENAU zur vollen Stunde –
+ * der Countdown (Vorwarnzeit, Standard 5 min) beginnt entsprechend vorher (bisher begann er um 12:00 → Neustart 12:05).
+ * Vorher eine erste rote Ankündigung (Standard 30 min vorher), zur Vorwarnzeit die Erinnerung (scheduleRestart).
  * Abschaltbar mit set islandv_autorestart false (z. B. lokaler Testserver ohne txAdmin, der nach dem Beenden nicht neu startet).
  * Wie im Bestand schalten sich dabei die Lichtgruppen gestaffelt ab (LightControl.setAllLightsDelayed(true, 15250)).
  */
-export function registerAutoRestart(now: () => Date = () => new Date()): void {
-  if (GetConvar('islandv_autorestart', 'true') !== 'true') return;
-  setInterval(() => {
-    const d = now();
-    const h = d.getHours();
-    if ((h === RESTART_SETTINGS.firstHour.get() || h === RESTART_SETTINGS.secondHour.get()) && d.getMinutes() === 0 && !restartModeFlag) {
+export function registerAutoRestart(now: () => Date = () => new Date()): ReturnType<typeof setInterval> | null {
+  if (GetConvar('islandv_autorestart', 'true') !== 'true') return null;
+  const done = new Set<string>();
+  return setInterval(() => autoRestartTick(now(), done), 55_000);
+}
+
+/** Ein Prüfschritt (für Tests getrennt): `done` merkt erledigte Ankündigungen/Starts je Tag und Stunde */
+export function autoRestartTick(d: Date, done: Set<string>): void {
+  const countdown = RESTART_SETTINGS.countdownMinutes.get();
+  const first = RESTART_SETTINGS.announceMinutes.get();
+  const hours = [...new Set([RESTART_SETTINGS.firstHour.get(), RESTART_SETTINGS.secondHour.get()])];
+  for (const hour of hours) {
+    const left = minutesUntilHour(hour, d);
+    const target = new Date(d.getTime() + left * 60_000);
+    const key = `${target.getFullYear()}-${target.getMonth()}-${target.getDate()}-${hour}`;
+    if (first > countdown && left === first && !done.has(key + ':a')) {
+      done.add(key + ':a');
+      announceAll('Serverneustart', `Der Server wird um ${pad2(hour)}:00 Uhr neu gestartet (in ${first} Minuten).`, RESTART_ANNOUNCE_COLOR, 20);
+    }
+    if (left === countdown && !restartModeFlag && !done.has(key + ':r')) {
+      done.add(key + ':r');
       restartModeFlag = true;
       setAllLightsDelayed(true, 15250);
-      scheduleRestart(RESTART_SETTINGS.countdownMinutes.get());
+      scheduleRestart(countdown);
     }
-  }, 55_000);
+  }
+  if (done.size > 50) done.clear();
 }
 /** Für Tests */
 export function setRestartModeForTests(v: boolean): void {

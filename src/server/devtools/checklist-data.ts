@@ -6551,6 +6551,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "102. Automatischer Neustart (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1qwaj6b",
+       "text": "11:30 bzw. 01:30: rote Ankündigung „Der Server wird um 12:00 Uhr neu gestartet (in 30 Minuten)“",
+       "done": false
+      },
+      {
+       "id": "945dz2",
+       "text": "11:55 bzw. 01:55: rote Erinnerung „in 5 Minuten (12:00 Uhr)“, danach jede Minute Hinweis; Neustart um 12:00/02:00",
+       "done": false
+      },
+      {
+       "id": "1nathhq",
+       "text": "Nach dem Neustart um 02:00 ist der Tagesbonus zurückgesetzt",
+       "done": false
+      },
+      {
+       "id": "1n1o43c",
+       "text": "/restart 3 → rote Ankündigung mit Uhrzeit, Neustart nach 3 Minuten",
+       "done": false
+      },
+      {
+       "id": "1wxworl",
+       "text": "/settings → Server: erste Ankündigung und Vorwarnzeit ändern wirkt beim nächsten Mal",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
