@@ -12,7 +12,7 @@ import { Fraction } from '../../shared/fractions';
 import { rankName } from '../interaction/documents';
 import { fractionCodename, fractionCodenameFromRow } from '../fraction/service-identity';
 import { logService, logSpecialAction, type ServiceAction } from '../fraction/service-log';
-import { isArmyPatrolActive, onPatrolClearanceChanged } from '../fraction/army-patrol';
+import { onPatrolClearanceChanged, PATROL_PARTNER, patrolPartnerFor } from '../fraction/army-patrol';
 import { specialUnitAccess } from '../fraction/special-unit';
 
 /**
@@ -269,13 +269,8 @@ function memberRanks(members: string[]): string[] {
  * FIB ist bewusst nicht Partner: der Wunsch nennt nur die PD-App (SAPD) und die Army (Spec ARMYPAT, Abschnitt
  * „Gemeinsame Streifenansicht“).
  */
-export const PATROL_PARTNER: Readonly<Record<number, number>> = { [Fraction.SAPD]: Fraction.ARMY, [Fraction.ARMY]: Fraction.SAPD };
-
-/** Partnerfraktion, deren Streifen in der App von appFaction mit angezeigt werden – null ohne Freigabe/Partner */
-export function patrolPartnerFor(appFaction: number): number | null {
-  if (!isArmyPatrolActive() || !Object.hasOwn(PATROL_PARTNER, appFaction)) return null;
-  return PATROL_PARTNER[appFaction]!;
-}
+// Zuordnung und Prüfung liegen seit ARMYPAT-Karte 18.12.2026 in fraction/army-patrol.ts (auch für die Kartenmarker)
+export { PATROL_PARTNER, patrolPartnerFor };
 
 /**
  * Partner für einen Betrachter: nur Mitglieder der App-Fraktion in ihrer eigenen App (Datensparsamkeit; die Leitung

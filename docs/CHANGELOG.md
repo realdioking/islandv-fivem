@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Army-Streifendienst: Streifen auf der Karte
+
+- Neu: Bei aktiver Army-Streifendienst-Freigabe sehen SAPD und Army auf der Karte auch die Streifenfahrzeuge der jeweils anderen Fraktion (Marker „Army · …“ bzw. „SAPD · …“, Farbe nach Status). Wer Marker sieht, bleibt gleich (Leitstelle bzw. Recht „Fahrzeugmarker“, im Dienst). In der Laptop-Streifenliste gab es das schon.
+
 ## 18.12.2026 – Sneak Peeks Inventar
 
 - Behoben: Sneak Peek #2.1 (Inventar) zeigt den Kofferraum jetzt wie im Spiel mit Slot-Raster.

@@ -83,6 +83,20 @@ let state: PatrolClearance = initial();
 
 export const patrolClearance = (): Readonly<PatrolClearance> => state;
 export const isArmyPatrolActive = (): boolean => state.active;
+
+/**
+ * Gemeinsame Streifenansicht SAPD ↔ Army (ARMYPAT-Ergänzung 15.12.2026; seit ARMYPAT-Karte 18.12.2026 hier, damit
+ * Laptop-Streifenliste und Leitstellen-Fahrzeugmarker dieselbe Zuordnung nutzen). FIB ist bewusst nicht Partner.
+ */
+export const PATROL_PARTNER: Readonly<Record<number, number>> = { [Fraction.SAPD]: Fraction.ARMY, [Fraction.ARMY]: Fraction.SAPD };
+/** Kurzname der Partnerfraktion für Kartenmarker */
+export const PATROL_PARTNER_LABEL: Readonly<Record<number, string>> = { [Fraction.SAPD]: 'SAPD', [Fraction.ARMY]: 'Army' };
+
+/** Partnerfraktion, deren Streifen fraction mit sehen darf – null ohne Freigabe/Partner */
+export function patrolPartnerFor(fraction: number): number | null {
+  if (!state.active || !Object.hasOwn(PATROL_PARTNER, fraction)) return null;
+  return PATROL_PARTNER[fraction]!;
+}
 /** Army im Dienst mit aktiver Freigabe – erhält PD-Meldungen und Leitstellen-Notrufe (state-alerts.ts) */
 export const isArmyPatrolResponder = (c: Pick<Character, 'fractionId' | 'duty'>): boolean => state.active && c.fractionId === Fraction.ARMY && c.duty;
 

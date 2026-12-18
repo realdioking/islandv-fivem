@@ -12,6 +12,7 @@ import { logService } from './service-log';
 import { memberRight } from './member-rights';
 import { APP_RIGHTS } from '../laptop/app-rights';
 import { streifenByFaction, type Streife } from './streifen';
+import { PATROL_PARTNER_LABEL, patrolPartnerFor } from './army-patrol';
 
 /**
  * FRA-05 Leitstelle (ChatEvent.cs "/leitstelle", Objects/LeitstelleBlips.cs, SaveThreads.updateLeitstelleBlips,
@@ -93,10 +94,23 @@ export function fractionBlipData(fractionId: number): BlipEntry[] {
   return data;
 }
 
+/**
+ * ARMYPAT-Karte 18.12.2026 (Betreiber: „wenn army streifendienst freigabe hat soll PD deren streife sehen und andersrum“):
+ * Bei aktiver Army-Streifendienst-Freigabe sehen SAPD und Army zusätzlich die Streifenfahrzeuge der jeweils anderen,
+ * Name mit Fraktionskürzel („Army · Adam-1“). Wer Marker sieht, bestimmt weiter canSeeVehicleBlips.
+ */
+export function viewerBlipData(fractionId: number): BlipEntry[] {
+  const own = fractionBlipData(fractionId);
+  const partner = patrolPartnerFor(fractionId);
+  if (partner === null) return own;
+  const label = PATROL_PARTNER_LABEL[partner] ?? '';
+  return [...own, ...fractionBlipData(partner).map((e): BlipEntry => [e[0], e[1], e[2], e[3], `${label} · ${e[4]}`, e[5], e[6]])];
+}
+
 /** LeitstelleBlips.UpdateVehicleBlipsForPlayer (Datenteil) */
 export function vehicleBlipData(c: Character): BlipEntry[] {
   if (!canSeeVehicleBlips(c)) return [];
-  return fractionBlipData(c.fractionId);
+  return viewerBlipData(c.fractionId);
 }
 
 /**
@@ -113,7 +127,7 @@ function deliver(c: Character, cache?: FractionCache): void {
   if (canSeeVehicleBlips(c)) {
     entry = cache?.get(c.fractionId);
     if (!entry) {
-      const data = fractionBlipData(c.fractionId);
+      const data = viewerBlipData(c.fractionId);
       entry = { data, key: JSON.stringify(data) };
       cache?.set(c.fractionId, entry);
     }

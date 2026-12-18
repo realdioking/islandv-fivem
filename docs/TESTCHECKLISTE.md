@@ -1362,6 +1362,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /restart 3 → rote Ankündigung mit Uhrzeit, Neustart nach 3 Minuten
 - [ ] /settings → Server: Vorwarnzeit ändern wirkt beim nächsten Mal
 
+## 103. Army-Streifen auf der Karte (18.12.2026)
+
+- [ ] Freigabe aktiv (z. B. DEFCON 3): SAPD-Leitstelle sieht Army-Streifenfahrzeuge als „Army · Name“ auf der Karte
+- [ ] Army-Leitstelle sieht SAPD-Streifen als „SAPD · Name“
+- [ ] Freigabe entzogen (DEFCON 4/5) → Partnermarker verschwinden nach kurzer Zeit, eigene bleiben
+- [ ] FIB sieht keine Army-Marker
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

@@ -6586,6 +6586,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "103. Army-Streifen auf der Karte (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "eevvzb",
+       "text": "Freigabe aktiv (z. B. DEFCON 3): SAPD-Leitstelle sieht Army-Streifenfahrzeuge als „Army · Name“ auf der Karte",
+       "done": false
+      },
+      {
+       "id": "eqn79u",
+       "text": "Army-Leitstelle sieht SAPD-Streifen als „SAPD · Name“",
+       "done": false
+      },
+      {
+       "id": "16cfjp1",
+       "text": "Freigabe entzogen (DEFCON 4/5) → Partnermarker verschwinden nach kurzer Zeit, eigene bleiben",
+       "done": false
+      },
+      {
+       "id": "1p9r3pd",
+       "text": "FIB sieht keine Army-Marker",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

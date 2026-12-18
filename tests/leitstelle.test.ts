@@ -192,6 +192,34 @@ describe('Fahrzeugblips (LeitstelleBlips)', () => {
   });
 });
 
+describe('ARMYPAT-Karte: Streifenmarker SAPD ↔ Army bei Freigabe', () => {
+  it('ohne Freigabe nur eigene, mit Freigabe auch die der Partnerfraktion (mit Kürzel); FIB nie', async () => {
+    const AP = await import('../src/server/fraction/army-patrol');
+    const mk = (id: number, frac: number, ent: number) => {
+      const v = new V.IvVehicle({ id, displayName: 'X', fractionID: frac, vehicleType: 0 });
+      v.entity = ent;
+      coords.set(ent, [1, 2, 3]);
+      V.addVehicle(v);
+      return v;
+    };
+    const vs = [mk(31, 2, 731), mk(32, 7, 732), mk(33, 3, 733)];
+    const made = [ST.createStreife('Adam-1', 31, 2), ST.createStreife('Bravo-1', 32, 7), ST.createStreife('FIB-1', 33, 3)];
+    try {
+      await AP.resetArmyPatrolForTests({ active: false });
+      expect(L.viewerBlipData(2).map((e) => e[4])).toEqual(['Adam-1']);
+      expect(L.viewerBlipData(7).map((e) => e[4])).toEqual(['Bravo-1']);
+      await AP.resetArmyPatrolForTests({ active: true });
+      expect(L.viewerBlipData(2).map((e) => e[4])).toEqual(['Adam-1', 'Army · Bravo-1']);
+      expect(L.viewerBlipData(7).map((e) => e[4])).toEqual(['Bravo-1', 'SAPD · Adam-1']);
+      expect(L.viewerBlipData(3).map((e) => e[4])).toEqual(['FIB-1']);
+    } finally {
+      await AP.resetArmyPatrolForTests({ active: false });
+      for (const s of made) ST.deleteStreife(s.id);
+      for (const v of vs) V.removeVehicle(v);
+    }
+  });
+});
+
 describe('Zivildienst', () => {
   const POINT = [119.21938, -727.4314, 242.15189];
   it('E am Punkt, Deckname nur nach E (SEC-65), Verlassen per Ja/Nein', async () => {

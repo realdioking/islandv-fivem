@@ -194,6 +194,15 @@ dieselbe Funktion (Rang 10 per Befehl weiterhin abgelehnt), Uhrzeit-Automatik ak
 allen vier Übersichten, UI statisch (Knöpfe nur bei `canSetDefcon`, Bestätigung vor dem Event, Client-Weiterleitung,
 Stile in beiden Designs). Ingame-Test steht aus.
 
+## Gemeinsame Streifenmarker auf der Karte (Ergänzung 18.12.2026)
+
+Betreiberwunsch: „wenn army streifendienst freigabe hat soll PD deren streife sehen und andersrum“. Zusätzlich zur
+Laptop-Liste (unten) zeigen die Leitstellen-Fahrzeugmarker (fraction/leitstelle.ts `viewerBlipData`) bei aktiver
+Freigabe auch die Streifenfahrzeuge der Partnerfraktion, Name mit Kürzel („Army · …“ bzw. „SAPD · …“), Farbe nach Status
+wie bei den eigenen. Wer Marker sieht, ändert sich nicht (Leitstelle oder Recht „Fahrzeugmarker“, im Dienst). Entfällt die
+Freigabe, verschwinden die Partnermarker beim nächsten Takt. Die Partnerzuordnung liegt jetzt zentral in
+fraction/army-patrol.ts (`PATROL_PARTNER`, `patrolPartnerFor`).
+
 ## Gemeinsame Streifenansicht SAPD ↔ Army (Ergänzung 15.12.2026)
 
 Stand: Code implementiert, Typen geprüft, Vitest grün, Vue-Vorlagen kompiliert, Theme `--check` grün – **nicht ingame
