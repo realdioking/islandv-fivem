@@ -120,7 +120,7 @@ input::-webkit-inner-spin-button {
     background-image: linear-gradient(to bottom, #c60101, #aa0101);
     color: #fff !important;
     position: absolute;
-    width: 21.6vh;
+    width: 21.9vh; /* UIFIX 18.12.2026 (Betreiber): rechts bündig mit den Karten darunter */
     height: 3vh;
     max-height: 47vh;
     align-items: center;
@@ -135,7 +135,7 @@ input::-webkit-inner-spin-button {
     background-image: linear-gradient(to bottom, #c6ab01, #aa9501);
     color: #fff !important;
     position: absolute;
-    width: 21.6vh;
+    width: 21.9vh; /* UIFIX 18.12.2026 (Betreiber): rechts bündig mit den Karten darunter */
     height: 3vh;
     max-height: 47vh;
     align-items: center;
@@ -151,7 +151,7 @@ input::-webkit-inner-spin-button {
     background-image: linear-gradient(to bottom, #219037, #2da746);
     color: #fff !important;
     position: absolute;
-    width: 21.6vh;
+    width: 21.9vh; /* UIFIX 18.12.2026 (Betreiber): rechts bündig mit den Karten darunter */
     height: 3vh;
     max-height: 47vh;
     align-items: center;
@@ -179,17 +179,21 @@ input::-webkit-inner-spin-button {
     border-radius: 0.3vh;
 }
 
+/* UIFIX 18.12.2026 (Betreiber: „der Home button hat 2 button im design“): keine eigene Fläche mehr hinter dem Bild */
 .sp_home_button {
     position: absolute;
     bottom: 2.3vh;
     left: 9vh;
     height: 1.5vh;
-    background: rgba(0, 0, 0, 0.6);
-    border-radius: 1vh;
+    display: flex;
+    align-items: center;
+    background: transparent;
+    cursor: pointer;
     z-index: 999;
 }
 
 .sp_home_i {
+    display: block;
     width: 7vh;
     height: 1.1vh;
     border-radius: 0.5vh;

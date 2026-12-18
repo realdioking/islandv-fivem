@@ -4,6 +4,7 @@
             <div class="sp_phone_content_head_taxi">
                 <div class="sp_phone_sub_cat_li flex-fill">Staatslotterie</div>
             </div>
+            <!-- UIFIX 18.12.2026 (Betreiber): Zeilen „Deine Lose“ und „Gewinnchance je Ziehung“ entfernt -->
             <!-- 13.12.2026: Staatslotterie (Server: economy/lottery.ts). Nur Anzeige – Lose gibt es auf Betreiberwunsch nur am Lotto-Stand am Würfelpark (Bar oder Karte) -->
             <div v-dragscroll="true" class="sp_phone_content_lifeinvader lot">
                 <div v-if="info && info.available">
@@ -13,9 +14,7 @@
                         <div class="lot_sub">Nächste Ziehung: {{ info.nextDraw }}</div>
                         <div v-if="info.schedule" class="lot_sub">Ziehung {{ info.schedule }}</div>
                     </div>
-                    <div class="lot_row"><span>Deine Lose</span><span>{{ info.own }} / {{ info.maxTickets }}</span></div>
                     <div class="lot_row"><span>Lospreis</span><span>$ {{ $money(info.price) }}</span></div>
-                    <div class="lot_row"><span>Gewinnchance je Ziehung</span><span>{{ info.winChance }} %</span></div>
                     <div class="lot_sale" :class="{ lot_sale_open: info.salesOpen }">
                         <div class="lot_sale_title">{{ info.salesOpen ? "Verkauf läuft" : "Verkauf geschlossen" }}</div>
                         <div>{{ info.sales }}</div>

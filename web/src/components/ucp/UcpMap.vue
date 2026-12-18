@@ -1,6 +1,12 @@
 <template>
   <figure class="map">
-    <svg :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="label">
+    <!-- UCP4 18.12.2026 (Betreiber: „da sollte es auch die GTA 5 Map sein“): Kartenbild /map/gta5.webp mit Standort-Pin;
+         fehlt die Datei, bleibt die schematische Karte -->
+    <div v-if="!imgFailed" class="img-wrap" :class="{ ready: imgOk }">
+      <img :src="MAP_IMG" alt="" draggable="false" @load="imgOk = true" @error="imgFailed = true" />
+      <span v-if="pos && imgOk" class="pin" :style="{ left: `${px(pos.x)}%`, top: `${py(pos.y)}%` }"><span class="halo" /><span class="dot" /></span>
+    </div>
+    <svg v-else :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="label">
       <rect :width="W" :height="H" class="sea" />
       <g class="grid">
         <line v-for="x in gridX" :key="'x' + x" :x1="sx(x)" :x2="sx(x)" y1="0" :y2="H" />
@@ -29,11 +35,21 @@
 </template>
 
 <script setup>
-// UCP3 18.12.2026: letzter Standort auf einer schematischen Karte von San Andreas (eigene Zeichnung, keine
-// Rockstar-Kartengrafik). Orte sind ungefähre Spielkoordinaten; angezeigt wird der nächstgelegene.
-import { computed } from 'vue';
+// UCP3 18.12.2026: letzter Standort auf einer Karte von San Andreas. UCP4 18.12.2026 (Betreiber): GTA-V-Kartenbild
+// web/public/map/gta5.webp mit Pin; solange die Datei fehlt, die schematische Zeichnung. Orte sind ungefähre
+// Spielkoordinaten; angezeigt wird der nächstgelegene.
+import { computed, ref } from 'vue';
 
 const props = defineProps({ pos: { type: Object, default: null }, live: Boolean });
+
+/** GTA-V-Karte: Bildränder in Spielkoordinaten (dieselben Werte wie „Wo ist?“ im Handy, ui/public/map/whereis.webp) */
+const MAP_IMG = '/map/gta5.webp';
+const IMG = { minX: -4500, maxX: 4700, minY: -4300, maxY: 8500 };
+const imgOk = ref(false);
+const imgFailed = ref(false);
+const clamp = (v) => Math.min(100, Math.max(0, v));
+const px = (x) => clamp(((x - IMG.minX) / (IMG.maxX - IMG.minX)) * 100);
+const py = (y) => clamp(((IMG.maxY - y) / (IMG.maxY - IMG.minY)) * 100);
 
 // Weltausschnitt (Spielkoordinaten) → SVG
 const MIN_X = -4200, MAX_X = 4600, MIN_Y = -4200, MAX_Y = 8000;
@@ -83,6 +99,13 @@ const label = computed(() => (props.pos ? `Karte: Standort ${near.value.name}` :
 
 <style scoped>
 .map { margin: 0; }
+.img-wrap { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: #142531; line-height: 0; }
+.img-wrap img { display: block; width: 100%; height: auto; max-height: 520px; object-fit: contain; opacity: 0; transition: opacity 0.4s; user-select: none; }
+.img-wrap.ready img { opacity: 1; }
+.pin { position: absolute; width: 0; height: 0; }
+.pin .dot { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #4f99c3; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.pin .halo { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%; background: rgba(79, 153, 195, 0.3); animation: pulse 2.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pin .halo { animation: none; } }
 svg { display: block; width: 100%; height: auto; max-height: 440px; border: 1px solid var(--border); border-radius: var(--radius); background: #12202b; }
 .sea { fill: #142531; }
 .grid line { stroke: rgba(175, 194, 208, 0.06); stroke-width: 0.6; }

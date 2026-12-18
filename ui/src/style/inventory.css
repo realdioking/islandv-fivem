@@ -18,13 +18,26 @@
     margin: 0 auto;
 }
 
+/* UIFIX 18.12.2026 (Betreiber): beide Leisten unter dem Inventar so breit wie das Inventar */
 .inv_bg_icons {
     position: absolute;
+    width: 100%;
 }
 
 .inv_bg_icons_cash {
     position: absolute;
     margin-top: 5vh;
+    width: 100%;
+}
+
+.inv_bg_icons .inv_btn_dollar {
+    flex: 1;
+    text-align: right;
+}
+
+.inv_bg_icons_cash .inv_btn_cash {
+    flex: 1;
+    text-align: left;
 }
 
 .inv_title {

@@ -1302,6 +1302,19 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /settings → Oberfläche → Tablet auf „Neu“: IslaPic folgt der Akzentfarbe des neuen Designs
 - [ ] Beitrag schreiben, Foto hochladen, kommentieren, folgen – alles bedienbar wie vorher
 
+## 97. Feinschliff Inventar, Handy, Tablet, Website (18.12.2026)
+
+- [ ] Inventar (alt und neu): Leiste mit Ausweis/Lizenzen/Schlüssel/Kleidung/Geld und Leiste „Waffe wegwerfen/zerlegen“ genau so breit wie das Inventar; beim Durchsuchen „Waffe entziehen“ ebenso
+- [ ] Handy → Wo ist?: keine Umschalter Spiel/Sat/Print; Karte bis zum rechten Rand; Personenleiste und Reiter über der Home-Taste, Home-Taste anklickbar
+- [ ] Handy → Kalender, Staatslotterie, Wettbewerbe, Lifeinvader, Taxi, Banking: Kopfleiste rechts bündig mit dem Inhalt
+- [ ] Handy (Design alt): Home-Taste ist ein einzelner Balken und führt zum Startbildschirm
+- [ ] Staatslotterie: ohne „Deine Lose“ und „Gewinnchance“; Jackpot, Lospreis, Verkauf wie vorher
+- [ ] Streifen-App → Übersicht: „Aktualisieren“ oben rechts über den Karten, frei klickbar
+- [ ] Website angemeldet: oben rechts Profilbild mit Anfangsbuchstaben; Menü mit UCP, ACP nur bei Adminrang/Zusatzrolle, Abmelden; Klick daneben oder Esc schließt
+- [ ] Website abgemeldet: wieder „Login“; auf dem Handy-Browser stehen UCP/ACP/Abmelden im Menü
+- [ ] UCP: neuer Profilkopf, Kacheln mit Symbolen, Karte (mit Datei gta5.webp: GTA-V-Karte mit Pin an der richtigen Stelle)
+- [ ] Regelwerk: „§ 1.1“ usw.; Suche zeigt § und darunter die Kategorie; Link …/regelwerk#A-1.2 springt zur Regel
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

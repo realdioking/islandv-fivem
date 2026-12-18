@@ -22,10 +22,10 @@
         <template v-else>
           <p class="intro">{{ current.intro }}</p>
           <section v-for="(s, si) in current.sections" :key="s.title" class="block">
-            <h2 class="iv-bar block-title"><span class="no">{{ current.short }}-{{ si + 1 }}</span>{{ s.title }}</h2>
+            <h2 class="iv-bar block-title"><span class="no">§ {{ si + 1 }}</span>{{ s.title }}</h2>
             <ol class="rules">
               <li v-for="(r, ri) in s.rules" :key="ri" :id="`${current.short}-${si + 1}.${ri + 1}`">
-                <span class="no">{{ current.short }}-{{ si + 1 }}.{{ ri + 1 }}</span>
+                <span class="no">§ {{ si + 1 }}.{{ ri + 1 }}</span>
                 <!-- rulesHtml escaped zuerst, dann nur **fett** und Zeilenumbrüche -->
                 <span v-html="rulesHtml(r)" />
               </li>
@@ -41,6 +41,8 @@
 <script setup>
 // REGELWERK2 18.12.2026: Regelwerk in vier Kategorien (Allgemein, Discord, Ingame, Fraktionen), Kategorie über
 // ?kategorie=, nummerierte Regeln zum Zitieren (z. B. „I-3.2“) und Suche über alle Kategorien.
+// UIFIX 18.12.2026 (Betreiber: „Statt das A soll da § sein“): angezeigt wird „§ 3.2“ (die Kategorie steht im Reiter bzw.
+// bei Suchtreffern darunter); die Sprungmarken (#I-3.2) behalten den Kategoriebuchstaben, damit sie eindeutig bleiben.
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { getJson, rulesHtml } from '../api';
@@ -63,7 +65,7 @@ const hits = computed(() => {
   for (const c of book.value)
     c.sections.forEach((s, si) =>
       s.rules.forEach((r, ri) => {
-        if (plain(r).includes(q) || s.title.toLowerCase().includes(q)) out.push({ no: `${c.short}-${si + 1}.${ri + 1}`, text: r, where: `${c.title} · ${s.title}` });
+        if (plain(r).includes(q) || s.title.toLowerCase().includes(q)) out.push({ no: `§ ${si + 1}.${ri + 1}`, text: r, where: `${c.title} · ${s.title}` });
       }),
     );
   return out;

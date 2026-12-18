@@ -393,7 +393,7 @@ export const SCENES = [
     url: UI,
     setup: `${HIDE_HUD} ${showWindow('Smartphone', null)} ${FIND}
       const p = find(window.components.Windows, 'Smartphone'); p.show('whereis'); ${wait(700)}
-      const w = find(p, 'whereis'); w.setWhereis(${JSON.stringify(WHEREIS)}); w.style = 'sat'; ${wait(500)}
+      const w = find(p, 'whereis'); w.setWhereis(${JSON.stringify(WHEREIS)}); ${wait(500)}
       const st = document.createElement('style');
       st.textContent = '.sp_pos{position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%) scale(1.75)!important}';
       document.head.appendChild(st);
@@ -474,6 +474,8 @@ export const SCENES = [
   {
     week: 7, part: 1, name: 'ucp', title: 'Dein Account im Browser', subtitle: 'Charaktere, Visum, Payday-Countdown, Fahrzeuge und Häuser – auch ohne einzuloggen',
     url: `${WEB}/ucp`, ui: false, before: UCP_FETCH_MOCK, loadMs: 3500,
+    // Kopfzeile: Profilbild mit Anfangsbuchstaben, Menü aufgeklappt
+    setup: `document.querySelector('.acct .avatar')?.click(); ${wait(500)}`,
   },
   {
     week: 7, part: 2, name: 'regelwerk', title: 'Regelwerk auf der Website', subtitle: 'Vier Kategorien mit Regelnummern und Suche',

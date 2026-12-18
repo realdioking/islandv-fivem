@@ -6316,6 +6316,66 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "97. Feinschliff Inventar, Handy, Tablet, Website (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "j65rjp",
+       "text": "Inventar (alt und neu): Leiste mit Ausweis/Lizenzen/Schlüssel/Kleidung/Geld und Leiste „Waffe wegwerfen/zerlegen“ genau so breit wie das Inventar; beim Durchsuchen „Waffe entziehen“ ebenso",
+       "done": false
+      },
+      {
+       "id": "1x6cfzt",
+       "text": "Handy → Wo ist?: keine Umschalter Spiel/Sat/Print; Karte bis zum rechten Rand; Personenleiste und Reiter über der Home-Taste, Home-Taste anklickbar",
+       "done": false
+      },
+      {
+       "id": "16hx0ex",
+       "text": "Handy → Kalender, Staatslotterie, Wettbewerbe, Lifeinvader, Taxi, Banking: Kopfleiste rechts bündig mit dem Inhalt",
+       "done": false
+      },
+      {
+       "id": "188nb2p",
+       "text": "Handy (Design alt): Home-Taste ist ein einzelner Balken und führt zum Startbildschirm",
+       "done": false
+      },
+      {
+       "id": "1o5e697",
+       "text": "Staatslotterie: ohne „Deine Lose“ und „Gewinnchance“; Jackpot, Lospreis, Verkauf wie vorher",
+       "done": false
+      },
+      {
+       "id": "1musncd",
+       "text": "Streifen-App → Übersicht: „Aktualisieren“ oben rechts über den Karten, frei klickbar",
+       "done": false
+      },
+      {
+       "id": "ivkwcc",
+       "text": "Website angemeldet: oben rechts Profilbild mit Anfangsbuchstaben; Menü mit UCP, ACP nur bei Adminrang/Zusatzrolle, Abmelden; Klick daneben oder Esc schließt",
+       "done": false
+      },
+      {
+       "id": "siy1g",
+       "text": "Website abgemeldet: wieder „Login“; auf dem Handy-Browser stehen UCP/ACP/Abmelden im Menü",
+       "done": false
+      },
+      {
+       "id": "zsz935",
+       "text": "UCP: neuer Profilkopf, Kacheln mit Symbolen, Karte (mit Datei gta5.webp: GTA-V-Karte mit Pin an der richtigen Stelle)",
+       "done": false
+      },
+      {
+       "id": "1kbpqu2",
+       "text": "Regelwerk: „§ 1.1“ usw.; Suche zeigt § und darunter die Kategorie; Link …/regelwerk#A-1.2 springt zur Regel",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

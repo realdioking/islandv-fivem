@@ -42,6 +42,46 @@ export function useServer() {
   return server;
 }
 
+/** WEBHEAD 18.12.2026: Anmeldung (/api/me) einmal für Kopfzeile und UCP; state: idle | loading | guest | user */
+const session = reactive({ state: 'idle', me: null });
+let sessionLoad = null;
+export function loadSession(force = false) {
+  if (sessionLoad && !force) return sessionLoad;
+  if (!session.me) session.state = 'loading';
+  sessionLoad = getJson('/api/me')
+    .then((d) => {
+      session.me = d;
+      session.state = 'user';
+    })
+    .catch(() => {
+      session.me = null;
+      session.state = 'guest';
+    });
+  return sessionLoad;
+}
+export function useSession() {
+  if (session.state === 'idle') void loadSession();
+  return session;
+}
+export function clearSession() {
+  session.me = null;
+  session.state = 'guest';
+  sessionLoad = Promise.resolve();
+}
+/** Anzeigename: erster Charakter (Vor- und Nachname), sonst Accountname */
+export function displayName(me) {
+  return me?.characters?.[0]?.name || me?.account?.name || '';
+}
+/** Profilbild: Anfangsbuchstaben von Vor- und Nachname (z. B. „Lena Hoffmann“ → „LH“) */
+export function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const a = parts[0][0], b = parts.length > 1 ? parts[parts.length - 1][0] : parts[0][1] ?? '';
+  return (a + b).toUpperCase();
+}
+/** ACP sichtbar, wenn der Account einen Adminrang oder eine Zusatzrolle hat (wie bisher „Zum ACP“ im UCP) */
+export const canAcp = (me) => !!(me?.account?.rank || me?.account?.roles?.length);
+
 const stats = reactive({ accounts: 0, characters: 0, factions: 0, team: 0, loaded: false, ok: false });
 let statsStarted = false;
 export function useStats() {

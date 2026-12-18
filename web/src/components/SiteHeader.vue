@@ -13,20 +13,67 @@
         <RouterLink to="/#mitmachen">Mitmachen</RouterLink>
         <RouterLink to="/regelwerk" class="pg">Regelwerk</RouterLink>
         <RouterLink to="/team" class="pg">Team</RouterLink>
-        <RouterLink to="/ucp" class="btn btn-cta btn-sm login mobile-only">Login</RouterLink>
+        <template v-if="session.state === 'user'">
+          <RouterLink to="/ucp" class="pg mobile-only">UCP</RouterLink>
+          <RouterLink v-if="acp" to="/acp" class="pg mobile-only">ACP</RouterLink>
+          <a href="#" class="mobile-only" @click.prevent="logout">Abmelden</a>
+        </template>
+        <RouterLink v-else to="/ucp" class="btn btn-cta btn-sm login mobile-only">Login</RouterLink>
       </nav>
-      <RouterLink to="/ucp" class="btn btn-cta btn-sm login desktop-only">Login</RouterLink>
+      <!-- WEBHEAD 18.12.2026 (Betreiber): angemeldet statt „Login“ ein Profilbild mit den Anfangsbuchstaben und ein Menü (UCP, ggf. ACP) -->
+      <div v-if="session.state === 'user'" ref="acctEl" class="acct desktop-only">
+        <button class="avatar" :aria-expanded="menu" aria-haspopup="menu" :title="name" @click="menu = !menu">{{ ini }}</button>
+        <Transition name="menu">
+          <div v-if="menu" class="menu" role="menu" @click="menu = false">
+            <div class="menu-head">
+              <span class="avatar sm" aria-hidden="true">{{ ini }}</span>
+              <div class="menu-who"><strong>{{ name }}</strong><span>{{ session.me.account.name }} · Account #{{ session.me.account.id }}</span></div>
+            </div>
+            <RouterLink to="/ucp" role="menuitem"><span class="mi" v-html="ICONS.user" />UCP<small>Charaktere, Werben, Verwarnungen</small></RouterLink>
+            <RouterLink v-if="acp" to="/acp" role="menuitem"><span class="mi" v-html="ICONS.shield" />ACP<small>Admin Control Panel</small></RouterLink>
+            <button type="button" role="menuitem" class="out" @click="logout"><span class="mi" v-html="ICONS.logout" />Abmelden</button>
+          </div>
+        </Transition>
+      </div>
+      <RouterLink v-else to="/ucp" class="btn btn-cta btn-sm login desktop-only">Login</RouterLink>
     </div>
     <div class="progress" :style="{ transform: 'scaleX(' + progress + ')' }" aria-hidden="true" />
   </header>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { postJson } from '../api';
+import { ICONS } from '../icons';
+import { canAcp, clearSession, displayName, initials, useSession } from '../store';
 
 const route = useRoute();
+const router = useRouter();
 const open = ref(false);
+const session = useSession();
+const menu = ref(false);
+const acctEl = ref(null);
+const name = computed(() => displayName(session.me));
+const ini = computed(() => initials(name.value));
+const acp = computed(() => canAcp(session.me));
+watch(() => route.fullPath, () => (menu.value = false));
+const onDocClick = (e) => {
+  if (menu.value && acctEl.value && !acctEl.value.contains(e.target)) menu.value = false;
+};
+const onKey = (e) => {
+  if (e.key === 'Escape') menu.value = false;
+};
+async function logout() {
+  menu.value = false;
+  try {
+    await postJson('/auth/logout');
+  } catch {
+    /* abgemeldet wird lokal trotzdem */
+  }
+  clearSession();
+  router.push('/');
+}
 const scrolled = ref(false);
 const progress = ref(0);
 const onScroll = () => {
@@ -37,8 +84,14 @@ const onScroll = () => {
 onMounted(() => {
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
+  document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onKey);
 });
-onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll);
+  document.removeEventListener('click', onDocClick);
+  document.removeEventListener('keydown', onKey);
+});
 </script>
 
 <style scoped>
@@ -57,6 +110,26 @@ nav a:not(.btn):hover, nav a.pg.router-link-active { color: #afc2d0; }
 nav a:not(.btn)::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 2px; background: var(--accent-bright); transform: scaleX(0); transition: transform 0.3s var(--ease); }
 nav a:not(.btn):hover::after, nav a.pg.router-link-active::after { transform: scaleX(1); }
 .login { justify-self: end; }
+/* WEBHEAD: Profilbild mit Anfangsbuchstaben und Menü */
+.acct { justify-self: end; position: relative; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(175, 194, 208, 0.55); background: var(--bar); color: #fff; font: 700 0.92rem/1 var(--font); letter-spacing: 0.04em; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); transition: border-color 0.2s, transform 0.2s var(--ease); }
+.avatar:hover, .avatar[aria-expanded="true"] { border-color: #afc2d0; transform: translateY(-1px); }
+.avatar.sm { width: 38px; height: 38px; flex: none; cursor: default; transform: none; }
+.menu { position: absolute; right: 0; top: calc(100% + 12px); width: 270px; background: #1e272e; border: 1px solid #4f6c82; border-radius: var(--radius); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); overflow: hidden; z-index: 60; }
+.menu::before { content: ""; position: absolute; right: 14px; top: -6px; width: 10px; height: 10px; background: #4f6c82; transform: rotate(45deg); }
+.menu-head { position: relative; display: flex; gap: 0.7rem; align-items: center; padding: 0.85rem 1rem; background: #4f6c82 linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.1) 110%); }
+.menu-who { display: flex; flex-direction: column; min-width: 0; }
+.menu-who strong { color: #fff; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-who span { color: #d5e0e8; font-size: 0.76rem; }
+.menu a, .menu .out { display: grid; grid-template-columns: 22px 1fr; column-gap: 0.7rem; align-items: center; width: 100%; padding: 0.7rem 1rem; background: none; border: 0; border-top: 1px solid rgba(175, 194, 208, 0.08); color: #e6ebef; font: 700 0.86rem/1.3 var(--font); text-transform: uppercase; letter-spacing: 0.06em; text-align: left; cursor: pointer; }
+.menu a small { grid-column: 2; font-size: 0.74rem; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-3); }
+.menu a:hover, .menu .out:hover { background: rgba(79, 108, 130, 0.25); }
+.menu .out { color: #e57368; }
+.mi { grid-row: span 2; width: 20px; height: 20px; color: #afc2d0; }
+.menu .out .mi { grid-row: auto; color: #e57368; }
+.mi :deep(svg) { width: 20px; height: 20px; }
+.menu-enter-active, .menu-leave-active { transition: opacity 0.16s, transform 0.16s var(--ease); }
+.menu-enter-from, .menu-leave-to { opacity: 0; transform: translateY(-6px); }
 .mobile-only { display: none; }
 .burger { display: none; background: none; border: 0; padding: 8px; cursor: pointer; justify-self: end; }
 .burger span { display: block; width: 22px; height: 2px; background: #fff; margin: 5px 0; }

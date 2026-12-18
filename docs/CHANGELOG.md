@@ -1,5 +1,18 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Feinschliff an Inventar, Handy, Tablet und Website
+
+- Geändert: Die beiden Leisten unter dem Inventar (Ausweis, Lizenzen, Schlüssel, Kleidung, Geld bzw. „Waffe wegwerfen“/„Waffe zerlegen“) sind jetzt genau so breit wie das Inventar.
+- Geändert: „Wo ist?“ hat nur noch eine Karte – die Umschalter Spiel/Sat/Print sind weg. Die Karte reicht bis zum rechten Rand, und Personenleiste und Reiter liegen über der Home-Taste statt darunter. Als Kartenbild nutzt die App die GTA-V-Karte (Datei ui/public/map/whereis.webp); fehlt sie, erscheint wie bisher ein Raster.
+- Behoben: Die farbigen Kopfleisten mancher Handy-Apps (z. B. Kalender, Staatslotterie, Wettbewerbe, Lifeinvader, Taxi, Banking) hatten rechts mehr Abstand als die Karten darunter.
+- Behoben: Die Home-Taste des Handys im alten Design bestand aus zwei übereinanderliegenden Balken.
+- Entfernt: In der Staatslotterie im Handy die Zeilen „Deine Lose“ und „Gewinnchance je Ziehung“ (Betreiberwunsch).
+- Behoben: In der Streifen-App lag „Aktualisieren“ fast hinter der Datumsleiste des Tablets; die Leiste steht jetzt oben über den Karten.
+- Neu: Website – wer angemeldet ist, sieht oben rechts statt „Login“ ein Profilbild mit den Anfangsbuchstaben von Vor- und Nachname. Ein Klick öffnet ein Menü mit UCP, ACP (nur mit Adminrang oder Zusatzrolle) und Abmelden; auf dem Handy stehen die Punkte im Menü.
+- Geändert: Das UCP ist moderner – Profilkopf mit großem Profilbild, Charakter mit Anfangsbuchstaben, Kacheln mit Symbolen für Payday, Visum, Bargeld und Bank, Symbole bei Standort, Fahrzeugen und Häusern. Die Standortkarte zeigt die GTA-V-Karte (Datei web/public/map/gta5.webp); fehlt sie, bleibt die schematische Karte.
+- Geändert: Regelwerk auf der Website mit § statt Kategoriebuchstaben (z. B. „§ 1.2“ statt „A-1.2“). Links auf einzelne Regeln (#A-1.2) funktionieren weiter.
+- Geändert: Die betroffenen Sneak-Peek-Bilder sind neu aufgenommen.
+
 ## 18.12.2026 – IslaPic im IslandV-Design, Kampagne mit 3 Sneak Peeks pro Woche
 
 - Geändert: IslaPic (Tablet) sieht im alten Design jetzt aus wie die übrigen IslandV-Apps: blaugraue Kopfleiste, Flächen in den Forum-Tönen und IslandV-Blau statt Rosa. Im neuen Design folgt IslaPic der Akzentfarbe des Designs. Aufbau und Bedienung bleiben gleich.

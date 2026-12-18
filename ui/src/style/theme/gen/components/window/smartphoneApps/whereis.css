@@ -6,21 +6,12 @@ body.theme-new-phone .wi_grid {
   background-color: rgb(var(--iv-surface-rgb));
   background-image: linear-gradient(rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px);
 }
-body.theme-new-phone .wi_map_sat .wi_grid {
-  background-image: radial-gradient(rgba(var(--iv-success-rgb), 0.35) 1px, transparent 1px), linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-}
 body.theme-new-phone .wi_pin_sel .wi_pin_avatar {
   border-color: rgb(var(--iv-accent-rgb));
 }
 body.theme-new-phone .wi_self {
   background: rgb(var(--iv-accent-rgb));
   box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3);
-}
-body.theme-new-phone .wi_style {
-  color: rgb(var(--iv-text-rgb));
-}
-body.theme-new-phone .wi_style_on {
-  background: rgb(var(--iv-accent-rgb));
 }
 body.theme-new-phone .wi_zoom_btn {
   border-radius: 0.96vh;

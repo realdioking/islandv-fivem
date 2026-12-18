@@ -8,24 +8,22 @@
 
         <!-- Karte -->
         <div v-show="tab === 'map'" class="wi_body">
-            <div ref="map" class="wi_map" :class="'wi_map_' + style" @wheel.prevent="onWheel" @mousedown="startDrag">
+            <!-- UIFIX 18.12.2026 (Betreiber: „Spiel, Sat und Print kann raus, ich will nur die GTA 5 map“): eine Karte, ohne Umschalter -->
+            <div ref="map" class="wi_map" @wheel.prevent="onWheel" @mousedown="startDrag">
                 <div class="wi_layer" :style="layerStyle">
-                    <img v-if="mapImage && !imageMissing[style]" class="wi_img" :src="mapImage" alt="" draggable="false" @error="markMissing(style)">
+                    <img v-if="!imageMissing" class="wi_img" :src="mapImage" alt="" draggable="false" @error="imageMissing = true">
                     <div v-else class="wi_grid"></div>
                     <div v-if="self" class="wi_self" :style="pinStyle(self)" title="Du"></div>
                     <div v-for="p in visible" :key="p.id" class="wi_pin" :class="{ wi_pin_sel: p.id === selected }" :style="pinStyle(p)" :title="p.name" @click.stop="select(p)">
                         <span class="wi_pin_avatar" :style="{ background: colorOf(p.id) }">{{ initial(p.name) }}</span>
                     </div>
                 </div>
-                <div class="wi_styles" @mousedown.stop>
-                    <button v-for="s in styles" :key="s[0]" class="wi_style" :class="{ wi_style_on: style === s[0] }" @click="style = s[0]">{{ s[1] }}</button>
-                </div>
                 <div class="wi_zoom" @mousedown.stop>
                     <button class="wi_zoom_btn" title="Vergrößern" @click="zoomBy(1.5)"><i class="fas fa-plus"></i></button>
                     <button class="wi_zoom_btn" title="Verkleinern" @click="zoomBy(1 / 1.5)"><i class="fas fa-minus"></i></button>
                     <button class="wi_zoom_btn" title="Ganze Karte" @click="fit()"><i class="fas fa-expand"></i></button>
                 </div>
-                <div v-if="!hasImage" class="wi_hint">Raster ohne Kartenbild</div>
+                <div v-if="imageMissing" class="wi_hint">Raster ohne Kartenbild</div>
             </div>
             <div class="wi_chips" v-dragscroll.x="true">
                 <div v-if="!accepted.length" class="wi_chips_empty">Noch teilt niemand seinen Standort mit dir.</div>
@@ -95,8 +93,9 @@
 
     /**
      * Kartenbereich in Weltkoordinaten (GTA-Meter), auf den die Kartenbilder abgebildet werden. Ohne Kartenbild zeigt die
-     * App ein Raster (1 Kästchen = 1 km) in diesem Bereich. Eigene Kartenbilder: ui/public/map/whereis_<game|sat|print>.webp,
-     * deren Ränder genau diesem Bereich entsprechen müssen (sonst MAP_BOUNDS anpassen).
+     * App ein Raster (1 Kästchen = 1 km) in diesem Bereich. Kartenbild: ui/public/map/whereis.webp (GTA-V-Karte),
+     * dessen Ränder genau diesem Bereich entsprechen müssen (sonst MAP_BOUNDS anpassen). Früher drei Stile Spiel/Sat/Print –
+     * auf Betreiberwunsch 18.12.2026 nur noch eine Karte.
      */
     const MAP_BOUNDS = { minX: -4500, maxX: 4700, minY: -4300, maxY: 8500 }
     const MIN_ZOOM = 1
@@ -115,9 +114,7 @@
                     { id: "people", label: "Personen", icon: "fas fa-user-friends" },
                     { id: "share", label: "Teilen", icon: "fas fa-share-alt" },
                 ],
-                styles: [["game", "Spiel"], ["sat", "Sat"], ["print", "Print"]],
-                style: "game",
-                imageMissing: {},
+                imageMissing: false,
                 people: [],
                 sharing: [],
                 self: null,
@@ -140,8 +137,7 @@
             accepted() { return this.people.filter(p => p.accepted) },
             pending() { return this.people.filter(p => !p.accepted) },
             visible() { return this.accepted.filter(p => p.signal && p.x !== null && p.y !== null) },
-            mapImage() { return "map/whereis_" + this.style + ".webp" },
-            hasImage() { return !this.imageMissing[this.style] },
+            mapImage() { return "map/whereis.webp" },
             layerStyle() {
                 return {
                     width: this.baseW + "px",
@@ -175,7 +171,6 @@
                 this.confirm = ""
                 fn()
             },
-            markMissing(style) { this.imageMissing = Object.assign({}, this.imageMissing, { [style]: true }) },
             /* ---------- Daten ---------- */
             setWhereis(d) {
                 if (!d || !Array.isArray(d.people) || !Array.isArray(d.sharing)) return
@@ -303,27 +298,22 @@
 <style scoped>
 /* Raster der Bestands-Apps: Kopfzeile absolut oben (2.3vh + 3vh), Reiter unten über der Rundung */
 .wi { position: relative; }
-.wi_body { z-index: 11; position: absolute; top: 5.4vh; left: 0.7vh; width: 23.1vh; bottom: 5.9vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 0.6vh; }
+/* UIFIX 18.12.2026 (Betreiber): Karte bis zum rechten Rand, Reiter über der Home-Taste (Home-Balken 2,3–3,8vh von unten) */
+.wi_body { z-index: 11; position: absolute; top: 5.4vh; left: 0.7vh; right: 0; bottom: 8.7vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 0.6vh; }
 .wi_map { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; background: #26282f; user-select: none; }
 .wi_map:active { cursor: grabbing; }
 .wi_layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .wi_img { width: 100%; height: 100%; display: block; pointer-events: none; }
 .wi_grid { width: 100%; height: 100%; background-color: #1a1b1f; background-image: linear-gradient(rgba(175, 194, 208, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(175, 194, 208, 0.12) 1px, transparent 1px); background-size: calc(100% / 9.2) calc(100% / 12.8); }
-.wi_map_sat .wi_grid { background-color: #1f2a1e; background-image: radial-gradient(rgba(90, 119, 63, 0.35) 1px, transparent 1px), linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px); background-size: 6px 6px, calc(100% / 9.2) calc(100% / 12.8), calc(100% / 9.2) calc(100% / 12.8); }
-.wi_map_print .wi_grid { background-color: #e9e4d8; background-image: linear-gradient(rgba(0, 0, 0, 0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 0, 0, 0.15) 1px, transparent 1px); background-size: calc(100% / 9.2) calc(100% / 12.8); }
 .wi_pin, .wi_self { position: absolute; transform: translate(-50%, -50%) scale(var(--wi-inv)); }
 .wi_pin { z-index: 2; cursor: pointer; }
 .wi_pin_avatar { width: 3.2vh; height: 3.2vh; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.3vh; font-weight: 700; color: #fff; border: 0.3vh solid #fff; box-shadow: 0 0.3vh 0.8vh rgba(0, 0, 0, 0.5); }
 .wi_pin_sel { z-index: 3; }
 .wi_pin_sel .wi_pin_avatar { border-color: #4f99c3; }
 .wi_self { z-index: 1; width: 1.4vh; height: 1.4vh; border-radius: 50%; background: #4f99c3; border: 0.25vh solid #fff; box-shadow: 0 0 0 0.6vh rgba(79, 153, 195, 0.3); }
-.wi_styles { position: absolute; left: 0.8vh; top: 0.8vh; display: flex; gap: 0.2vh; padding: 0.25vh; border-radius: 0.4vh; background: rgba(0, 0, 0, 0.55); }
-.wi_style { border: 0; border-radius: 0.3vh; padding: 0.35vh 0.9vh; font-size: 0.95vh; font-weight: 600; color: #afc2d0; background: transparent; cursor: pointer; outline: none; }
-.wi_style_on { background: #4f6c82; color: #fff; }
 .wi_zoom { position: absolute; right: 0.8vh; top: 0.8vh; display: flex; flex-direction: column; gap: 0.3vh; }
 .wi_zoom_btn { width: 2.6vh; height: 2.6vh; border: 0; border-radius: 0.4vh; font-size: 0.95vh; color: #fff; background: rgba(0, 0, 0, 0.55); cursor: pointer; outline: none; }
 .wi_hint { position: absolute; left: 0.8vh; bottom: 0.6vh; font-size: 0.8vh; color: rgba(255, 255, 255, 0.55); pointer-events: none; }
-.wi_map_print .wi_hint { color: rgba(0, 0, 0, 0.55); }
 .wi_chips { display: flex; gap: 0.6vh; padding: 0.7vh 0.8vh; overflow-x: auto; overflow-y: hidden; flex: none; }
 .wi_chips::-webkit-scrollbar { display: none; }
 .wi_chips_empty { font-size: 1vh; color: #afc2d0; padding: 0.6vh 0; }
@@ -335,7 +325,7 @@
 .wi_chip_state, .wi_row_sub { font-size: 0.9vh; color: #afc2d0; }
 .wi_state_on { color: #71bd7a; }
 .wi_state_nosignal { color: #b99c2c; }
-.sp_phone_content_sub.wi_list { height: auto; max-height: none; bottom: 5.9vh; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.sp_phone_content_sub.wi_list { height: auto; max-height: none; bottom: 8.7vh; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
 .wi_list::-webkit-scrollbar { display: none; }
 .wi_section { font-size: 0.95vh; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08vh; color: #afc2d0; margin: 1vh 0 0.5vh; }
 .wi_empty { font-size: 1vh; color: #afc2d0; margin-bottom: 0.4vh; }
@@ -348,7 +338,7 @@
 .wi_btn_no { background: rgba(130, 79, 79, 0.9); }
 .wi_add { gap: 0.5vh; margin-bottom: 0.6vh; }
 .wi_input { flex: 1; min-width: 0; border: 0.1vh solid rgba(0, 0, 0, 0.2); border-radius: 0.3vh; padding: 0.4vh 0.7vh; font-size: 1.05vh; color: #fff; background: rgba(0, 0, 0, 0.35); outline: none; }
-.wi_tabs { z-index: 20; position: absolute; left: 0.7vh; width: 23.1vh; bottom: 1.3vh; height: 4.4vh; border-radius: 0 0 2.4vh 2.4vh; overflow: hidden; border-top: 0.1vh solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.45); }
+.wi_tabs { z-index: 20; position: absolute; left: 0.7vh; right: 0; bottom: 4.3vh; height: 4.4vh; border-radius: 0; overflow: hidden; border-top: 0.1vh solid rgba(255, 255, 255, 0.08); background: rgba(0, 0, 0, 0.45); }
 .wi_tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3vh; padding: 0; border: 0; background: transparent; color: #afc2d0; font-size: 0.95vh; cursor: pointer; outline: none; }
 .wi_tab i { font-size: 1.4vh; }
 .wi_tab_on { color: #fff; }
@@ -358,11 +348,8 @@
 <style scoped src="../../../style/theme/gen/components/window/smartphoneApps/whereis.css"></style>
 <!-- Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
-body.theme-new-phone .sp_phone_content_sub.wi_list { bottom: 5.9vh; -webkit-mask-image: none; }
+body.theme-new-phone .sp_phone_content_sub.wi_list { bottom: 8.7vh; -webkit-mask-image: none; }
 body.theme-new-phone .wi_map { background: var(--iv-bg); }
-body.theme-new-phone .wi_styles { border-radius: 1.4vh; background: rgba(var(--iv-surface-rgb), 0.85); }
-body.theme-new-phone .wi_style { border-radius: 1.2vh; color: var(--iv-muted); }
-body.theme-new-phone .wi_style_on { background: var(--iv-accent); color: #fff; }
 body.theme-new-phone .wi_zoom_btn { border-radius: 0.9vh; background: rgba(var(--iv-surface-rgb), 0.85); }
 body.theme-new-phone .wi_pin_sel .wi_pin_avatar, body.theme-new-phone .wi_chip_sel { border-color: var(--iv-accent); }
 body.theme-new-phone .wi_self { background: var(--iv-accent); box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3); }

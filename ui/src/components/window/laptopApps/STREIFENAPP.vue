@@ -30,6 +30,11 @@
 				<div v-else-if="showOverview" class="so_wrap">
 					<div v-if="!overview" class="dapp_empty"><i class="fas fa-spinner fa-spin dapp_empty_icon"></i>Lade Übersicht …</div>
 					<template v-else>
+						<!-- UIFIX 18.12.2026 (Betreiber: „Aktualisieren button ist zu tief … fast hinter Datum vom Tablet“): Leiste oben statt unter der Tabelle -->
+						<div class="so_foot">
+							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units ist nur für Berechtigte sichtbar." : "" }}</span>
+							<button type="button" class="so_refresh" @click="refreshOverview()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
+						</div>
 						<div class="so_cards">
 							<div class="so_card" :class="overview.clearance.active ? 'so_on' : 'so_off'">
 								<div class="so_card_head"><i class="fas fa-shield-alt"></i> Streifendienstfreigabe</div>
@@ -75,10 +80,6 @@
 									<button type="button" class="so_btn" @click="defconConfirm = 0">Abbrechen</button>
 								</div>
 							</div>
-						</div>
-						<div class="so_foot">
-							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units ist nur für Berechtigte sichtbar." : "" }}</span>
-							<button type="button" class="so_refresh" @click="refreshOverview()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
 						</div>
 					</template>
 				</div>
@@ -369,7 +370,7 @@
 	.so_col_ls.so_on { color: #8cc5b0; }
 	.so_col_ls.so_off { color: rgba(255, 255, 255, 0.45); }
 	.so_ls_num { margin-left: 0.6vh; color: rgba(255, 255, 255, 0.4); font-size: 1.15vh; }
-	.so_foot { display: flex; align-items: center; justify-content: space-between; margin-top: 1.2vh; font-size: 1.1vh; color: rgba(255, 255, 255, 0.45); }
+	.so_foot { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2vh; font-size: 1.1vh; color: rgba(255, 255, 255, 0.45); }
 	.so_refresh { background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.8); border: 0; border-radius: 0.3vh; padding: 0.6vh 1.2vh; font-size: 1.15vh; cursor: pointer; }
 	.so_refresh:hover { background: rgba(0, 0, 0, 0.5); color: #fff; }
 	/* Design „Neu“: Flächen und Akzent aus den Theme-Variablen */

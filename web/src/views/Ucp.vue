@@ -18,11 +18,12 @@
       </div>
 
       <div v-else-if="state === 'user'" class="ucp">
-        <div class="card head">
-          <img v-if="me.discord.avatar" :src="me.discord.avatar" alt="" width="64" height="64" />
-          <div>
-            <h2>{{ me.account.name }}</h2>
-            <div class="muted">Discord: {{ me.discord.name }} · Account #{{ me.account.id }} · seit {{ date(me.account.registered) }}</div>
+        <!-- UCP4 18.12.2026 (Betreiber: „UCP besser und moderner“): Profilkopf mit Anfangsbuchstaben wie in der Kopfzeile -->
+        <div class="card profile">
+          <span class="avatar-lg" aria-hidden="true">{{ ini }}</span>
+          <div class="who">
+            <h2>{{ name }}</h2>
+            <div class="muted">Account {{ me.account.name }} (#{{ me.account.id }}) · Discord {{ me.discord.name }} · dabei seit {{ date(me.account.registered) }}</div>
             <div class="pills">
               <span v-if="me.account.rank" class="pill rank">{{ me.account.rank }}</span>
               <span v-for="r in me.account.roles" :key="r" class="pill">{{ r }}</span>
@@ -58,7 +59,8 @@
             <div class="overview">
               <article class="card">
                 <div class="char-head">
-                  <div>
+                  <span class="avatar-sm" aria-hidden="true">{{ initials(selected.name) }}</span>
+                  <div class="char-who">
                     <h3>{{ selected.name }}</h3>
                     <div class="muted small">{{ selected.fraction ? `${selected.fraction} · Rang ${selected.fractionRank}` : 'Zivilist' }}<template v-if="selected.job"> · {{ selected.job }}</template></div>
                   </div>
@@ -76,20 +78,24 @@
 
                 <div class="stats">
                   <div class="stat">
+                    <span class="si" v-html="ICONS.clock" />
                     <span class="k">Nächster Payday</span>
                     <span class="v">{{ duration(view.paydaySeconds) }}</span>
                     <span class="s">Spielzeit{{ liveOf(selected) ? ', läuft gerade' : ', läuft nur online' }}</span>
                   </div>
                   <div class="stat">
+                    <span class="si" v-html="ICONS.star" />
                     <span class="k">Nächstes Visum</span>
                     <span class="v">{{ view.nextLevelSeconds === null ? '–' : `≈ ${duration(view.nextLevelSeconds)}` }}</span>
                     <span class="s">Spielzeit ohne Doppel-XP</span>
                   </div>
                   <div class="stat">
+                    <span class="si" v-html="ICONS.wallet" />
                     <span class="k">Bargeld</span>
                     <span class="v">{{ money(selected.cash) }}</span>
                   </div>
                   <div class="stat">
+                    <span class="si" v-html="ICONS.landmark" />
                     <span class="k">Bank</span>
                     <span class="v">{{ money(selected.bank) }}</span>
                   </div>
@@ -113,21 +119,21 @@
               </article>
 
               <article class="card">
-                <h3 class="map-title">Standort</h3>
+                <h3 class="map-title"><span class="hi" v-html="ICONS.pin" />Standort</h3>
                 <UcpMap :pos="view.position" :live="!!liveOf(selected)" />
               </article>
             </div>
 
             <div class="two">
               <article class="card">
-                <h4>Fahrzeuge <span class="muted">({{ selected.vehicles.length }})</span></h4>
+                <h4><span class="hi" v-html="ICONS.car" />Fahrzeuge <span class="muted">({{ selected.vehicles.length }})</span></h4>
                 <ul v-if="selected.vehicles.length" class="list">
                   <li v-for="(v, i) in selected.vehicles" :key="i"><span>{{ v.name }}<span v-if="v.plate" class="plate">{{ v.plate }}</span></span><span class="muted">{{ v.inGarage ? 'Garage' : 'unterwegs' }} · {{ v.km.toLocaleString('de-DE') }} km</span></li>
                 </ul>
                 <p v-else class="muted none">Keine eigenen Fahrzeuge</p>
               </article>
               <article class="card">
-                <h4>Häuser <span class="muted">({{ selected.houses.length }})</span></h4>
+                <h4><span class="hi" v-html="ICONS.home" />Häuser <span class="muted">({{ selected.houses.length }})</span></h4>
                 <ul v-if="selected.houses.length" class="list">
                   <li v-for="h in selected.houses" :key="h.relation + h.id"><span>Haus {{ h.id }}</span><span class="muted">{{ h.relation }}</span></li>
                 </ul>
@@ -163,7 +169,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { date, getJson, money, postJson } from '../api';
-import { useSite } from '../store';
+import { ICONS } from '../icons';
+import { clearSession, displayName, initials, loadSession, useSession, useSite } from '../store';
 import UcpMap from '../components/ucp/UcpMap.vue';
 import UcpReferral from '../components/ucp/UcpReferral.vue';
 
@@ -193,8 +200,12 @@ const TABS = [
 
 const route = useRoute();
 const router = useRouter();
-const state = ref('loading');
-const me = ref(null);
+// WEBHEAD 18.12.2026: Anmeldung kommt aus dem gemeinsamen Speicher (auch die Kopfzeile zeigt sie)
+const session = useSession();
+const state = computed(() => (session.state === 'idle' ? 'loading' : session.state));
+const me = computed(() => session.me);
+const name = computed(() => displayName(session.me));
+const ini = computed(() => initials(name.value));
 const live = ref(null);
 const liveError = ref('');
 const selectedId = ref(null);
@@ -231,21 +242,15 @@ async function loadLive() {
   }
 }
 async function load() {
-  try {
-    me.value = await getJson('/api/me');
-    state.value = 'user';
-    void loadLive();
-  } catch {
-    state.value = 'guest';
-  }
+  await loadSession(true);
+  if (session.state === 'user') void loadLive();
 }
 
 async function logout() {
   try {
     await postJson('/auth/logout');
   } finally {
-    me.value = null;
-    state.value = 'guest';
+    clearSession();
     router.replace('/ucp');
   }
 }
@@ -266,9 +271,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .login { max-width: 560px; }
 .login h2 { font-size: 1.3rem; }
-.head { display: flex; gap: 1.2rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.4rem; }
-.head img { border-radius: 50%; }
-.head h2 { margin: 0; }
+/* UCP4: Profilkopf als Banner in IslandV-Blau, Profilbild mit Anfangsbuchstaben */
+.profile { position: relative; display: flex; gap: 1.3rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.4rem; padding: 1.4rem 1.5rem; overflow: hidden; background: linear-gradient(120deg, rgba(79, 108, 130, 0.55), rgba(30, 39, 46, 0.92) 60%); border-color: rgba(79, 108, 130, 0.6); }
+.profile::after { content: ""; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; border: 1px solid rgba(175, 194, 208, 0.08); pointer-events: none; }
+.profile h2 { margin: 0 0 0.15rem; font-size: 1.55rem; }
+.who { min-width: 0; }
+.avatar-lg, .avatar-sm { flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; letter-spacing: 0.04em; background: var(--bar); border: 2px solid rgba(175, 194, 208, 0.55); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
+.avatar-lg { width: 76px; height: 76px; font-size: 1.6rem; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); }
+.avatar-sm { width: 46px; height: 46px; font-size: 1rem; }
 .actions { margin-left: auto; display: flex; gap: 0.5rem; }
 .pills { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .pill.rank { background: var(--accent); color: var(--on-accent); }
@@ -286,7 +296,8 @@ onBeforeUnmount(() => {
 .online { color: var(--ok); font-size: 0.75rem; margin-left: 0.3rem; }
 .overview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .overview { grid-template-columns: 1fr; } }
-.char-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.char-head { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1.1rem; }
+.char-who { flex: 1; min-width: 0; }
 .char-head h3 { margin: 0; font-size: 1.3rem; }
 .status-chip { font-size: 0.78rem; border: 1px solid var(--border); border-radius: 3px; padding: 0.1rem 0.5rem; color: var(--text-2); white-space: nowrap; }
 .status-chip.on { color: var(--ok); border-color: rgba(114, 179, 86, 0.5); }
@@ -296,7 +307,11 @@ onBeforeUnmount(() => {
 .bar { height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--accent-bright); transition: width 0.6s var(--ease); }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1.1rem; }
-.stat { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.65rem 0.8rem; display: flex; flex-direction: column; }
+.stat { position: relative; background: var(--bg-3); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: 0.7rem 0.8rem 0.7rem 3.1rem; display: flex; flex-direction: column; transition: border-color 0.2s, transform 0.2s var(--ease); }
+.stat:hover { border-left-color: var(--accent-bright); transform: translateY(-1px); }
+.si { position: absolute; left: 0.75rem; top: 50%; width: 1.7rem; height: 1.7rem; margin-top: -0.85rem; color: var(--accent-light); opacity: 0.85; }
+.si :deep(svg), .hi :deep(svg) { width: 100%; height: 100%; display: block; }
+.hi { display: inline-block; width: 1.05rem; height: 1.05rem; margin-right: 0.45rem; vertical-align: -0.15rem; color: var(--accent-light); }
 .stat .k { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
 .stat .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stat .s { font-size: 0.78rem; color: var(--text-3); }
