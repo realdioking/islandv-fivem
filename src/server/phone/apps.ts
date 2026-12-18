@@ -96,7 +96,7 @@ export function openPhone(p: IvPlayer, c: Character): void {
 /* ---------- Apps ---------- */
 /* ---------- Hintergrundbild ---------- */
 /** Anzahl der Hintergründe (ui settings.vue/Smartphone.vue: 0 = Standard, 1–6 = Bilder bg1–bg6) */
-export const WALLPAPER_COUNT = 7;
+export const WALLPAPER_COUNT = 15; // WALLPAPER2 18.12.2026: + 8 Bilder des Betreibers
 const WALLPAPER_KEY = 'phone_wallpaper';
 // je Charakter-Objekt (neu nach jedem Login), damit ein Relog den gespeicherten Wert wieder lädt
 const wallpaperLoaded = new WeakSet<Character>();

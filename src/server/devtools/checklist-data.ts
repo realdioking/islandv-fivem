@@ -6502,6 +6502,11 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
+       "id": "11au8wq",
+       "text": "Einstellungen → Hintergrundbild: 8 neue Bilder wählbar, bleiben nach Neuverbinden gesetzt",
+       "done": false
+      },
+      {
        "id": "1dn89t6",
        "text": "/rechte → Zusatzrollen: „Streamingverwaltung“ vergeben/entziehen; Discord-Rolle „Streamingverwaltung“ (muss im Discord angelegt sein) wird vergeben",
        "done": false

@@ -1343,6 +1343,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Emojis: alle Kategorien, Emoji wird beim Empfänger richtig angezeigt (auch nach Neuverbinden), nur Emojis = groß
 - [ ] Alte Nachrichten mit :) <3 usw. zeigen weiter die Bild-Emojis; Text mit <b> erscheint als Text
 - [ ] „Wo ist?“: beim Zoomen wird die Karte nicht unschärfer als das Kartenbild selbst
+- [ ] Einstellungen → Hintergrundbild: 8 neue Bilder wählbar, bleiben nach Neuverbinden gesetzt
 - [ ] /rechte → Zusatzrollen: „Streamingverwaltung“ vergeben/entziehen; Discord-Rolle „Streamingverwaltung“ (muss im Discord angelegt sein) wird vergeben
 
 ## Bereits ingame getestet

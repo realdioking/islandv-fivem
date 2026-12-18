@@ -11,6 +11,7 @@
 - Behoben: Die Eingabeleiste im Chat hatte links, rechts und unten Lücken.
 - Behoben: Nachrichtentext anderer Spieler wurde ungefiltert als HTML angezeigt; er wird jetzt als Text dargestellt.
 - Geändert: „Wo ist?“-Karte wird beim Zoomen in voller Auflösung des Kartenbilds gezeichnet statt hochskaliert.
+- Neu: 8 neue Handy-Hintergründe (Einstellungen → Hintergrundbild, jetzt 14 Bilder + Standard).
 - Neu: Zusatzrolle „Streamingverwaltung“ (Rechte-Panel /rechte, Web-ACP, Discord-Rolle gleichen Namens).
 
 ## 18.12.2026 – Neuer Ladebildschirm
