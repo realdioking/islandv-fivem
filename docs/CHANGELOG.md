@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 18.12.2026 – MAZ: Wrack tiefer, Kiste in der Lücke
+
+- Geändert: Das MAZ-Frachtflugzeug sinkt 2 m tiefer in den Boden, damit auch die Bugräder aufliegen (einstellbar in /settings → Absturz, „MAZ: Wrack tiefer in den Boden setzen“).
+- Neu: /absturzadmin kiste (auch als Knopf in /settings → Absturz) – in die Lücke zwischen den Wrackteilen stellen, Befehl eingeben: Die Kiste springt dorthin, und die Lage gilt für jeden weiteren MAZ.
+
 ## 18.12.2026 – Ladebildschirm: neue Musikdatei
 
 - Geändert: Neue Fassung von „Flower In A Hurricane“ (GTA-VI-Soundtrack) auf dem Ladebildschirm, vom Betreiber bereitgestellt; Datei 3,7 MB statt 9,2 MB, Start weiterhin bei 0:33.

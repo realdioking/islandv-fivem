@@ -1384,7 +1384,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] O'Neil-Ranch bei Grapeseed (ca. 2448 / 4973): Wohnhaus, Scheunen und Deko sind da, kein Loch/keine schwebenden Teile
 - [ ] /absturzadmin start maz mehrmals (alle Orte): Wrack und Kiste liegen auf dem Boden, nicht darunter
 - [ ] Spieler, der später dazukommt, sieht das Wrack ebenfalls am Boden
-- [ ] MAZ zeigt das große Arena-Frachtflugzeug (xs_combined2_dystplane_10) auf dem Boden (nicht schwebend, nicht versunken); Kiste steht seitlich am Rumpf und lässt sich aufschweißen
+- [ ] MAZ zeigt das große Arena-Frachtflugzeug (xs_combined2_dystplane_10); Bugräder berühren den Boden (sonst /settings → „MAZ: Wrack tiefer…“ anpassen)
+- [ ] In die Lücke zwischen den Wrackteilen stellen, /absturzadmin kiste → Kiste steht dort; nächster MAZ (/absturzadmin start maz) hat die Kiste wieder in der Lücke; Kiste lässt sich aufschweißen
 - [ ] Wrack hat Kollision (man läuft/fährt nicht hindurch) – falls nicht, melden
 - [ ] Ab welcher Entfernung ist das Wrack sichtbar (Modell-Sichtweite laut Daten nur ca. 100 m)?
 - [ ] Jeder MAZ-Ort hat genug freie Fläche (kein Wrack in Häusern, Bäumen, Straßen)

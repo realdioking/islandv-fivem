@@ -6682,8 +6682,13 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1mzzs0u",
-       "text": "MAZ zeigt das große Arena-Frachtflugzeug (xs_combined2_dystplane_10) auf dem Boden (nicht schwebend, nicht versunken); Kiste steht seitlich am Rumpf und lässt sich aufschweißen",
+       "id": "1bt2qk7",
+       "text": "MAZ zeigt das große Arena-Frachtflugzeug (xs_combined2_dystplane_10); Bugräder berühren den Boden (sonst /settings → „MAZ: Wrack tiefer…“ anpassen)",
+       "done": false
+      },
+      {
+       "id": "klu3ma",
+       "text": "In die Lücke zwischen den Wrackteilen stellen, /absturzadmin kiste → Kiste steht dort; nächster MAZ (/absturzadmin start maz) hat die Kiste wieder in der Lücke; Kiste lässt sich aufschweißen",
        "done": false
       },
       {

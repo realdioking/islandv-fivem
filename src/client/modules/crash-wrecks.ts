@@ -28,7 +28,10 @@ function scan(): void {
     const [min] = GetModelDimensions(GetEntityModel(obj)) as unknown as [number[], number[]];
     const bottom = min?.[2] ?? 0;
     if (Math.abs(bottom) > 2) {
-      SetEntityCoordsNoOffset(obj, x!, y!, groundZ - bottom, false, false, false);
+      // MAZPOS 18.12.2026: zusätzlich um die eingestellte Tiefe einsinken lassen (Server-State ivCrashSink, Meter),
+      // damit auch die Räder des schräg liegenden Wracks den Boden berühren
+      const sink = Number(Entity(obj).state['ivCrashSink']) || 0;
+      SetEntityCoordsNoOffset(obj, x!, y!, groundZ - bottom - sink, false, false, false);
     } else {
       SetEntityCoordsNoOffset(obj, x!, y!, groundZ + 1, false, false, false);
       if (!PlaceObjectOnGroundProperly(obj)) SetEntityCoordsNoOffset(obj, x!, y!, groundZ, false, false, false);

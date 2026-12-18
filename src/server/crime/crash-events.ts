@@ -8,7 +8,7 @@ import { createLogger } from '../core/logger';
 import { announceAll, notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { can, defineRights } from '../core/rights';
-import { defineSetting } from '../core/server-settings';
+import { defineSetting, setSetting } from '../core/server-settings';
 import { every } from '../core/timers';
 import { defineSettingTool } from '../admin/settings-tools';
 import { createWorldObject } from '../core/world-entities';
@@ -65,6 +65,12 @@ export const S = {
     ],
     hint: 'Gilt für den nächsten Absturz; testen mit /absturzadmin start heli',
   }),
+  // MAZPOS 18.12.2026 (Betreiber mit Bild: „das kann bisschen noch tiefer so das die reifen vorne boden berühren, die
+  // kiste soll zwischen der lücke spawnen also zwischen beiden flugzeug teilen“): Einsinktiefe und Kistenlage einstellbar,
+  // Kistenlage ingame per /absturzadmin kiste an der eigenen Position festlegen
+  mazSink: int('mazSinkCm', 'MAZ: Wrack tiefer in den Boden setzen (cm)', 200, 0, 1500, 'Gilt für den nächsten Absturz; 0 = Unterkante genau auf dem Boden'),
+  mazCrateX: int('mazCrateX', 'MAZ: Kiste – Lage längs zum Wrack (m)', 0, -160, 160, 'Am einfachsten ingame: in die Lücke stellen und /absturzadmin kiste'),
+  mazCrateY: int('mazCrateY', 'MAZ: Kiste – Lage quer zum Wrack (m)', 0, -60, 60, 'Am einfachsten ingame: in die Lücke stellen und /absturzadmin kiste'),
   minGap: int('minGapMinutes', 'Mindestabstand zwischen zwei Abstürzen (Minuten)', 25, 0, 180, 'Gilt, soweit die restliche Primetime reicht; gleiche Art liegt nie direkt hintereinander, wenn es sich vermeiden lässt'),
   mazGap: int('mazGapMinutes', 'Mindestabstand zwischen zwei MAZ-Abstürzen (Minuten)', 120, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
   heliGap: int('heliGapMinutes', 'Mindestabstand zwischen zwei Heli-Abstürzen (Minuten)', 90, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
@@ -119,18 +125,23 @@ const JET_WRECK = 'apa_mp_apa_crashed_usaf_01a';
 export const MAZ_MODEL = 'xs_combined2_dystplane_10';
 const CRATE_MODEL = 'prop_mil_crate_01';
 /**
- * Lage der Kiste relativ zum Wrack (Modellkoordinaten x/y, Meter), damit sie neben statt in dem Rumpf steht.
- * Großes Wrack: Kiste außerhalb des Umrisses laut Modelldaten.
+ * Lage der Kiste relativ zum Wrack (Modellkoordinaten x/y, Meter). Kleines Jet-Wrack: 9 m neben dem Rumpf.
+ * Arena-Frachtflugzeug (MAZPOS 18.12.2026): in der Lücke zwischen den beiden Rumpfteilen – Lage aus /settings
+ * (mazCrateX/Y), ingame mit /absturzadmin kiste festgelegt.
  */
-const CRATE_LOCAL: Readonly<Record<string, readonly [number, number]>> = {
-  [JET_WRECK]: [9, 0],
-  [MAZ_MODEL]: [-18, -56], // Umriss x −149…112, y −45…48 (gtahash.com) → seitlich neben der Rumpfmitte
-};
+function crateLocal(model: string): readonly [number, number] {
+  return model === MAZ_MODEL ? [S.mazCrateX.get(), S.mazCrateY.get()] : [9, 0];
+}
 /** Kistenposition in Weltkoordinaten (Drehung um z mit dem Wrack-Heading in Grad) */
 export function crateOffset(model: string, headingDeg: number): { dx: number; dy: number } {
-  const [lx, ly] = CRATE_LOCAL[model] ?? [9, 0];
+  const [lx, ly] = crateLocal(model);
   const a = (headingDeg * Math.PI) / 180;
   return { dx: lx * Math.cos(a) - ly * Math.sin(a), dy: lx * Math.sin(a) + ly * Math.cos(a) };
+}
+/** Umkehrung von crateOffset: Weltabstand → Modellkoordinaten (für /absturzadmin kiste) */
+export function toLocal(dx: number, dy: number, headingDeg: number): [number, number] {
+  const a = (headingDeg * Math.PI) / 180;
+  return [dx * Math.cos(a) + dy * Math.sin(a), -dx * Math.sin(a) + dy * Math.cos(a)];
 }
 const TORCH_RANGE: Record<CrashKind, number> = { maz: 3, heli: 7 };
 /** 16.12.2026: großes Wrack als Heli-Absturz – Schweißen/Plündern rund um den Rumpf statt nur an der Mitte (2D-Abstand) */
@@ -162,6 +173,8 @@ export interface Wreck {
   emptySince: number | null;
   loot: Map<number, number>;
   busy: boolean;
+  /** Drehung des Wracks in Grad (für /absturzadmin kiste) */
+  heading?: number;
 }
 
 const sites = new Map<number, CrashSite>();
@@ -304,7 +317,8 @@ export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => numb
     objects.push(createWorldObject(GetHashKey(CRATE_MODEL), target, heading, 'Absturz'));
   }
   for (const o of objects) Entity(o).state.set('ivCrash', true, true);
-  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false, big: kind === 'heli' && model === JET_WRECK };
+  if (kind === 'maz') Entity(objects[0]!).state.set('ivCrashSink', S.mazSink.get() / 100, true);
+  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false, big: kind === 'heli' && model === JET_WRECK, heading };
   wrecks.set(w.id, w);
   announce(w);
   log.info(`${TITLE[kind]} ${w.id} bei „${site.name}“ (${Math.round(site.pos.x)}/${Math.round(site.pos.y)})`);
@@ -451,6 +465,7 @@ function registerCrashTools(): void {
     actions: () => [
       { id: 'maz', label: 'MAZ jetzt auslösen', command: '/absturzadmin start maz', confirm: 'Militärflugzeug-Absturz jetzt auslösen?' },
       { id: 'heli', label: 'Heli-Absturz jetzt auslösen', command: '/absturzadmin start heli', confirm: 'Helikopterabsturz jetzt auslösen?' },
+      { id: 'kiste', label: 'MAZ-Kiste an meine Position', command: '/absturzadmin kiste', confirm: 'Kiste an deine Position setzen und die Lage für alle weiteren MAZ speichern?' },
     ],
   });
   defineSettingTool({
@@ -477,7 +492,14 @@ function registerCrashTools(): void {
   });
 }
 
-const USAGE = '/absturzadmin ort add <maz|heli|both> <Name> | ort remove <ID> | ort list | start <maz|heli> | plan';
+const USAGE = '/absturzadmin ort add <maz|heli|both> <Name> | ort remove <ID> | ort list | start <maz|heli> | plan | kiste';
+/** MAZPOS: nächstes MAZ-Wrack im Umkreis (2D) */
+const KISTE_RANGE = 200;
+function nearestMaz(pos: Vec3): Wreck | null {
+  let best: Wreck | null = null;
+  for (const w of wrecks.values()) if (w.kind === 'maz' && d2(pos, w.site.pos) <= KISTE_RANGE && (!best || d2(pos, w.site.pos) < d2(pos, best.site.pos))) best = w;
+  return best;
+}
 
 export function registerCrashEvents(): void {
   registerLootSource({
@@ -524,6 +546,23 @@ export function registerCrashEvents(): void {
         const w = spawnWreck(action);
         if (w) logAdmin(p, 'Absturz', `${rpLabel(c)} hat ${TITLE[action]} ${w.id} ausgelöst`);
         return say(!!w, w ? `${TITLE[action]} bei „${w.site.name}“ ausgelöst.` : 'Kein passender Absturzort.');
+      }
+      if (area === 'kiste') {
+        // MAZPOS: Kiste dorthin, wo der Admin steht; Lage relativ zum Wrack für alle weiteren MAZ speichern
+        const w = p.dimension === 0 ? nearestMaz(p.position) : null;
+        if (!w) return say(false, `Kein MAZ-Wrack im Umkreis von ${KISTE_RANGE} m (erst /absturzadmin start maz).`);
+        const [lx, ly] = toLocal(p.position.x - w.site.pos.x, p.position.y - w.site.pos.y, w.heading ?? 0);
+        const rx = Math.max(-160, Math.min(160, Math.round(lx)));
+        const ry = Math.max(-60, Math.min(60, Math.round(ly)));
+        for (const [key, v] of [['crash.mazCrateX', rx], ['crash.mazCrateY', ry]] as const) {
+          const r = await setSetting(db(), key, v, c.accountId);
+          if ('error' in r) return say(false, r.error);
+        }
+        const crate = w.objects[1];
+        w.target = { x: p.position.x, y: p.position.y, z: p.position.z };
+        if (crate && DoesEntityExist(crate)) SetEntityCoords(crate, p.position.x, p.position.y, p.position.z - 1, false, false, false, false);
+        logAdmin(p, 'Absturz', `${rpLabel(c)} hat die MAZ-Kistenlage auf ${rx}/${ry} gesetzt`);
+        return say(true, `Kiste versetzt; gilt ab jetzt für jeden MAZ (längs ${rx} m, quer ${ry} m).`);
       }
       if (area === 'plan') {
         return say(true, plan.length ? plan.map((e) => `${e.kind} ${new Date(e.at).toTimeString().slice(0, 5)}`).join(', ') : `Heute nichts mehr geplant (Primetime ${S.primeFrom.get()}–${S.primeTo.get()} Uhr).`);

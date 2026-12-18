@@ -182,8 +182,15 @@ describe('MAZWRECK: großes Frachtflugzeug-Wrack (Arena)', () => {
   it('Kiste liegt neben dem Rumpf, dreht mit dem Wrack; altes Wrack wie bisher 9 m', () => {
     const r = (o: { dx: number; dy: number }) => [Math.round(o.dx), Math.round(o.dy)];
     expect(C.MAZ_MODEL).toBe('xs_combined2_dystplane_10');
-    expect(r(C.crateOffset(C.MAZ_MODEL, 0))).toEqual([-18, -56]);
-    expect(r(C.crateOffset(C.MAZ_MODEL, 90))).toEqual([56, -18]);
+    // MAZPOS: Standard in der Wrack-Mitte; Lage kommt aus /settings
+    expect(r(C.crateOffset(C.MAZ_MODEL, 0))).toEqual([0, 0]);
+    expect(C.S.mazSink.get()).toBe(200);
+    // Hin- und Rückrechnung (für /absturzadmin kiste) passen zusammen
+    for (const h of [0, 37, 90, 211]) {
+      const a = (h * Math.PI) / 180;
+      const [lx, ly] = C.toLocal(-20 * Math.cos(a) - 3 * Math.sin(a), -20 * Math.sin(a) + 3 * Math.cos(a), h);
+      expect([Math.round(lx), Math.round(ly)]).toEqual([-20, 3]);
+    }
     expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 0))).toEqual([9, 0]);
     expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 90))).toEqual([0, 9]);
   });
