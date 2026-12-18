@@ -137,7 +137,7 @@ describe('Apps und Einstellungen', () => {
     await call('smartphone_changeWallpaper', 2, 5);
     expect(to(2, 'smartphone_setWallpaper').at(-1)!.args).toEqual([5]);
     expect(sqls('account_setting')[0]!.params).toEqual([expect.any(Number), 'phone_wallpaper', '5']);
-    await call('smartphone_changeWallpaper', 2, 7); // nur 0–6
+    await call('smartphone_changeWallpaper', 2, 15); // nur 0–14
     expect(to(2, 'smartphone_setWallpaper')).toHaveLength(1);
     rows.wallpaper = [];
   });

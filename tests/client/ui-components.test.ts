@@ -342,10 +342,10 @@ describe('Vue-3-Vorbereitung (Schritt 0)', () => {
 
   it('Vite: Handy-Hintergründe als feste Imports, Anzahl passt zum Server (WALLPAPER_COUNT)', () => {
     const wp = readFileSync('ui/src/components/window/smartphoneApps/wallpapers.js', 'utf8');
-    const imports = [...wp.matchAll(/^import (bg\d) from '@\/assets\/window\/Smartphone\/bg\/(bg\d)\.(webp|jpg)'/gm)];
-    expect(imports.map((m) => m[1])).toEqual(['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6']);
+    const imports = [...wp.matchAll(/^import (bg\d+) from '@\/assets\/window\/Smartphone\/bg\/(bg\d+)\.(webp|jpg)'/gm)];
+    expect(imports.map((m) => m[1])).toEqual(['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6', 'bg7', 'bg8', 'bg9', 'bg10', 'bg11', 'bg12', 'bg13', 'bg14']);
     for (const m of imports) expect(m[1]).toBe(m[2]);
-    expect(wp).toMatch(/export const WALLPAPERS = \[null, bg1, bg2, bg3, bg4, bg5, bg6\]/);
+    expect(wp).toMatch(/export const WALLPAPERS = \[null, bg1, bg2, bg3, bg4, bg5, bg6, bg7, bg8, bg9, bg10, bg11, bg12, bg13, bg14\]/);
     const count = Number(/export const WALLPAPER_COUNT = (\d+);/.exec(readFileSync('src/server/phone/apps.ts', 'utf8'))?.[1]);
     expect(count).toBe(imports.length + 1);
     const files = readdirSync('ui/src/assets/window/Smartphone/bg');
