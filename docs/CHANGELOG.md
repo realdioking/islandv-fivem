@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Release-Plan
+
+- Neu: docs/RELEASE_PLAN.md: Vorschlag für den Weg zum Release mit Phase 0 (Alpha vorbereiten), Closed Alpha, Release-Vorbereitung, Release-Tag und erste zwei Wochen.
+
 ## 18.12.2026 – Website auf dem VPS (Webhost vorbereitet)
 
 - Neu: Die Website läuft als eigener Dienst `islandv-web` auf dem VPS. Nach außen geht nur Caddy (HTTPS mit automatischem Let's-Encrypt-Zertifikat).
