@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Freigabe aus der txAdmin-Konsole
+
+- Neu: Konsolenbefehl `freigabe` (txAdmin → Live Console): gibt den Testserver-Stand für den offiziellen Server frei und meldet am Ende „FERTIG – … jetzt in txAdmin neu starten“ oder „FEHLGESCHLAGEN“. Dazu `freigabe status` und `freigabe zurueck`. Nur aus der Konsole nutzbar, nicht von Spielern.
+- Geändert: Die Freigabe zeigt den Teststand an und weist darauf hin, wenn der Testserver gerade einen neueren Stand baut.
+
 ## 18.12.2026 – Handy: Telefon, Kontakte und Nachrichten im iOS-Aufbau
 
 - Geändert: Die Reiter in Telefon, Kontakte und Nachrichten liegen jetzt unten als Leiste mit Symbolen (wie beim iPhone), bündig mit dem Bildschirmrand – in beiden Designs.

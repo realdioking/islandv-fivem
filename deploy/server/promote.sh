@@ -19,6 +19,8 @@ RELEASES="$STABLE/releases"
 STATE="$STABLE/.deployed-commit"
 log() { echo "[islandv-promote] $*"; }
 commit_of() { cat "$1/islandv/release-commit.txt" 2>/dev/null | cut -c1-12 || echo "?"; }
+# PROMOTECMD 18.12.2026: Hinweis, wenn der Testserver gerade einen neueren Stand baut (freigegeben wird der zuletzt fertige)
+building() { systemctl is-active --quiet fivem-update.service 2>/dev/null && log "Hinweis: Der Testserver baut gerade einen neueren Stand – freigegeben wird der zuletzt fertige (siehe oben)." || true; }
 
 mkdir -p "$RELEASES"
 current="$(readlink -f "$LINK" 2>/dev/null || true)"
@@ -35,6 +37,7 @@ case "${1:-}" in
   --status)
     log "Testserver (live):  $(commit_of "$(readlink -f "$LIVE_LINK")")  $(basename "$(readlink -f "$LIVE_LINK")")"
     log "Offiziell (stable): $(if [[ -n "$current" ]]; then echo "$(commit_of "$current")  $(basename "$current")"; else echo "noch nichts freigegeben"; fi)"
+    building
     exit 0 ;;
   --rollback)
     prev="$(ls -1 "$RELEASES" | grep -v "^$(basename "${current:-x}")$" | sort | tail -n 1 || true)"
@@ -47,6 +50,8 @@ case "${1:-}" in
 esac
 
 src="$(readlink -f "$LIVE_LINK")"
+log "Testserver-Stand: $(commit_of "$src")  $(basename "$src")"
+building
 [[ -d "$src/islandv" ]] || { log "FEHLER: kein Test-Stand unter $LIVE_LINK."; exit 1; }
 name="$(basename "$src")"
 if [[ -n "$current" && "$(basename "$current")" == "$name" ]]; then log "Stand $name ist bereits freigegeben."; exit 0; fi

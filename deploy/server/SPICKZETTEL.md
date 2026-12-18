@@ -20,6 +20,8 @@ Befehle mit `~/…` laufen in der SSH-Konsole auf dem VPS, PowerShell-Befehle au
 | `bash ~/fivem/repo/deploy/server/promote.sh --status` | welcher Stand läuft auf Test- und offiziellem Server |
 | `bash ~/fivem/repo/deploy/server/promote.sh` | Teststand für den offiziellen Server freigeben (Bot startet selbst neu), danach Neustart in txAdmin |
 | `bash ~/fivem/repo/deploy/server/promote.sh --rollback` | zurück auf den vorherigen freigegebenen Stand |
+| txAdmin → Live Console: `freigabe` | dasselbe wie `promote.sh`, ohne SSH; am Ende steht „FERTIG … neu starten“ oder „FEHLGESCHLAGEN“ |
+| txAdmin → Live Console: `freigabe status` / `freigabe zurueck` | Stand anzeigen / zurück auf den vorherigen Stand |
 | `sudo systemctl start fivem-update` | Testserver holt den neuesten Push sofort statt in ≤ 2 min |
 | `sudo journalctl -u fivem-update -n 30 --no-pager` | Protokoll des letzten Updates (Tests, Build) |
 | `cat ~/fivem/.failed-commit` | Stand, der an Tests/Build gescheitert ist (falls vorhanden) |

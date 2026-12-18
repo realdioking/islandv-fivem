@@ -6516,6 +6516,41 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "101. Freigabe aus txAdmin (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "hbsrdk",
+       "text": "txAdmin → Live Console `freigabe status` → Test- und offizieller Stand erscheinen in der Konsole",
+       "done": false
+      },
+      {
+       "id": "1mazqih",
+       "text": "`freigabe` → Ausgabe des Skripts, am Ende „FERTIG – Freigabe erteilt. Du kannst den Server jetzt in txAdmin neu starten.“; Neustart → neuer Stand läuft",
+       "done": false
+      },
+      {
+       "id": "pv53fj",
+       "text": "`freigabe` erneut ohne neuen Teststand → „Nichts Neues …“",
+       "done": false
+      },
+      {
+       "id": "wxw634",
+       "text": "`freigabe zurueck` → alter Stand aktiv, Meldung zum Neustart",
+       "done": false
+      },
+      {
+       "id": "a4tv63",
+       "text": "Spieler im Chat /freigabe → passiert nichts",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

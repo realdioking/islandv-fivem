@@ -1346,6 +1346,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Einstellungen → Hintergrundbild: 8 neue Bilder wählbar, bleiben nach Neuverbinden gesetzt
 - [ ] /rechte → Zusatzrollen: „Streamingverwaltung“ vergeben/entziehen; Discord-Rolle „Streamingverwaltung“ (muss im Discord angelegt sein) wird vergeben
 
+## 101. Freigabe aus txAdmin (18.12.2026)
+
+- [ ] txAdmin → Live Console `freigabe status` → Test- und offizieller Stand erscheinen in der Konsole
+- [ ] `freigabe` → Ausgabe des Skripts, am Ende „FERTIG – Freigabe erteilt. Du kannst den Server jetzt in txAdmin neu starten.“; Neustart → neuer Stand läuft
+- [ ] `freigabe` erneut ohne neuen Teststand → „Nichts Neues …“
+- [ ] `freigabe zurueck` → alter Stand aktiv, Meldung zum Neustart
+- [ ] Spieler im Chat /freigabe → passiert nichts
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
