@@ -1273,6 +1273,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Wipe-Generalprobe auf islandv_test: Probelauf zeigt Zahlen; `--execute` → Charaktere 0, Accounts/Häuser/Fraktionsfahrzeuge bleiben; danach ingame: neuer Charakter, Startpaket, Login-Bonus, Fraktion/Haus kaufbar
 - [ ] Backups außer Haus: nach `offsite-backup-setup.sh` steht in `~/fivem/.offsite-status` „ok“; `rclone ls islandv-crypt:db/daily` zeigt die Sicherung; Wiederherstellung einmal auf den Testserver ausprobieren
 
+## 94. Alpha-Belohnung (18.12.2026)
+
+- [ ] Während der Alpha (/settings → Einsteiger → Alpha-Erfassung an): Spawn an zwei Kalendertagen → `account_alpha.days` = 2, keine Belohnung
+- [ ] Alpha-Erfassung aus → nächster Spawn: Hinweis „Danke fürs Testen!“ mit 10.000 $ + Tage × 1.000 $, Bankauszug „Alpha-Belohnung“
+- [ ] Erneuter Spawn oder zweiter Charakter desselben Accounts: keine zweite Auszahlung
+- [ ] Account ohne Alpha-Teilnahme: nichts
+- [ ] Werte in /settings ändern (Grundbetrag, je Tag, Höchsttage, aus) → wirkt beim nächsten noch offenen Account
+- [ ] Nach dem Wipe (`wipe.sh`): `account_alpha` ist noch da, Auszahlung an den neuen Charakter
+- [ ] Discord (nach Scharfschalten des Abgleichs): Rolle „Alpha-Tester“ im Haupt-Discord angelegt → Tester bekommen sie
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

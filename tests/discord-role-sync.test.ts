@@ -71,6 +71,18 @@ describe('Haupt-Discord', () => {
     expect(p.invites).toHaveLength(0);
   });
 
+  it('ALPHAREWARD: Alpha-Teilnahme → „Alpha-Tester“; ohne Teilnahme wird sie entzogen; fehlt die Rolle im Discord → gemeldet', () => {
+    const roles = [...MAIN_ROLES, role('ra', 'Alpha-Tester')];
+    const p = planGuild('main', roles, [{ userId: D(8), roles: [] }, { userId: D(9), roles: ['ra'] }], accounts(acc({ discordId: D(8), alphaTester: true }), acc({ discordId: D(9) })), [], OPTS);
+    const by = new Map(p.changes.map((c) => [c.userId, c]));
+    expect(by.get(D(8))!.add.map((r) => r.name)).toEqual(['Alpha-Tester']);
+    expect(by.get(D(9))!.remove.map((r) => r.name)).toEqual(['Alpha-Tester']);
+    const missing = planGuild('main', MAIN_ROLES, [{ userId: D(8), roles: [] }], accounts(acc({ discordId: D(8), alphaTester: true })), [], OPTS);
+    expect(missing.missingRoles).toContain('Alpha-Tester');
+    // mehrere Accounts je Discord-ID: einer reicht
+    expect(mergeAccounts([acc({ discordId: D(8) }), acc({ discordId: D(8), alphaTester: true })]).alphaTester).toBe(true);
+  });
+
   it('wieder Team → Ehrenmitglied fällt weg', () => {
     const p = planGuild('main', MAIN_ROLES, [{ userId: D(7), roles: ['rh'] }], accounts(acc({ discordId: D(7), adminLevel: 3, wasTeam: true })), [], OPTS);
     expect(p.changes[0]!.remove.map((r) => r.name)).toEqual(['Ehrenmitglied']);

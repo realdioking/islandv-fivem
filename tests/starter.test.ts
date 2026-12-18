@@ -22,12 +22,16 @@ Object.assign(g, {
 
 let today = '2026-12-17';
 const starterRows = new Map<number, { login_days: number; last_bonus_date: string | null; character: number }>();
-const alphaRows = new Map<number, { days: number; last_day: string }>();
+const alphaRows = new Map<number, { days: number; last_day: string; reward_amount?: number | null }>();
 const ownedVehicles: SqlParam[][] = [];
 const fakeDb: Queryable = {
   async query<T extends Row = Row>(sql: string, p: readonly SqlParam[] = []): Promise<T[]> {
     if (sql.includes('FROM `vehicles`')) return (p[0] === 'asea' ? [{ id: 42 }] : []) as unknown as T[];
     if (sql.includes('FROM `account_starter`')) return [{ login_days: starterRows.get(Number(p[0]))?.login_days ?? 0 }] as unknown as T[];
+    if (sql.includes('FROM `account_alpha`')) {
+      const r = alphaRows.get(Number(p[0]));
+      return (r ? [{ reward_amount: r.reward_amount ?? null, days: r.days }] : []) as unknown as T[];
+    }
     return [];
   },
   async execute(sql: string, p: readonly SqlParam[] = []) {
@@ -50,6 +54,13 @@ const fakeDb: Queryable = {
         r.days += r.last_day < today ? 1 : 0;
         r.last_day = today;
       }
+      return { affectedRows: 1, insertId: 0 };
+    }
+    if (sql.startsWith('UPDATE `account_alpha` SET `reward_at`')) {
+      // reward_amount = base + LEAST(days, maxDays) * perDay, nur wenn noch nicht ausgezahlt
+      const r = alphaRows.get(Number(p[3]));
+      if (!r || r.reward_amount != null) return { affectedRows: 0, insertId: 0 };
+      r.reward_amount = Number(p[0]) + Math.min(r.days, Number(p[1])) * Number(p[2]);
       return { affectedRows: 1, insertId: 0 };
     }
     if (sql.startsWith('INSERT INTO `character_vehicles`')) {
@@ -181,5 +192,47 @@ describe('Closed Alpha', () => {
     await settings.setSetting(fakeDb, 'alpha.active', false, 1);
     await S.recordAlpha(6, fakeDb);
     expect(alphaRows.has(6)).toBe(false);
+  });
+});
+
+describe('Alpha-Belohnung (ALPHAREWARD 18.12.2026)', () => {
+  it('Formel: Grundbetrag + Betrag je Spieltag, höchstens N Tage', () => {
+    expect(S.alphaRewardAmount(0, 10_000, 1_000, 14)).toBe(10_000);
+    expect(S.alphaRewardAmount(5, 10_000, 1_000, 14)).toBe(15_000);
+    expect(S.alphaRewardAmount(30, 10_000, 1_000, 14)).toBe(24_000);
+    expect(S.alphaRewardAmount(-3, 10_000, 1_000, 14)).toBe(10_000);
+  });
+
+  it('erst nach der Alpha, einmal je Account, nur für erfasste Accounts', async () => {
+    alphaRows.set(5, { days: 6, last_day: '2026-12-20' });
+    alphaRows.set(6, { days: 40, last_day: '2026-12-31' });
+    const c = char(5, 50);
+    // Alpha läuft noch → nichts
+    expect(await S.grantAlphaReward(c, fakeDb)).toBeNull();
+    await settings.setSetting(fakeDb, 'alpha.active', false, 1);
+    expect(await S.grantAlphaReward(c, fakeDb)).toEqual({ amount: 16_000, days: 6 });
+    expect(c.money.bank).toBe(16_000);
+    expect(c.money.log).toEqual(['Alpha-Belohnung']);
+    // zweiter Spawn / anderer Charakter desselben Accounts → nichts mehr
+    expect(await S.grantAlphaReward(char(5, 51), fakeDb)).toBeNull();
+    // Deckel bei 14 Tagen
+    expect(await S.grantAlphaReward(char(6, 60), fakeDb)).toEqual({ amount: 24_000, days: 40 });
+    // nicht in der Alpha → nichts
+    expect(await S.grantAlphaReward(char(7, 70), fakeDb)).toBeNull();
+  });
+
+  it('abschaltbar; Werte aus den Einstellungen; nicht fertig erstellte Charaktere nichts', async () => {
+    alphaRows.set(8, { days: 3, last_day: '2026-12-20' });
+    await settings.setSetting(fakeDb, 'alpha.active', false, 1);
+    await settings.setSetting(fakeDb, 'alpha.reward', false, 1);
+    expect(await S.grantAlphaReward(char(8, 80), fakeDb)).toBeNull();
+    await settings.setSetting(fakeDb, 'alpha.reward', true, 1);
+    const draft = char(8, 81);
+    (draft as { created: boolean }).created = false;
+    expect(await S.grantAlphaReward(draft, fakeDb)).toBeNull();
+    await settings.setSetting(fakeDb, 'alpha.rewardBase', 5_000, 1);
+    await settings.setSetting(fakeDb, 'alpha.rewardPerDay', 2_000, 1);
+    await settings.setSetting(fakeDb, 'alpha.rewardMaxDays', 2, 1);
+    expect(await S.grantAlphaReward(char(8, 82), fakeDb)).toEqual({ amount: 9_000, days: 3 });
   });
 });

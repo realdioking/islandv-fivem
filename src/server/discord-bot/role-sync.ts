@@ -9,7 +9,8 @@
  *
  * Drei Discords:
  *  - main      Haupt-Discord: Teamrang + „Team“, Zusatzrollen, „Leader“ (irgendein Charakter Fraktionsrang ≥ 10),
- *              „Ehrenmitglied“ (war Team, ist es nicht mehr). Niemand wird gekickt.
+ *              „Ehrenmitglied“ (war Team, ist es nicht mehr), „Alpha-Tester“ (hat in der Closed Alpha gespielt,
+ *              account_alpha – ALPHAREWARD 18.12.2026). Niemand wird gekickt.
  *  - team      Team-Discord: nur Teammitglieder (Adminrang ≥ 1 oder eine Zusatzrolle); Teamrang + Zusatzrollen.
  *              Wer nicht (mehr) Team ist, wird gekickt; wer Team ist und fehlt, bekommt eine Einladung per DM.
  *  - faction   Fraktions-Discord: Rolle je Fraktion (Name der Fraktion), Leader-Rolle der Fraktion. Ohne Fraktion → Kick,
@@ -39,6 +40,8 @@ export const EXTRA_ROLE_NAMES: Readonly<Record<string, string>> = {
 export const TEAM_ROLE_NAME = 'Team';
 export const LEADER_ROLE_NAME = 'Leader';
 export const HONORARY_ROLE_NAME = 'Ehrenmitglied';
+/** ALPHAREWARD 18.12.2026: Haupt-Discord, wer in der Closed Alpha gespielt hat (die Rolle muss im Discord angelegt sein) */
+export const ALPHA_ROLE_NAME = 'Alpha-Tester';
 /** Fraktions-Discord: Gruppenrollen (Zugang zu den Staats- bzw. Badfrak-Kanälen) */
 export const STATE_GROUP_ROLE = 'Staatsfraktion';
 export const BAD_GROUP_ROLE = 'Badfraktion';
@@ -87,6 +90,8 @@ export interface AccountState {
   wasTeam: boolean;
   /** ADMINRANG: eigener Rang (admin_rank.id), sonst Grundrang der Stufe */
   rankId?: number | null;
+  /** ALPHAREWARD: hat in der Closed Alpha gespielt (account_alpha) */
+  alphaTester?: boolean;
 }
 
 export interface FactionInfo {
@@ -129,6 +134,7 @@ export function mergeAccounts(list: readonly AccountState[]): AccountState {
     extraRoles: new Set(list.flatMap((a) => [...a.extraRoles])),
     factions: list.flatMap((a) => a.factions),
     wasTeam: list.some((a) => a.wasTeam),
+    alphaTester: list.some((a) => a.alphaTester === true),
   };
 }
 
@@ -153,7 +159,7 @@ export const factionLeaderRoleNames = (name: string): string[] => [`${name} Lead
 /** Namen der Rollen, die der Bot in diesem Discord verwaltet (nur vorhandene zählen) */
 export function managedRoleNames(kind: GuildKind, factions: readonly FactionInfo[], ranks: readonly RankInfo[] = BUILTIN_RANKS): string[] {
   const team = [...Object.values(RANK_ROLE_NAMES), ...ranks.map((r) => r.name), ...Object.values(EXTRA_ROLE_NAMES), TEAM_ROLE_NAME];
-  if (kind === 'main') return [...team, LEADER_ROLE_NAME, HONORARY_ROLE_NAME];
+  if (kind === 'main') return [...team, LEADER_ROLE_NAME, HONORARY_ROLE_NAME, ALPHA_ROLE_NAME];
   if (kind === 'team') return team;
   // Fraktions-Discord: auch die dort vorhandenen Teamränge (z. B. Projektleiter, Superadministrator, Fraktionsverwaltung)
   return [...team, LEADER_ROLE_NAME, STATE_GROUP_ROLE, BAD_GROUP_ROLE, ...factions.flatMap((f) => [f.name, ...factionLeaderRoleNames(f.name)])];
@@ -170,6 +176,7 @@ export function desiredRoleNames(kind: GuildKind, a: AccountState, factions: rea
     if (kind === 'main') {
       if (isLeader(a)) out.push(LEADER_ROLE_NAME);
       if (a.wasTeam && !isTeam(a)) out.push(HONORARY_ROLE_NAME);
+      if (a.alphaTester) out.push(ALPHA_ROLE_NAME);
     }
     return out;
   }

@@ -73,6 +73,8 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
     'SELECT `account_id` AS `account_id`, `fractionID` AS `fractionID`, `fracRank` AS `fracRank` FROM `characters` WHERE `fractionID` > 0',
   );
   const history = await optional(q.query<{ account_id: number }>('SELECT `account_id` FROM `discord_team_history`'));
+  // ALPHAREWARD: Alpha-Teilnahme (V117) – ohne Tabelle niemand
+  const alpha = new Set((await optional(q.query<{ account_id: number }>('SELECT `account_id` FROM `account_alpha`'))).map((r) => Number(r.account_id)));
   // FRAKVERW: archived ab V119 – davor ohne (gilt dann als aktiv)
   const factions = await q
     .query<{ id: number; name: string; blipColor: number; archived?: number }>('SELECT `id`, `name`, `blipColor`, `archived` FROM `fraction` ORDER BY `id`')
@@ -95,7 +97,7 @@ export async function loadSyncData(q: Queryable): Promise<SyncData> {
     const extra = new Set(rolesOf.get(id) ?? []);
     if (Number(a.teamver) === 1) extra.add('teamver');
     if (Number(a.frakver) === 1) extra.add('frakver');
-    const state: AccountState = { accountId: id, discordId, adminLevel: Number(a.adminLevel) || 0, extraRoles: extra, factions: charsOf.get(id) ?? [], wasTeam: was.has(id), rankId: Number(a.adminRankId) || null };
+    const state: AccountState = { accountId: id, discordId, adminLevel: Number(a.adminLevel) || 0, extraRoles: extra, factions: charsOf.get(id) ?? [], wasTeam: was.has(id), rankId: Number(a.adminRankId) || null, alphaTester: alpha.has(id) };
     byDiscord.set(discordId, [...(byDiscord.get(discordId) ?? []), state]);
   }
   const merged = new Map<string, AccountState>();

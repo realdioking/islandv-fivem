@@ -19,7 +19,13 @@ import { allGarages, type Garage } from '../vehicles/garage';
  * - Login-Bonus: an den ersten N Tagen mit Login (Kalendertag Europe/Berlin, ADR-043) je einmal Bankgeld, nur
  *   Accounts mit Startpaket. Atomar über ein bedingtes UPDATE (nur ein Spawn je Tag zählt).
  * - Closed Alpha: solange `alpha.active` an ist, wird je Account vermerkt, dass und an wie vielen Tagen er in der Alpha
- *   gespielt hat (`account_alpha`) – Grundlage für die Alpha-Belohnung nach dem Release-Wipe (noch festzulegen).
+ *   gespielt hat (`account_alpha`).
+ * - Alpha-Belohnung (ALPHAREWARD, Betreiber 18.12.2026 „Geld nach Spieltagen“): Ist die Alpha vorbei (`alpha.active`
+ *   aus), bekommt jeder erfasste Account beim ersten Spawn einmal Grundbetrag + Betrag je Spieltag (höchstens N Tage)
+ *   aufs Konto. Atomar über ein bedingtes UPDATE auf `reward_at IS NULL`; der Betrag wird dabei in SQL aus den
+ *   gespeicherten Spieltagen berechnet und festgeschrieben. Der Wipe lässt `account_alpha` stehen. Standard 10.000 $ +
+ *   1.000 $ je Tag, höchstens 14 Tage (= 24.000 $ ≈ Startpaket + Login-Bonus eines neuen Spielers, BALANCING.md).
+ *   Die Discord-Rolle „Alpha-Tester“ vergibt der Rollen-Abgleich des Bots (discord-bot/role-sync.ts).
  *
  * Standardwerte nach docs/phase2/BALANCING.md (legal ≈ 3.000 $/h): Startpaket 10.000 $ ≈ 3 h Arbeit, günstigstes Auto
  * (Declasse Asea, 5.000 $), Login-Bonus 7 × 1.500 $. Zusammen mit dem Spaltenstandard der Tabelle (2.500 $ Bargeld,
@@ -62,9 +68,18 @@ export const starter = {
     category: CATEGORY,
     type: 'bool',
     default: true,
-    hint: 'Grundlage für die Alpha-Belohnung nach dem Release-Wipe. Zum Release ausschalten.',
+    hint: 'Grundlage für die Alpha-Belohnung nach dem Release-Wipe. Zum Release ausschalten – erst dann wird die Belohnung ausgezahlt.',
   }),
+  alphaReward: defineSetting({ key: 'alpha.reward', label: 'Alpha-Belohnung: auszahlen, sobald die Alpha aus ist', category: CATEGORY, type: 'bool', default: true }),
+  alphaRewardBase: defineSetting({ key: 'alpha.rewardBase', label: 'Alpha-Belohnung: Grundbetrag ($)', category: CATEGORY, type: 'int', default: 10_000, min: 0, max: 1_000_000 }),
+  alphaRewardPerDay: defineSetting({ key: 'alpha.rewardPerDay', label: 'Alpha-Belohnung: Betrag je Spieltag ($)', category: CATEGORY, type: 'int', default: 1_000, min: 0, max: 100_000 }),
+  alphaRewardMaxDays: defineSetting({ key: 'alpha.rewardMaxDays', label: 'Alpha-Belohnung: höchstens gezählte Spieltage', category: CATEGORY, type: 'int', default: 14, min: 0, max: 365 }),
 };
+
+/** Alpha-Belohnung für so viele Spieltage (reine Rechnung, gleiche Formel wie im SQL von grantAlphaReward) */
+export function alphaRewardAmount(days: number, base: number, perDay: number, maxDays: number): number {
+  return base + Math.min(Math.max(0, Math.floor(days)), maxDays) * perDay;
+}
 
 /** Nächste öffentliche Auto-Garage zum Einreise-Spawn (sichtbar, keine Fraktionsgarage, Typ Auto oder alles) */
 export function starterGarage(list: Iterable<Garage> = allGarages(), at: { x: number; y: number } = NEW_PLAYER_SPAWN): Garage | null {
@@ -163,6 +178,25 @@ export async function recordAlpha(accountId: number, q: Queryable = db()): Promi
   );
 }
 
+/** Alpha-Belohnung einmal je Account, sobald die Alpha vorbei ist; liefert Betrag und Spieltage oder null */
+export async function grantAlphaReward(c: Character, q: Queryable = db()): Promise<{ amount: number; days: number } | null> {
+  if (starter.alphaActive.get() || !starter.alphaReward.get() || !c.created) return null;
+  const base = starter.alphaRewardBase.get();
+  const perDay = starter.alphaRewardPerDay.get();
+  const maxDays = starter.alphaRewardMaxDays.get();
+  const claim = await q.execute(
+    'UPDATE `account_alpha` SET `reward_at` = NOW(), `reward_amount` = ? + LEAST(`days`, ?) * ? WHERE `account_id` = ? AND `reward_at` IS NULL',
+    [base, maxDays, perDay, c.accountId],
+  );
+  if (claim.affectedRows !== 1) return null;
+  const [row] = await q.query<{ reward_amount: number; days: number }>('SELECT `reward_amount`, `days` FROM `account_alpha` WHERE `account_id` = ?', [c.accountId]);
+  const amount = Number(row?.reward_amount ?? 0);
+  const days = Number(row?.days ?? 0);
+  if (amount > 0) c.bankTransaction('Alpha-Belohnung', amount);
+  log.info(`Alpha-Belohnung an Account ${c.accountId} (Charakter ${c.characterId}): ${amount} $ für ${days} Spieltag(e)`);
+  return { amount, days };
+}
+
 /** Beim Spawn (bestehende Charaktere) und nach der Charaktererstellung */
 export async function onStarterSpawn(c: Character): Promise<void> {
   const p = c.player;
@@ -172,8 +206,12 @@ export async function onStarterSpawn(c: Character): Promise<void> {
     if (pkg && pkg.length) notify(p, 'green', 'Willkommen auf IslandV', `Dein Startpaket: ${pkg.join(', ')}.`, 25);
     const bonus = await grantLoginBonus(c);
     if (bonus) notify(p, 'green', 'Login-Bonus', `Tag ${bonus.day} von ${bonus.of}: ${bonus.amount.toLocaleString('de-DE')} $ aufs Konto.`, 12);
+    const alpha = await grantAlphaReward(c);
+    if (alpha && alpha.amount > 0) {
+      notify(p, 'green', 'Danke fürs Testen!', `Alpha-Belohnung für ${alpha.days} Spieltag${alpha.days === 1 ? '' : 'e'}: ${alpha.amount.toLocaleString('de-DE')} $ aufs Konto.`, 25);
+    }
   } catch (e) {
-    log.error(`Startpaket/Login-Bonus für Account ${c.accountId} fehlgeschlagen`, e);
+    log.error(`Startpaket/Login-Bonus/Alpha-Belohnung für Account ${c.accountId} fehlgeschlagen`, e);
   }
 }
 

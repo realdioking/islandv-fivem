@@ -1,5 +1,14 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Alpha-Belohnung
+
+- Neu: Alpha-Belohnung nach Spieltagen. Wer in der Closed Alpha gespielt hat, bekommt nach dem Release-Wipe beim ersten Spawn einmal 10.000 $ + 1.000 $ je Spieltag (höchstens 14 Tage, also bis zu 24.000 $) aufs Konto, mit Hinweis „Danke fürs Testen!“.
+  - Ausgezahlt wird erst, wenn in /settings → Einsteiger „Closed Alpha: Teilnahme vermerken“ aus ist.
+  - Grundbetrag, Betrag je Tag, Höchstzahl der Tage und An/Aus stehen in /settings.
+  - Doppelte Auszahlung ist ausgeschlossen (Sperre in der Datenbank, Migration V124).
+- Neu: Discord-Rolle „Alpha-Tester“ im Haupt-Discord für alle, die in der Alpha gespielt haben. Sie wird über den Rollen-Abgleich vergeben, sobald dieser scharf geschaltet ist. Die Rolle muss im Discord angelegt sein.
+- Geändert: Woche 7 der Release-Kampagne nennt jetzt die Alpha-Belohnung statt eines Platzhalters.
+
 ## 18.12.2026 – Testserver, offizieller Server, Wipe, Backups außer Haus, Sneak-Peek-Bilder, Impressum/Datenschutz
 
 - Neu: Dauerhafter Testserver auf demselben VPS (Port 30130, nicht in der Serverliste, eigene Datenbank `islandv_test`).

@@ -800,3 +800,14 @@ besten empfiehlst, dafür hast du dann mein Go.“ Beschlossen: kurze Closed Alp
 - Impressum/Datenschutz zunächst als nur lesbarer Discord-Channel #impressum-datenschutz, nach dem Website-Start im
   Website-Footer.
 - Sneak Peeks werden als Bilder gepostet (`scripts/marketing/shoot.mjs`), Changelogs und Ankündigungen als Text.
+
+**Nachtrag 18.12.2026 – Alpha-Belohnung:** Betreiber wählt „Geld nach Spieltagen“ (statt eines festen Betrags).
+- Formel: 10.000 $ + 1.000 $ je Spieltag, gedeckelt bei 14 Tagen (= 24.000 $). Das ist etwa der Gegenwert von Startpaket
+  und Login-Bonus eines neuen Spielers: Tester bekommen einen spürbaren Vorsprung, überspringen aber nicht Autohaus oder Häuser.
+- Ausgezahlt wird erst, wenn `alpha.active` aus ist. So kann niemand in der Alpha kassieren, und der Wipe löscht die
+  Gutschrift nicht wieder.
+- Sperre: `UPDATE account_alpha … WHERE reward_at IS NULL`; der Betrag wird im selben Statement aus `days` berechnet und
+  gespeichert. Damit gibt es auch bei gleichzeitigem Spawn mehrerer Charaktere nur eine Auszahlung, und der Betrag bleibt
+  nachvollziehbar.
+- Discord-Rolle „Alpha-Tester“ über den bestehenden Rollen-Abgleich (nur Haupt-Discord, verwaltete Rolle). Sie greift
+  erst, wenn der Abgleich gemeinsam scharf geschaltet wird. Der Bot entzieht sie verknüpften Nutzern ohne Alpha-Teilnahme.

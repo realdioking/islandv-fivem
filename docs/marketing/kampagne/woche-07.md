@@ -62,7 +62,7 @@ Was fehlt euch noch im UCP? Schreibt's unten rein 👇
 🎓 **Tutorial:** +500 $
 🤝 **Freunde werben:** bis zu **17.500 $** für dich, wenn du mit Code startest – und bis zu **30.000 $ pro Freund**, den du mitbringst
 🎟️ **Release-Gift-Code:** am Release-Tag hier im Discord – nur für kurze Zeit gültig
-⭐ **Alpha-Belohnung:** Alle Alpha-Tester bekommen [ALPHA-BELOHNUNG]
+⭐ **Alpha-Belohnung:** 10.000 $ + 1.000 $ je Spieltag in der Alpha – bis zu **24.000 $** – plus Discord-Rolle **Alpha-Tester**
 
 ➡️ Mit Freunde-Code startest du mit **rund 47.500 $ und eigenem Auto**.
 

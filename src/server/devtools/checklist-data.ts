@@ -6186,6 +6186,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "94. Alpha-Belohnung (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "aumzdg",
+       "text": "Während der Alpha (/settings → Einsteiger → Alpha-Erfassung an): Spawn an zwei Kalendertagen → `account_alpha.days` = 2, keine Belohnung",
+       "done": false
+      },
+      {
+       "id": "eo5qmt",
+       "text": "Alpha-Erfassung aus → nächster Spawn: Hinweis „Danke fürs Testen!“ mit 10.000 $ + Tage × 1.000 $, Bankauszug „Alpha-Belohnung“",
+       "done": false
+      },
+      {
+       "id": "1k3rzhs",
+       "text": "Erneuter Spawn oder zweiter Charakter desselben Accounts: keine zweite Auszahlung",
+       "done": false
+      },
+      {
+       "id": "1ry1fjd",
+       "text": "Account ohne Alpha-Teilnahme: nichts",
+       "done": false
+      },
+      {
+       "id": "o7fsco",
+       "text": "Werte in /settings ändern (Grundbetrag, je Tag, Höchsttage, aus) → wirkt beim nächsten noch offenen Account",
+       "done": false
+      },
+      {
+       "id": "4dcuge",
+       "text": "Nach dem Wipe (`wipe.sh`): `account_alpha` ist noch da, Auszahlung an den neuen Charakter",
+       "done": false
+      },
+      {
+       "id": "3f1gfl",
+       "text": "Discord (nach Scharfschalten des Abgleichs): Rolle „Alpha-Tester“ im Haupt-Discord angelegt → Tester bekommen sie",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
