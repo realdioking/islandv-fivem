@@ -47,7 +47,8 @@ Testserver neben dem offiziellen Server. Haken setzen, sobald ein Punkt erledigt
 - [ ] Backups außer Haus einrichten (Notfallplan), Wiederherstellung einmal ausprobieren – Skripte fertig, es fehlen der
       OVH-Bucket und `offsite-backup-setup.sh` (Betreiber)
 - [x] Wipe-Skript bauen (`deploy/server/wipe/wipe.sh`) und Generalprobe auf einer DB-Kopie (islandv_test, 18.12.2026)
-- [ ] Offene Wipe-Entscheidungen bestätigen (Fraktionsfahrzeuge, Fraktionskassen, Werbe-Belohnungen, Geschenkcodes, Hausausbauten)
+- [x] Wipe-Entscheidungen bestätigt (18.12.2026): Fraktionsfahrzeuge bleiben, Fraktionskassen auf Standard, Werbe-Belohnungen
+      zählen neu, eingelöste Geschenkcodes bleiben eingelöst, Hausausbauten bleiben, ACP-Beobachtungsliste wird geleert
 - [ ] Alpha-Belohnung festlegen und einbauen; Startpaket- und Login-Bonus-Werte prüfen
 - [ ] Slots/Lizenz prüfen (`sv_maxclients`, Cfx-Lizenz), Serverlisten-Eintrag und Banner
 - [ ] Release-Termin festlegen und ankündigen (mind. 1 Woche vorher)

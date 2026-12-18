@@ -11,6 +11,7 @@
 - Neu: Wipe-Skript für den Release (`deploy/server/wipe/wipe.sh`).
   - Entfernt Charaktere und alles, was ihnen gehört: Geld, Inventare, Fahrzeuge, Häuser, Lager, Businesses, Fraktionsmitgliedschaften und -kassen, Handy-Daten, Spieler-Logs.
   - Accounts, Fraktionen, Fraktionsfahrzeuge, Häuser selbst, Einstellungen und Team-Protokolle bleiben.
+  - Vom Betreiber bestätigt: Fraktionsfahrzeuge bleiben, Fraktionskassen auf Standard, Werbe-Belohnungen zählen neu, eingelöste Geschenkcodes bleiben eingelöst, Hausausbauten bleiben.
   - Standard ist ein Probelauf. Ausführen nur mit `--execute`, frischer Sicherung (≤ 30 Min.) und Eintippen des Datenbanknamens, alles in einer Transaktion.
 - Neu: Backups außer Haus (`deploy/server/offsite-backup.sh`). Nächtlich 04:30 verschlüsselt (rclone crypt) in einen OVH-Object-Storage in einer anderen Region:
   - Datenbank täglich (30 Tage) und monatlich (400 Tage)

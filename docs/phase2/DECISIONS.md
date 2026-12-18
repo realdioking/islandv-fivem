@@ -783,7 +783,7 @@ besten empfiehlst, dafür hast du dann mein Go.“ Beschlossen: kurze Closed Alp
   Website laufen von `stable/`, das nur `promote.sh` setzt: Hardlink-Kopie, atomarer Symlink, voriger Stand bleibt für
   `--rollback`. So kommt kein ungetesteter Stand auf den offiziellen Server.
 - **Wipe:** reines SQL-Skript in einer Transaktion, Probelauf als Standard, Pflicht zu einer frischen Sicherung und zur
-  Bestätigung über den DB-Namen. Standardentscheidungen, vom Betreiber noch zu bestätigen:
+  Bestätigung über den DB-Namen. Entscheidungen (vom Betreiber am 18.12.2026 bestätigt: „Ja, so lassen“):
   - Fraktionsfahrzeuge bleiben, Fraktionskassen gehen auf den Spaltenstandard
   - Werbe-Belohnungen zählen neu, eingelöste Geschenkcodes bleiben eingelöst
   - Hausausbauten bleiben

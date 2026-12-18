@@ -16,7 +16,7 @@
 # - characters.id wird NICHT zurückgesetzt (DELETE statt TRUNCATE): Bank-ID und Telefonnummer leiten sich aus der id ab
 #   (shared/appearance.ts) und dürfen nicht neu vergeben werden, Logs und Fälle verweisen noch darauf.
 # - Alles läuft in EINER Transaktion: bricht etwas ab, bleibt die Datenbank unverändert.
-# Entscheidungen (Standard, änderbar unten): Fraktionsfahrzeuge bleiben (Fuhrpark von SAPD/SAMD …), ihr Kofferraum wird
+# Entscheidungen (vom Betreiber am 18.12.2026 bestätigt: „Ja, so lassen“): Fraktionsfahrzeuge bleiben (Fuhrpark von SAPD/SAMD …), ihr Kofferraum wird
 # geleert; Fraktionskasse auf Spaltenstandard; Belohnungen „Freunde werben“ zählen neu (Werbe-Verknüpfung bleibt);
 # eingelöste Gift-Codes bleiben eingelöst; Spieler-Logs werden geleert, Admin-/Anticheat-/ACP-Logs bleiben;
 # Hausausbauten (Keller, Garage) bleiben am Haus.
