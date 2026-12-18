@@ -1317,14 +1317,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] UCP: neuer Profilkopf, Kacheln mit Symbolen, Karte (mit Datei gta5.webp: GTA-V-Karte mit Pin an der richtigen Stelle)
 - [ ] Regelwerk: „§ 1.1“ usw.; Suche zeigt § und darunter die Kategorie; Link …/regelwerk#A-1.2 springt zur Regel
 
-## 98. Discord: Einladungen abholen (18.12.2026)
+## 98. Discord: Einladung bei geschlossenen DMs (18.12.2026)
 
-- [ ] Knopf „Einladungen abholen“ im Haupt-Discord gepostet (post-invite-button)
-- [ ] Teammitglied, das nicht im Team-Discord ist, klickt → Antwort nur für ihn sichtbar mit einem Link; Link funktioniert einmal, danach Rollen automatisch
-- [ ] Fraktionsmitglied ohne Fraktions-Discord → Link für den Fraktions-Discord; wer schon drin ist → „Du bist schon drin“
-- [ ] Spieler ohne Team/Fraktion → „keine Einladung für dich“; Discord ohne IslandV-Account → Hinweis zum Verbinden
-- [ ] Zweiter Klick innerhalb einer Minute → „bitte warte eine Minute“
-- [ ] Spieler mit geschlossenen DMs, dem der Bot eine Einladung schicken wollte: beim Spawn Hinweis „Discord-Einladung … Einladungen abholen“; nach dem Abholen kommt der Hinweis nicht mehr
+- [ ] Spieler mit geschlossenen DMs, der ins Team bzw. in eine Fraktion kommt: beim Spawn Hinweis „offene Einladung für den Team-/Fraktions-Discord … Direktnachrichten erlauben“
+- [ ] DMs zugelassen → spätestens nach einer Stunde kommt die Einladung per DM; danach beim Spawn kein Hinweis mehr
+- [ ] Spieler mit offenen DMs bekommt nie einen Hinweis
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

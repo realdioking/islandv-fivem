@@ -406,7 +406,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   // STARTER 17.12.2026: Startpaket je Account, Login-Bonus, Closed-Alpha-Teilnahme
   { name: 'starter', register: () => registerStarter() },
   { name: 'referral', register: () => registerReferral() },
-  // INVITEBUTTON 18.12.2026: Hinweis bei nicht zugestellter Discord-Einladung
+  // INVITEHINT 18.12.2026: Hinweis bei nicht zugestellter Discord-Einladung (DMs zulassen)
   { name: 'discord-invite-hint', register: () => registerDiscordInviteHint() },
   // WRL-06
   { name: 'lifeinvader', register: () => registerLifeinvader() },

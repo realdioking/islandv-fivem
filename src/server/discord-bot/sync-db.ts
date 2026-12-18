@@ -118,10 +118,23 @@ export async function recordTeam(q: Queryable, accountIds: readonly number[]): P
   );
 }
 
-/** Wann wurde dieser Nutzer zuletzt in diesen Discord eingeladen? (null = noch nie) */
-export async function lastInvites(q: Queryable, guildId: string): Promise<Map<string, number>> {
-  const rows = await optional(q.query<{ discord_id: string; ts: number }>('SELECT `discord_id`, UNIX_TIMESTAMP(`sent_at`) AS `ts` FROM `discord_invite` WHERE `guild_id` = ?', [guildId]));
-  return new Map(rows.map((r) => [String(r.discord_id), Number(r.ts) * 1000]));
+/** Letzte Einladung je Nutzer in diesen Discord: Zeitpunkt (ms) und ob die DM ankam */
+export async function lastInvites(q: Queryable, guildId: string): Promise<Map<string, { at: number; delivered: boolean }>> {
+  const rows = await optional(
+    q.query<{ discord_id: string; ts: number; delivered: number }>('SELECT `discord_id`, UNIX_TIMESTAMP(`sent_at`) AS `ts`, `delivered` FROM `discord_invite` WHERE `guild_id` = ?', [guildId]),
+  );
+  return new Map(rows.map((r) => [String(r.discord_id), { at: Number(r.ts) * 1000, delivered: Number(r.delivered) === 1 }]));
+}
+
+/**
+ * INVITEHINT 18.12.2026: Ist eine neue Einladung fällig? Zugestellte erst nach `discord.inviteDays`, nicht zugestellte
+ * (DMs geschlossen) schon nach einer Stunde – der Spieler bekommt ingame den Hinweis, DMs zuzulassen, und soll dann nicht
+ * tagelang warten.
+ */
+export const UNDELIVERED_RETRY_MS = 3_600_000;
+export function inviteDue(last: { at: number; delivered: boolean } | undefined, inviteDays: number, now: number): boolean {
+  if (!last) return true;
+  return now - last.at >= (last.delivered ? Math.max(1, inviteDays) * 86_400_000 : UNDELIVERED_RETRY_MS);
 }
 
 export async function recordInvite(q: Queryable, discordId: string, guildId: string, delivered: boolean): Promise<void> {

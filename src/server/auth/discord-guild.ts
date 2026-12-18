@@ -39,6 +39,16 @@ export function loadDiscordAuthConfig(get: (name: string, fallback: string) => s
   };
 }
 
+/** DISCORDSYNC: Team- und Fraktions-Discord (Standard, per Convar änderbar); leer/ungültig = nicht verwaltet */
+export const DISCORD_GUILD_DEFAULTS = { team: '1427314189302763622', faction: '1427318423741796422' } as const;
+export const DISCORD_GUILD_CONVARS = { team: 'islandv_discord_team_guild', faction: 'islandv_discord_fraction_guild' } as const;
+
+/** ID des Team- bzw. Fraktions-Discords oder null */
+export function discordExtraGuild(kind: 'team' | 'faction', get: (name: string, fallback: string) => string = GetConvar): string | null {
+  const id = get(DISCORD_GUILD_CONVARS[kind], DISCORD_GUILD_DEFAULTS[kind]).trim();
+  return SNOWFLAKE.test(id) ? id : null;
+}
+
 /** Bot-Prüfung möglich? (Token gesetzt, Guild-ID gültig) */
 export const discordCheckConfigured = (cfg: DiscordAuthConfig): boolean => cfg.botToken !== '' && SNOWFLAKE.test(cfg.guildId);
 

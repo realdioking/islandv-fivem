@@ -1,10 +1,9 @@
 # IslandV – Changelog
 
-## 18.12.2026 – Discord-Einladungen ohne Privatnachricht
+## 18.12.2026 – Discord-Einladung bei geschlossenen DMs
 
-- Neu: Knopf „Einladungen abholen“ im IslandV-Discord. Wer im Spiel im Team oder in einer Fraktion ist, bekommt dort mit einem Klick seine persönlichen Einladungen für Team- und Fraktions-Discord – in einer Antwort, die nur er sieht, jeder Link einmal nutzbar. Gedacht für alle mit geschlossenen Discord-DMs.
-- Neu: Hinweis beim Spawn, wenn eine Discord-Einladung wegen geschlossener DMs nicht ankam.
-- Geändert: Die Einladungs-DM des Bots nennt den Knopf, falls der Link verloren geht.
+- Neu: Hinweis beim Spawn, wenn der Bot eine Einladung in den Team- oder Fraktions-Discord nicht per Privatnachricht zustellen konnte: Der Spieler soll in Discord Direktnachrichten von Server-Mitgliedern zulassen. Sobald die Einladung ankommt, kommt auch kein Hinweis mehr.
+- Geändert: Kam eine Einladung nicht an, versucht der Bot es nach einer Stunde erneut (zugestellte Einladungen weiter erst nach „Einladung erneut nach“ Tagen).
 
 ## 18.12.2026 – Serverliste und Discord-Abgleich
 

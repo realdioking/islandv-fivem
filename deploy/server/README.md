@@ -166,11 +166,6 @@ Nur die Button-Nachricht (letzter Abschnitt + Button; alternativ txAdmin-Konsole
 cd ~/fivem/data && node "../live/[islandv]/islandv/dist/discord-bot.js" post-button
 ```
 Danach `islandv_discord_rules_message` auf die erste Regelwerk-Nachricht setzen (Link in der Abweisungsmeldung).
-Knopf „Einladungen abholen“ (INVITEBUTTON 18.12.2026) für alle, die Einladungen in Team-/Fraktions-Discord nicht per DM
-bekommen: einmal posten, Kanal per Convar `islandv_discord_invite_channel` (Standard: Regelwerk-Channel):
-```
-cd ~/fivem/data && node "../stable/[islandv]/islandv/dist/discord-bot.js" post-invite-button
-```
 **Rollen-Abgleich (DISCORDSYNC, ADR-045):** Der Bot gleicht Haupt-, Team- und Fraktions-Discord mit der Datenbank ab
 (Ränge, Zusatzrollen, Leader, Ehrenmitglied, Fraktionsrollen, Einladungen per DM, Kicks). Standard ist der Probelauf –
 im Journal steht „PROBELAUF … würde ändern“. Scharf schalten: ingame /settings → Discord. Team- und Fraktions-Discord per
