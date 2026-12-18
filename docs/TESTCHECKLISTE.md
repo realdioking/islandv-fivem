@@ -1384,6 +1384,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] O'Neil-Ranch bei Grapeseed (ca. 2448 / 4973): Wohnhaus, Scheunen und Deko sind da, kein Loch/keine schwebenden Teile
 - [ ] /absturzadmin start maz mehrmals (alle Orte): Wrack und Kiste liegen auf dem Boden, nicht darunter
 - [ ] Spieler, der später dazukommt, sieht das Wrack ebenfalls am Boden
+- [ ] MAZ zeigt das große Frachtflugzeug-Wrack; Kiste steht daneben und lässt sich aufschweißen
+- [ ] Wrack hat Kollision (man läuft/fährt nicht hindurch) – falls nicht, melden
+- [ ] Ab welcher Entfernung ist das Wrack sichtbar (Modell-Sichtweite laut Daten nur ca. 100 m)?
+- [ ] Jeder MAZ-Ort hat genug freie Fläche (kein Wrack in Häusern, Bäumen, Straßen)
 
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)

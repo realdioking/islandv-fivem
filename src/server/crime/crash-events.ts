@@ -65,6 +65,20 @@ export const S = {
     ],
     hint: 'Gilt für den nächsten Absturz; testen mit /absturzadmin start heli',
   }),
+  // MAZWRECK 18.12.2026 (Betreiber: „größeres militärflugzeug … cargoplane/titan größe“, Auswahl aus Vorschau:
+  // „das cargoplane_iplgroup ist gut denke ich“): großes zerbrochenes Frachtflugzeug als Standard, altes Wrack wählbar
+  mazModel: defineSetting({
+    key: 'crash.mazModel',
+    label: 'MAZ (Militärflugzeug): Wrack-Modell',
+    category: CATEGORY,
+    type: 'choice',
+    default: 'cs2_06c_cargoplane_iplgroup',
+    choices: [
+      ['cs2_06c_cargoplane_iplgroup', 'Großes zerbrochenes Frachtflugzeug (ca. 160 × 90 m)'],
+      ['apa_mp_apa_crashed_usaf_01a', 'Kleines Air-Force-Jet-Wrack (ca. 20 m, bis 18.12.2026)'],
+    ],
+    hint: 'Gilt für den nächsten Absturz; braucht freie, ebene Fläche am Absturzort. Testen mit /absturzadmin start maz',
+  }),
   minGap: int('minGapMinutes', 'Mindestabstand zwischen zwei Abstürzen (Minuten)', 25, 0, 180, 'Gilt, soweit die restliche Primetime reicht; gleiche Art liegt nie direkt hintereinander, wenn es sich vermeiden lässt'),
   mazGap: int('mazGapMinutes', 'Mindestabstand zwischen zwei MAZ-Abstürzen (Minuten)', 120, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
   heliGap: int('heliGapMinutes', 'Mindestabstand zwischen zwei Heli-Abstürzen (Minuten)', 90, 0, 600, 'Passt er nicht mehr in die restliche Primetime, entfällt der überzählige Absturz'),
@@ -107,9 +121,23 @@ export const HELI_GUNS: readonly (readonly [number, number])[] = [
   [259, 6], // Bullpup Rifle
   [195, 2], // Sniper
 ];
-const MODELS: Record<CrashKind, string> = { maz: 'apa_mp_apa_crashed_usaf_01a', heli: 'prop_crashed_heli' };
+/** kleines Air-Force-Jet-Wrack (bis 18.12.2026 MAZ-Standard, als Heli-Wrack wählbar) */
+const JET_WRECK = 'apa_mp_apa_crashed_usaf_01a';
 const CRATE_MODEL = 'prop_mil_crate_01';
-const CRATE_OFFSET = 9;
+/**
+ * Lage der Kiste relativ zum Wrack (Modellkoordinaten x/y, Meter), damit sie neben statt in dem Rumpf steht.
+ * Frachtflugzeug: Umriss laut Modelldaten x −107…55, y −48…42 (gtahash.com) → neben der Rumpfmitte außerhalb.
+ */
+const CRATE_LOCAL: Readonly<Record<string, readonly [number, number]>> = {
+  [JET_WRECK]: [9, 0],
+  cs2_06c_cargoplane_iplgroup: [-26, -56],
+};
+/** Kistenposition in Weltkoordinaten (Drehung um z mit dem Wrack-Heading in Grad) */
+export function crateOffset(model: string, headingDeg: number): { dx: number; dy: number } {
+  const [lx, ly] = CRATE_LOCAL[model] ?? [9, 0];
+  const a = (headingDeg * Math.PI) / 180;
+  return { dx: lx * Math.cos(a) - ly * Math.sin(a), dy: lx * Math.sin(a) + ly * Math.cos(a) };
+}
 const TORCH_RANGE: Record<CrashKind, number> = { maz: 3, heli: 7 };
 /** 16.12.2026: großes Wrack als Heli-Absturz – Schweißen/Plündern rund um den Rumpf statt nur an der Mitte (2D-Abstand) */
 const BIG_WRECK_RANGE = 12;
@@ -273,16 +301,16 @@ export function spawnWreck(kind: CrashKind, now = Date.now(), random: () => numb
   }
   usedToday.add(site.id);
   const heading = random() * 360;
-  const model = kind === 'heli' ? S.heliModel.get() : MODELS[kind];
+  const model = kind === 'heli' ? S.heliModel.get() : S.mazModel.get();
   const objects = [createWorldObject(GetHashKey(model), site.pos, heading, 'Absturz')];
   let target = site.pos;
   if (kind === 'maz') {
-    const a = (heading * Math.PI) / 180;
-    target = { x: site.pos.x + Math.cos(a) * CRATE_OFFSET, y: site.pos.y + Math.sin(a) * CRATE_OFFSET, z: site.pos.z };
+    const { dx, dy } = crateOffset(model, heading);
+    target = { x: site.pos.x + dx, y: site.pos.y + dy, z: site.pos.z };
     objects.push(createWorldObject(GetHashKey(CRATE_MODEL), target, heading, 'Absturz'));
   }
   for (const o of objects) Entity(o).state.set('ivCrash', true, true);
-  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false, big: kind === 'heli' && model === MODELS.maz };
+  const w: Wreck = { id: nextWreckId++, kind, site, target, objects, spawnedAt: now, opened: false, openedBy: 0, emptySince: null, loot: new Map(), busy: false, big: kind === 'heli' && model === JET_WRECK };
   wrecks.set(w.id, w);
   announce(w);
   log.info(`${TITLE[kind]} ${w.id} bei „${site.name}“ (${Math.round(site.pos.x)}/${Math.round(site.pos.y)})`);

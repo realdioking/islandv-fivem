@@ -6680,6 +6680,26 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "13phw95",
        "text": "Spieler, der später dazukommt, sieht das Wrack ebenfalls am Boden",
        "done": false
+      },
+      {
+       "id": "yuctrb",
+       "text": "MAZ zeigt das große Frachtflugzeug-Wrack; Kiste steht daneben und lässt sich aufschweißen",
+       "done": false
+      },
+      {
+       "id": "14b6o20",
+       "text": "Wrack hat Kollision (man läuft/fährt nicht hindurch) – falls nicht, melden",
+       "done": false
+      },
+      {
+       "id": "6jb08u",
+       "text": "Ab welcher Entfernung ist das Wrack sichtbar (Modell-Sichtweite laut Daten nur ca. 100 m)?",
+       "done": false
+      },
+      {
+       "id": "e5hbrk",
+       "text": "Jeder MAZ-Ort hat genug freie Fläche (kein Wrack in Häusern, Bäumen, Straßen)",
+       "done": false
       }
      ]
     }

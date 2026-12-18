@@ -3,6 +3,7 @@
 ## 18.12.2026 – O'Neil-Ranch und Absturzwrack am Boden
 
 - Behoben: Die Gebäude der O'Neil-Ranch bei Grapeseed fehlten (FiveM lädt sie nicht von sich aus) – werden jetzt beim Start geladen.
+- Geändert: Der Militärflugzeug-Absturz (MAZ) zeigt jetzt ein großes, zerbrochenes Frachtflugzeug (ca. 160 × 90 m) statt des kleinen Jet-Wracks; die Militärkiste steht neben dem Rumpf. Das alte Wrack ist in /settings (Absturz: „MAZ: Wrack-Modell“) wählbar.
 - Behoben: Das Wrack eines Absturzes konnte unter der Map landen, wenn der Boden höher lag als die hinterlegte Höhe des Absturzortes. Der Client sucht den Boden jetzt von oben und setzt Wrack und Kiste darauf.
 
 ## 18.12.2026 – Klassisches IslandV-HUD über der Minimap

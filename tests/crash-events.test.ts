@@ -178,6 +178,16 @@ describe('CRASH Beute', () => {
   });
 });
 
+describe('MAZWRECK: großes Frachtflugzeug-Wrack', () => {
+  it('Kiste liegt neben dem Rumpf, dreht mit dem Wrack; altes Wrack wie bisher 9 m', () => {
+    const r = (o: { dx: number; dy: number }) => [Math.round(o.dx), Math.round(o.dy)];
+    expect(r(C.crateOffset('cs2_06c_cargoplane_iplgroup', 0))).toEqual([-26, -56]);
+    expect(r(C.crateOffset('cs2_06c_cargoplane_iplgroup', 90))).toEqual([56, -26]);
+    expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 0))).toEqual([9, 0]);
+    expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 90))).toEqual([0, 9]);
+  });
+});
+
 describe('CRASH Asservaten-Transport', () => {
   const truck = (maxWeight = 100) => ({ id: 7, maxWeight, trunk: new ItemBag() }) as never as { id: number; maxWeight: number; trunk: InstanceType<typeof ItemBag> };
 
