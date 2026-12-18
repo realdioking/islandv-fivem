@@ -199,6 +199,8 @@ cd "$REPO"
 export NO_COLOR=1   # lesbares Journal ohne Farbcodes
 check "Abhängigkeiten installieren (Server)" "npm ci" npm npm ci --no-audit --no-fund --loglevel=error
 check "Abhängigkeiten installieren (UI)" "npm ci" npm npm --prefix ui ci --no-audit --no-fund --loglevel=error
+# WEBHOST 18.12.2026: Website (web/) – Frontend landet in $RES/islandv/web und geht mit dem atomaren Live-Stand live
+check "Abhängigkeiten installieren (Website)" "npm ci" npm npm --prefix web ci --no-audit --no-fund --loglevel=error
 
 skip_tests=false
 if [[ "${ISLANDV_SKIP_TESTS:-}" == "1" ]]; then skip_tests="Umgebungsvariable ISLANDV_SKIP_TESTS=1"; fi
@@ -211,9 +213,10 @@ else
   check "Typprüfung und Tests" "Tests" commit npm run --silent test:deploy
 fi
 check "Bauen" "Build" commit npm run --silent build:ui
+check "Website bauen" "Build" commit npm --prefix web run --silent build
 
 # Mindestprüfung, bevor der Live-Stand ersetzt wird.
-for f in "$RES/islandv/fxmanifest.lua" "$RES/islandv/dist/server.js" "$RES/islandv/dist/client.js" "$RES/islandv/dist/discord-bot.js" "$RES/islandv/html/index.html"; do
+for f in "$RES/islandv/fxmanifest.lua" "$RES/islandv/dist/server.js" "$RES/islandv/dist/client.js" "$RES/islandv/dist/discord-bot.js" "$RES/islandv/dist/web.js" "$RES/islandv/web/index.html" "$RES/islandv/html/index.html"; do
   [[ -s "$f" ]] || { log "FEHLER: $f fehlt nach dem Build – Live-Stand bleibt unverändert."; FAIL_STEP="Build unvollständig"; fail_commit; }
 done
 

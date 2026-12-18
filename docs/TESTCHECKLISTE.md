@@ -1254,6 +1254,15 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Direktlink auf eine Regel (z. B. /regelwerk?kategorie=ingame#I-3.1) hebt sie hervor
 - [ ] Handy-Ansicht: Reiter umbrechen, Regeln lesbar
 
+## 92. Website auf dem VPS (Webhost, 18.12.2026)
+
+- [ ] Update-Journal: „Website bauen … ok“; live/[islandv]/islandv/web/index.html vorhanden
+- [ ] `systemctl status islandv-web` aktiv; `curl -s http://127.0.0.1:8090/api/site` liefert JSON
+- [ ] https://DOMAIN öffnet die Startseite mit gültigem Zertifikat; http:// und www leiten auf https://DOMAIN um
+- [ ] Discord-Login über https://DOMAIN/auth/discord führt zurück ins UCP und bleibt angemeldet
+- [ ] Nach einem Update startet islandv-web von selbst neu (Journal), Anmeldung bleibt bestehen
+- [ ] Port 8090 ist von außen NICHT erreichbar
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

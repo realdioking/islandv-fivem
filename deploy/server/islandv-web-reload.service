@@ -1,0 +1,6 @@
+[Unit]
+Description=IslandV Website nach Update neu starten
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart islandv-web.service

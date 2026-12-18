@@ -60,5 +60,6 @@ deploy/assets-template/**
 !deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/stream/
 !deploy/assets-template/[[]assets]/[[]maps]/islandv_maps/stream/.gitkeep
 
-# WEBSITE 17.12.2026: gebautes Frontend
+# WEBSITE 17.12.2026: gebautes Frontend (WEBHOST 18.12.2026: liegt im Resource-Ordner neben dist/web.js)
 web/dist/
+resources/\[islandv\]/islandv/web/

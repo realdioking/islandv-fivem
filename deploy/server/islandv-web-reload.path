@@ -1,0 +1,10 @@
+# WEBHOST 18.12.2026: nach jedem erfolgreichen Update (update.sh schreibt ~/fivem/live/.deployed-commit) die Website mit
+# dem neuen Stand neu starten – Unterbrechung nur wenige Sekunden. Angemeldete Besucher bleiben angemeldet (Sitzungen in der DB).
+[Unit]
+Description=IslandV Website nach Update neu starten
+
+[Path]
+PathChanged=/home/ubuntu/fivem/live/.deployed-commit
+
+[Install]
+WantedBy=multi-user.target

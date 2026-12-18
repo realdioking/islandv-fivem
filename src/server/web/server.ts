@@ -5,6 +5,7 @@ import { RULEBOOK } from './rulebook';
 import { accountIdByDiscord, loadStats, loadTeam, loadUcp, parseDynamic, type ServerStatus, type SiteStats, type TeamGroup } from './data';
 import {
   authorizeUrl,
+  clientIp,
   cookie,
   discordLoginConfigured,
   discordUserFromCode,
@@ -73,7 +74,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
     res.writeHead(302, { ...SECURITY_HEADERS, Location: to, 'Cache-Control': 'no-store', ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
     res.end();
   };
-  const ipOf = (req: IncomingMessage) => req.socket.remoteAddress ?? '?';
+  const ipOf = (req: IncomingMessage) => clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for']);
   const foreignOrigin = (req: IncomingMessage) => {
     const origin = req.headers.origin;
     return !!origin && origin !== d.config.publicUrl && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);

@@ -755,3 +755,11 @@ User ändern können sowie Business, Fahrzeuge, Fraktionen – anhand des Rechts
 - Website-Design nach Forum „IslandV V2“ und Spiel-UI als eigene Ebene `web/src/skin.css` (Betreiber hat es am 18.12.2026
   abgenommen: „Ja, behalten“). Aufbau der Seiten unverändert.
 
+**Nachtrag 18.12.2026 – Webhost:** Die Website läuft auf dem vorhandenen VPS, nicht auf einem getrennten Webhosting:
+- Sie braucht die lokale Datenbank (MariaDB nur auf 127.0.0.1) und die ACP-Brücke zum Spielserver (127.0.0.1:30120).
+- Sie ist ein dauerhaft laufender Node-Prozess.
+- Ein getrenntes Webhosting müsste Datenbank und Brücke ins Internet öffnen und Node dauerhaft betreiben können.
+Vorbau ist Caddy statt nginx + certbot: ein Paket, Zertifikat und Erneuerung automatisch, kurze Konfiguration. Die Website lauscht
+weiter nur auf 127.0.0.1. X-Forwarded-For gilt nur von Loopback, und nur der letzte Eintrag zählt (vom Proxy gesetzt).
+Das Frontend wird beim Auto-Update in den Resource-Ordner gebaut und geht so atomar mit dem Spielstand live.
+

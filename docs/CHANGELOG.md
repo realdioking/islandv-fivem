@@ -1,5 +1,13 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Website auf dem VPS (Webhost vorbereitet)
+
+- Neu: Die Website läuft als eigener Dienst `islandv-web` auf dem VPS. Nach außen geht nur Caddy (HTTPS mit automatischem Let's-Encrypt-Zertifikat).
+  - Vorlagen: `deploy/server/islandv-web.service`, `islandv-web-reload.path/.service` (Neustart nach jedem Update), `Caddyfile`
+  - Einrichtung in `deploy/server/README.md` → „Website (Webhost)“
+- Geändert: Das Auto-Update baut die Website mit. Das Frontend liegt jetzt in `resources/[islandv]/islandv/web` neben `dist/web.js` und geht mit dem atomaren Live-Stand live.
+- Geändert: Das Ratenlimit der Website erkennt hinter dem Proxy die echte Besucher-IP. X-Forwarded-For wird nur von 127.0.0.1 angenommen, gezählt wird nur der letzte Eintrag.
+
 ## 18.12.2026 – Regelwerk in Kategorien
 
 - Neu: Die Regelwerk-Seite hat vier Kategorien: Allgemeines Regelwerk, Discord-Regelwerk, Ingame-Regelwerk und Fraktions-Regelwerk.

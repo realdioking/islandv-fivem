@@ -176,6 +176,50 @@ Befehle: `sudo systemctl restart islandv-discord-bot`, `systemctl status islandv
 Code 78 (Token ungültig, IDs fehlen), startet systemd ihn nicht neu – Ursache steht im Journal. Der Dienst darf nur
 einmal laufen (nicht zusätzlich auf einem zweiten Server mit demselben Token).
 
+## Website (Webhost, WEBHOST 18.12.2026)
+
+Die Website (Startseite, Regelwerk, Team, UCP, ACP) läuft als eigener Dienst `islandv-web` auf 127.0.0.1:8090 und wird
+beim Auto-Update mitgebaut (`live/[islandv]/islandv/web` + `dist/web.js`). Nach außen geht nur Caddy (Port 80/443): Caddy holt
+das HTTPS-Zertifikat bei Let's Encrypt, erneuert es selbst und leitet an die Website weiter. ACP-Aktionen laufen über den
+Spielserver (`islandv_acp_secret`), die Website schreibt nichts selbst in die Datenbank.
+
+Voraussetzungen:
+- Domain mit **A-Eintrag** (und optional `www`) auf die IP des VPS. Prüfen: `getent hosts DOMAIN` zeigt die VPS-IP.
+- Ports 80 und 443 offen. `sudo ufw status` – falls aktiv: `sudo ufw allow 80,443/tcp`. Bei einer OVH-Netzwerk-Firewall
+  dort ebenfalls 80/443 erlauben.
+
+1) Convars in `~/fivem/data/server.cfg` (keine Geheimnisse):
+```
+set islandv_web_public_url "https://DOMAIN"
+set islandv_web_discord_invite "https://discord.gg/…"
+set islandv_web_connect "fivem://connect/…"
+set islandv_discord_client_id "…"
+```
+In `~/fivem/data/secrets.cfg` (nie ins Repository, nie in den Chat): `islandv_discord_client_secret` und `islandv_acp_secret`.
+Im Discord Developer Portal → OAuth2 → Redirects: `https://DOMAIN/auth/callback` eintragen.
+
+2) Dienst einrichten (nach dem ersten Update mit diesem Stand):
+```
+sudo cp ~/fivem/repo/deploy/server/islandv-web.service ~/fivem/repo/deploy/server/islandv-web-reload.path ~/fivem/repo/deploy/server/islandv-web-reload.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now islandv-web.service islandv-web-reload.path
+curl -s http://127.0.0.1:8090/api/site     # antwortet mit JSON
+```
+
+3) Caddy installieren (offizielles Paket-Repository von Caddy) und Konfiguration übernehmen:
+```
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update && sudo apt install -y caddy
+sed 's/DOMAIN/meine-domain.de/g' ~/fivem/repo/deploy/server/Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+journalctl -u caddy -n 30 --no-pager      # „certificate obtained successfully“
+```
+
+Befehle: `sudo systemctl restart islandv-web`, `journalctl -u islandv-web -n 50 --no-pager`, `sudo systemctl reload caddy`.
+Die Website erkennt hinter Caddy die echte Besucher-IP (X-Forwarded-For nur von 127.0.0.1) für das Ratenlimit.
+
 ## Einrichtung (einmalig)
 ```
 sudo apt install -y rsync

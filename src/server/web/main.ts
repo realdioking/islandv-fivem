@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Database } from '../core/db';
 import { createLogger, setLogColors } from '../core/logger';
 import { readCfg } from '../discord-bot/cfg';
@@ -12,7 +12,7 @@ import { createWebHandler, SESSION_TTL_MS } from './server';
  * Start (lokal, aus dem Repository):  node "resources/[islandv]/islandv/dist/web.js" --cfg <server.cfg oder secrets.cfg>
  * (alternativ Umgebungsvariable ISLANDV_CFG). Frontend vorher bauen: npm --prefix web run build
  * Liest dieselbe cfg wie der Discord-Bot. Convars (alle optional): islandv_mysql, islandv_web_port (8090), islandv_web_host
- * (127.0.0.1), islandv_web_public_url, islandv_web_root (Standard web/dist), islandv_web_fivem_url, islandv_web_connect,
+ * (127.0.0.1), islandv_web_public_url, islandv_web_root (Standard: Ordner web neben dist/web.js), islandv_web_fivem_url, islandv_web_connect,
  * islandv_web_discord_invite, islandv_discord_client_id + islandv_discord_client_secret (Discord-Login; Secret NUR in
  * secrets.cfg). Werte werden nie geloggt.
  */
@@ -34,7 +34,9 @@ if (cfgPath) {
   for (const [k, v] of r.vars) vars.set(k, v);
 } else log.warn('ISLANDV_CFG nicht gesetzt – ohne Datenbank und Discord-Login (nur Regelwerk und Seite)');
 
-const config = loadWebConfig((k, d) => vars.get(k) ?? d, resolve('web/dist'));
+// WEBHOST 18.12.2026: das Frontend liegt neben dist/web.js im Resource-Ordner (…/islandv/web), unabhängig vom Arbeitsordner
+const builtWeb = join(__dirname, '..', 'web');
+const config = loadWebConfig((k, d) => vars.get(k) ?? d, existsSync(join(builtWeb, 'index.html')) ? builtWeb : resolve('web/dist'));
 const dbUrl = (vars.get('islandv_mysql') ?? '').trim();
 const db = dbUrl ? Database.connect(dbUrl, 'web') : null;
 if (!db) log.warn('islandv_mysql fehlt – Team und UCP aus');

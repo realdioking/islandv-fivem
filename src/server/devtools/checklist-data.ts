@@ -6101,6 +6101,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "92. Website auf dem VPS (Webhost, 18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "cxxgdv",
+       "text": "Update-Journal: „Website bauen … ok“; live/[islandv]/islandv/web/index.html vorhanden",
+       "done": false
+      },
+      {
+       "id": "1m3olwp",
+       "text": "`systemctl status islandv-web` aktiv; `curl -s http://127.0.0.1:8090/api/site` liefert JSON",
+       "done": false
+      },
+      {
+       "id": "f7vfrk",
+       "text": "https://DOMAIN öffnet die Startseite mit gültigem Zertifikat; http:// und www leiten auf https://DOMAIN um",
+       "done": false
+      },
+      {
+       "id": "1jfiqz9",
+       "text": "Discord-Login über https://DOMAIN/auth/discord führt zurück ins UCP und bleibt angemeldet",
+       "done": false
+      },
+      {
+       "id": "ui0zfa",
+       "text": "Nach einem Update startet islandv-web von selbst neu (Journal), Anmeldung bleibt bestehen",
+       "done": false
+      },
+      {
+       "id": "1dwnq51",
+       "text": "Port 8090 ist von außen NICHT erreichbar",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

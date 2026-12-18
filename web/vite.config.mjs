@@ -8,5 +8,6 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://127.0.0.1:8090', '/auth': 'http://127.0.0.1:8090' },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // WEBHOST 18.12.2026: Ausgabe neben dist/web.js im Resource-Ordner, damit update.sh sie mit dem atomaren Live-Stand übernimmt
+  build: { outDir: '../resources/[islandv]/islandv/web', emptyOutDir: true },
 });

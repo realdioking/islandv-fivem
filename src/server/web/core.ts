@@ -29,6 +29,21 @@ export interface WebConfig {
   gameResource: string;
 }
 
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+/**
+ * WEBHOST 18.12.2026: Adresse des Besuchers für das Ratenlimit. Hinter dem Reverse-Proxy (Caddy auf demselben Server)
+ * kommt jede Verbindung von 127.0.0.1, die echte Adresse steht in X-Forwarded-For. Der Kopf wird nur von einer
+ * Loopback-Verbindung angenommen, und nur der letzte Eintrag zählt: Den hängt der Proxy selbst an, alles davor kann
+ * der Besucher vorgeben. Direkt aus dem Internet gesetzte Köpfe wirken daher nicht.
+ */
+export function clientIp(remote: string | undefined, forwarded: string | string[] | undefined): string {
+  const peer = remote ?? '?';
+  if (!LOOPBACK.has(peer) || forwarded === undefined) return peer;
+  const parts = (Array.isArray(forwarded) ? forwarded.join(',') : forwarded).split(',').map((s) => s.trim()).filter(Boolean);
+  const last = parts[parts.length - 1];
+  return last && /^[0-9a-f:.]{2,45}$/i.test(last) ? last : peer;
+}
+
 export type Season = 'halloween' | 'weihnachten' | 'ostern';
 export type SeasonMode = 'auto' | 'aus' | Season;
 const SEASON_MODES: readonly SeasonMode[] = ['auto', 'aus', 'halloween', 'weihnachten', 'ostern'];

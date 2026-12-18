@@ -3,13 +3,21 @@ import { createServer, request, type Server } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Queryable } from '../src/server/core/db';
-import { authorizeUrl, discordUserFromCode, easterSunday, loadWebConfig, seasonFor, parseCookies, RateLimit, safeLink, SessionStore, staticPath, type WebConfig } from '../src/server/web/core';
+import { authorizeUrl, clientIp, discordUserFromCode, easterSunday, loadWebConfig, seasonFor, parseCookies, RateLimit, safeLink, SessionStore, staticPath, type WebConfig } from '../src/server/web/core';
 import { buildTeam, parseDynamic } from '../src/server/web/data';
 import { createWebHandler } from '../src/server/web/server';
 
 const ROOT = join(process.cwd(), '.tmp', 'web-test-dist');
 
 describe('WEBSITE: Hilfsfunktionen (17.12.2026)', () => {
+  it('WEBHOST: Besucher-IP hinter dem Proxy nur von Loopback und nur letzter Eintrag', () => {
+    expect(clientIp('203.0.113.5', '1.2.3.4')).toBe('203.0.113.5');
+    expect(clientIp('127.0.0.1', undefined)).toBe('127.0.0.1');
+    expect(clientIp('127.0.0.1', '9.9.9.9, 198.51.100.7')).toBe('198.51.100.7');
+    expect(clientIp('::1', '2001:db8::1')).toBe('2001:db8::1');
+    expect(clientIp('127.0.0.1', 'kaputt<script>')).toBe('127.0.0.1');
+    expect(clientIp(undefined, '1.2.3.4')).toBe('?');
+  });
   it('Static-Pfade bleiben im Frontend-Ordner', () => {
     expect(staticPath('/srv/web', '/assets/a.js')).toBe(join('/srv/web', 'assets/a.js'));
     expect(staticPath('/srv/web', '/../secrets.cfg')).toBeNull();
