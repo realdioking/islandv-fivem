@@ -23,6 +23,7 @@
 
 - Geändert: Der Ladebildschirm vor dem Verbinden ist im IslandV-Design: Foto von Los Santos, IslandV-Logo und Kästen wie im Spiel (Verbindung mit Fortschritt und Schritt 1–5, wechselnde Tipps, Musik).
 - Neu: Musik auf dem Ladebildschirm mit Titelanzeige, Pause (auch Leertaste), Stumm und Lautstärke; die Einstellung bleibt gespeichert, die Musik wird sanft eingeblendet. Aktiv, sobald die Datei `music/loading.mp3` vorliegt.
+- Neu: Musikdatei des Betreibers (`music/loading.mp3`) hinzugefügt – der Musik-Kasten ist damit aktiv.
 
 ## 18.12.2026 – Spickzettel für den Betrieb
 
