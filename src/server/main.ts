@@ -8,6 +8,7 @@ import { Database, setDb } from './core/db';
 import { clearPlayerEventState } from './core/events';
 import { createLogger, setDebug } from './core/logger';
 import { runMigrations } from './core/migrations';
+import { runPendingErasures } from './admin/privacy';
 import { runLoadSteps, runRegisterSteps, runStartSteps } from './core/modules';
 import { announceTuning, quickTest } from './core/tuning';
 import { players } from './core/player';
@@ -48,6 +49,13 @@ async function start(): Promise<void> {
   setDb(db);
   const applied = await runMigrations(db, MIGRATIONS, GetConvar('islandv_migrate_structural', 'false') === 'true', () => runBackup(new Date(), 'vor-migration'));
   log.info(applied.length ? `Migrationen angewendet: ${applied.join(', ')}` : 'Datenbankschema aktuell');
+  // PRIVACY 18.12.2026: offene Löschaufträge (DSGVO Art. 17) ausführen, solange die Welt noch nicht im Speicher ist
+  try {
+    const erased = await runPendingErasures(db);
+    if (erased) log.info(`Löschaufträge ausgeführt: ${erased}`);
+  } catch (e) {
+    log.error('Löschaufträge konnten nicht ausgeführt werden', e);
+  }
 
   // Lader (Bestand: Load-Ordner) – vor den Verbindungen, Spieler brauchen die Daten. Reihenfolge, fatal/optional: modules.ts
   await runLoadSteps(LOAD_STEPS, db, log);

@@ -137,6 +137,44 @@
           </table>
         </div>
       </section>
+
+      <section v-if="manage.privacyExport || manage.privacyErase" class="acp-panel">
+        <header><h3>Datenschutz (DSGVO)</h3></header>
+        <div class="acp-body">
+          <p class="acp-muted">Nur auf Anfrage der Person selbst (Ticket „Datenschutz“ oder E-Mail). Jeder Schritt steht im Admin-Log.</p>
+          <div v-if="manage.privacyExport" class="acp-row actions">
+            <button class="btn btn-ghost btn-sm" :disabled="busy" @click="downloadExport">Datenauskunft herunterladen (JSON)</button>
+            <span class="acp-muted">alle gespeicherten Daten des Accounts und seiner Charaktere</span>
+          </div>
+          <template v-if="manage.privacyErase">
+            <div class="acp-row actions">
+              <button class="btn btn-ghost btn-sm" :disabled="busy" @click="loadPlan">Löschung prüfen</button>
+            </div>
+            <div v-if="plan" class="plan">
+              <p v-if="plan.pending" class="acp-msg bad">
+                Offener Löschauftrag seit {{ when(plan.pending.requestedAt) }} ({{ plan.pending.reason }}) – wird beim nächsten Serverneustart ausgeführt.
+                <button class="btn btn-ghost btn-sm" :disabled="busy" @click="act({ action: 'eraseCancel' }).then(loadPlan)">Zurückziehen</button>
+              </p>
+              <template v-else>
+                <dl class="acp-kv">
+                  <dt>Charaktere</dt><dd>{{ plan.characters.map((c) => c.name).join(', ') || '–' }}</dd>
+                  <dt>Wird gelöscht</dt><dd>{{ plan.counts.vehicles }} Fahrzeuge, {{ plan.counts.chats }} Chats, {{ plan.counts.posts }} IslaPic-Beiträge, {{ plan.counts.tickets }} Tickets, Inventare, Kontakte, Akten …</dd>
+                  <dt>Wird freigegeben</dt><dd>{{ plan.counts.houses }} Häuser, {{ plan.counts.storages }} Lagerhallen</dd>
+                  <dt>Bleibt</dt><dd>Protokolle bis zu ihrer automatischen Löschung{{ plan.keepAccount ? '; der Account mit Kennungen und Verwarnungen (gebannt)' : '' }}; Sicherungen bis zu ihrem Ablauf</dd>
+                </dl>
+                <p v-for="b in plan.blockers" :key="b" class="acp-msg bad">{{ b }}</p>
+                <form v-if="!plan.blockers.length" class="acp-row actions" @submit.prevent="erase">
+                  <input v-model.trim="f.eraseReason" class="acp-input" placeholder="Grund, z. B. Ticket #123" maxlength="200" aria-label="Grund" />
+                  <input v-model.trim="f.eraseName" class="acp-input" :placeholder="`Zur Bestätigung: ${detail.account.name}`" maxlength="64" aria-label="Accountname zur Bestätigung" />
+                  <button class="btn btn-danger btn-sm" :disabled="busy || f.eraseName !== detail.account.name">Löschauftrag anlegen</button>
+                </form>
+                <p v-if="!plan.blockers.length" class="acp-muted small-note">Der Spieler wird sofort getrennt und kann sich nicht mehr verbinden. Gelöscht wird beim nächsten Serverneustart (vorher wird gesichert).</p>
+              </template>
+            </div>
+          </template>
+          <p v-if="privacyMsg" class="acp-msg" :class="privacyMsg.ok ? 'ok' : 'bad'">{{ privacyMsg.text }}</p>
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -156,7 +194,9 @@ const listError = ref('');
 const detail = ref(null);
 const busy = ref(false);
 const msg = ref(null);
-const f = reactive({ warnReason: '', banReason: '', hours: 24 });
+const f = reactive({ warnReason: '', banReason: '', hours: 24, eraseReason: '', eraseName: '' });
+const plan = ref(null);
+const privacyMsg = ref(null);
 const forms = reactive({});
 const when = (iso) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–');
 
@@ -182,6 +222,8 @@ async function open(id, keepMsg = false) {
   if (!keepMsg) msg.value = null;
   try {
     detail.value = await getJson(`/api/acp/verwaltung/spieler/detail?id=${id}`);
+    if (plan.value && plan.value.account.id !== id) plan.value = null;
+    if (!keepMsg) privacyMsg.value = null;
     for (const k of Object.keys(forms)) delete forms[k];
   } catch (e) {
     msg.value = { ok: false, text: e.message };
@@ -201,6 +243,42 @@ async function act(body) {
   } finally {
     busy.value = false;
   }
+}
+// PRIVACY 18.12.2026: Datenauskunft als Datei, Löschauftrag mit Vorschau und Namensbestätigung
+async function downloadExport() {
+  busy.value = true;
+  privacyMsg.value = null;
+  try {
+    const r = await getJson(`/api/acp/verwaltung/spieler/datenauskunft?id=${detail.value.account.id}`);
+    const blob = new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `islandv-datenauskunft-${detail.value.account.id}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    privacyMsg.value = { ok: true, text: `Datenauskunft erstellt (${Object.keys(r.data.tabellen).length} Tabellen).` };
+  } catch (e) {
+    privacyMsg.value = { ok: false, text: e.message };
+  } finally {
+    busy.value = false;
+  }
+}
+async function loadPlan() {
+  privacyMsg.value = null;
+  try {
+    plan.value = await getJson(`/api/acp/verwaltung/spieler/loeschung?id=${detail.value.account.id}`);
+  } catch (e) {
+    privacyMsg.value = { ok: false, text: e.message };
+  }
+}
+async function erase() {
+  if (!window.confirm(`Löschauftrag für ${detail.value.account.name} anlegen? Beim nächsten Serverneustart werden Charaktere und Spielinhalte endgültig gelöscht.`)) return;
+  await act({ action: 'erase', reason: f.eraseReason, confirmName: f.eraseName });
+  if (msg.value?.ok) {
+    f.eraseReason = '';
+    f.eraseName = '';
+  }
+  await loadPlan();
 }
 function confirmThen(question, body) {
   if (window.confirm(`${question} ${detail.value.account.name}`)) void act(body);
@@ -227,4 +305,6 @@ function ask(action) {
 .toggle { cursor: pointer; background: none; font: inherit; font-size: 0.74rem; font-weight: 700; }
 .toggle:disabled { cursor: wait; }
 tr.old td { opacity: 0.55; }
+.plan { margin-top: 0.8rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.small-note { font-size: 0.8rem; }
 </style>

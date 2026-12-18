@@ -88,6 +88,12 @@ Wir verarbeiten personenbezogene Daten nur, soweit es für den Betrieb des Islan
 • Tastendrücke, Funkfrequenz, Fahrzeug ein/aus, Schüsse: nach **1 Tag**
 • Lifeinvader-Anzeigen: nach 60 Tagen
 
+**Inhalte** werden ebenfalls automatisch gelöscht:
+• Handy-Nachrichten (Chats, Gruppen): nach **180 Tagen**
+• Von dir oder dem Team gelöschte IslaPic-Beiträge und Kommentare: endgültig nach **30 Tagen**
+• Abgelaufene oder gelöschte Kleinanzeigen: nach **30 Tagen**
+• Erledigte Support-Tickets: nach **1 Jahr**
+
 **Fehlerberichte:** Stürzt eine Oberfläche oder ein Skript ab, geht eine technische Meldung mit deinem Charakter- und Accountnamen an das Team, damit wir den Fehler nachvollziehen können.
 
 **Anticheat:** Auffälligkeiten (z. B. unmögliche Geschwindigkeit) werden mit Messwerten gespeichert und dem Team gemeldet. Automatische Banns gibt es nicht – entschieden wird immer von Menschen.
@@ -138,10 +144,13 @@ Stand: [DATUM]. Änderungen kündigen wir in <#ANKUENDIGUNGEN-CHANNEL> an.
 
 Die Daten-Inventur hat Lücken gezeigt, die vor dem Release geschlossen werden sollten, damit der Text in allen Punkten stimmt:
 
-1. **Keine automatische Löschung** für Handy-Chats, IslaPic-Beiträge (nur als gelöscht markiert), Kleinanzeigen und
-   Support-Tickets. Empfehlung: Aufbewahrungsfristen in /settings, z. B. Chats 180 Tage, Tickets 1 Jahr.
-2. **Keine Lösch- oder Auskunftsfunktion:** Anfragen nach Art. 15/17 gehen derzeit nur von Hand in der Datenbank.
-   Empfehlung: ACP-Werkzeug „Datenauskunft/Löschen“ je Account.
+1. ~~Keine automatische Löschung für Chats, IslaPic, Anzeigen, Tickets~~ – **erledigt 18.12.2026**: Fristen in
+   /settings → Datenschutz (180/30/30/365 Tage), täglich 05:00 mit den Logs. Die Zahlen in Nachricht 4 entsprechen
+   den Standardwerten; wer sie ändert, muss den Text anpassen.
+2. ~~Keine Lösch- oder Auskunftsfunktion~~ – **erledigt 18.12.2026**: Web-ACP → Spieler → „Datenschutz (DSGVO)“:
+   Datenauskunft als JSON-Datei; Löschauftrag (ausgeführt beim nächsten Serverneustart, vorher Sicherung).
+   Ablauf bei einer Anfrage: Identität prüfen (Anfrage muss vom Discord-Konto des Accounts kommen), dann im ACP
+   ausführen, Datei bzw. Bestätigung per Ticket schicken.
 3. **Caddy-Zugriffslog** (Website, sobald online) speichert IPs ohne Zeitgrenze (nur Größenbegrenzung). Empfehlung:
    Log ohne IP oder höchstens 7 Tage.
 4. Die Changelog-Angabe vom 13.12.2026 „Fehler … anonymisiert gemeldet“ stimmt nicht: Fehlerberichte enthalten den

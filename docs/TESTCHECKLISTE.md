@@ -1283,6 +1283,18 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach dem Wipe (`wipe.sh`): `account_alpha` ist noch da, Auszahlung an den neuen Charakter
 - [ ] Discord (nach Scharfschalten des Abgleichs): Rolle „Alpha-Tester“ im Haupt-Discord angelegt → Tester bekommen sie
 
+## 95. Datenschutz: Fristen, Auskunft, Löschung (18.12.2026)
+
+- [ ] /settings → Datenschutz: vier Fristen sichtbar (180/30/30/365), 0 schaltet einen Bereich ab
+- [ ] Nach 05:00 (mit Sicherung < 24 h): Konsole „Inhalte aufräumen: …“; alte Chat-Nachrichten, gelöschte IslaPic-Beiträge, alte Anzeigen, erledigte Tickets sind weg
+- [ ] Web-ACP → Spieler → Datenauskunft herunterladen: JSON-Datei mit Account, Charakteren, Inventar, Fahrzeugen, Chats …; Passwort/Code geschwärzt; Eintrag im Admin-Log
+- [ ] Löschung prüfen: Zähler stimmen; Teammitglied bzw. Business-Inhaber zeigt Blocker
+- [ ] Löschauftrag anlegen (Grund + Accountname): Spieler wird getrennt, Verbinden zeigt „Dein Account wird auf deinen Wunsch gelöscht …“
+- [ ] Zurückziehen: Verbinden geht wieder
+- [ ] Neustart mit offenem Auftrag: Sicherung „vor-loeschung“, Konsole „Löschauftrag … gelöscht“; Haus wieder kaufbar, Fahrzeuge/Charaktere weg; Logs noch da
+- [ ] Danach mit demselben Discord verbinden: neuer Account, Charaktererstellung
+- [ ] Gebannter Account: nach dem Neustart Charaktere weg, Account und Bann bleiben
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

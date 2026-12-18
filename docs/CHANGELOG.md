@@ -1,5 +1,20 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Datenschutz: Aufbewahrungsfristen, Datenauskunft und Löschung
+
+- Neu: Aufbewahrungsfristen für Inhalte. Handy-Nachrichten werden nach 180 Tagen gelöscht. Gelöschte IslaPic-Beiträge und -Kommentare werden nach 30 Tagen endgültig entfernt, abgelaufene oder gelöschte Kleinanzeigen nach 30 Tagen, erledigte Support-Tickets nach einem Jahr. Die Fristen stehen in /settings → Datenschutz (0 = nie löschen). Das Aufräumen läuft täglich um 05:00 zusammen mit den Logs und nur, wenn eine Sicherung jünger als 24 Stunden vorhanden ist.
+- Neu: Web-ACP → Spieler → „Datenschutz (DSGVO)“.
+  - „Datenauskunft herunterladen“ erzeugt eine JSON-Datei mit allen gespeicherten Daten eines Accounts und seiner Charaktere. Passwörter und Codes sind darin geschwärzt.
+  - „Löschauftrag anlegen“ zeigt vorher, was gelöscht und was freigegeben wird. Zur Bestätigung müssen ein Grund und der Accountname eingegeben werden.
+  - Rechte: acp.privacyExport und acp.privacyErase, Standard ist Stufe 8. Jeder Schritt steht im Admin-Log.
+- Neu: Ein Löschauftrag trennt den Spieler sofort und sperrt das Verbinden. Ausgeführt wird er beim nächsten Serverneustart, vor dem Laden der Spielwelt und nach einer Sicherung.
+  - Häuser und Lagerhallen werden dabei freigegeben, eigene Fahrzeuge, Chats, Beiträge, Tickets und Charaktere werden gelöscht.
+  - Protokolle bleiben bis zu ihrer normalen Frist.
+  - Bei gebannten Accounts bleiben der Account und die Verwarnungen bestehen, damit der Bann weiter greift.
+  - Teammitglieder und Business-Inhaber können erst nach Übertragung gelöscht werden.
+  - Migration V125 legt die Tabelle für die Löschaufträge an.
+- Geändert: Die Datenschutzerklärung (Nachricht 4) nennt jetzt auch die Fristen für Inhalte.
+
 ## 18.12.2026 – Alpha-Belohnung
 
 - Neu: Alpha-Belohnung nach Spieltagen. Wer in der Closed Alpha gespielt hat, bekommt nach dem Release-Wipe beim ersten Spawn einmal 10.000 $ + 1.000 $ je Spieltag (höchstens 14 Tage, also bis zu 24.000 $) aufs Konto, mit Hinweis „Danke fürs Testen!“.

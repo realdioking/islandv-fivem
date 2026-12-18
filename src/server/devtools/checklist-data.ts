@@ -6231,6 +6231,61 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "95. Datenschutz: Fristen, Auskunft, Löschung (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1iyvi02",
+       "text": "/settings → Datenschutz: vier Fristen sichtbar (180/30/30/365), 0 schaltet einen Bereich ab",
+       "done": false
+      },
+      {
+       "id": "1fvyq9a",
+       "text": "Nach 05:00 (mit Sicherung < 24 h): Konsole „Inhalte aufräumen: …“; alte Chat-Nachrichten, gelöschte IslaPic-Beiträge, alte Anzeigen, erledigte Tickets sind weg",
+       "done": false
+      },
+      {
+       "id": "18v65va",
+       "text": "Web-ACP → Spieler → Datenauskunft herunterladen: JSON-Datei mit Account, Charakteren, Inventar, Fahrzeugen, Chats …; Passwort/Code geschwärzt; Eintrag im Admin-Log",
+       "done": false
+      },
+      {
+       "id": "12efx6j",
+       "text": "Löschung prüfen: Zähler stimmen; Teammitglied bzw. Business-Inhaber zeigt Blocker",
+       "done": false
+      },
+      {
+       "id": "1vitsbu",
+       "text": "Löschauftrag anlegen (Grund + Accountname): Spieler wird getrennt, Verbinden zeigt „Dein Account wird auf deinen Wunsch gelöscht …“",
+       "done": false
+      },
+      {
+       "id": "sa2oj0",
+       "text": "Zurückziehen: Verbinden geht wieder",
+       "done": false
+      },
+      {
+       "id": "n9bx1u",
+       "text": "Neustart mit offenem Auftrag: Sicherung „vor-loeschung“, Konsole „Löschauftrag … gelöscht“; Haus wieder kaufbar, Fahrzeuge/Charaktere weg; Logs noch da",
+       "done": false
+      },
+      {
+       "id": "1g5tsr4",
+       "text": "Danach mit demselben Discord verbinden: neuer Account, Charaktererstellung",
+       "done": false
+      },
+      {
+       "id": "e7qk5r",
+       "text": "Gebannter Account: nach dem Neustart Charaktere weg, Account und Bann bleiben",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

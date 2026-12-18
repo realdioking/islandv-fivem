@@ -811,3 +811,29 @@ besten empfiehlst, dafür hast du dann mein Go.“ Beschlossen: kurze Closed Alp
   nachvollziehbar.
 - Discord-Rolle „Alpha-Tester“ über den bestehenden Rollen-Abgleich (nur Haupt-Discord, verwaltete Rolle). Sie greift
   erst, wenn der Abgleich gemeinsam scharf geschaltet wird. Der Bot entzieht sie verknüpften Nutzern ohne Alpha-Teilnahme.
+
+## ADR-052 · Datenschutz: Aufbewahrungsfristen, Datenauskunft, Löschung (18.12.2026)
+
+**Anlass:** Die Daten-Inventur für die Datenschutzerklärung hat zwei Lücken gezeigt: Inhalte (Chats, IslaPic, Anzeigen,
+Tickets) wurden nie gelöscht, und für Anfragen nach Art. 15/17 DSGVO gab es kein Werkzeug. Der Betreiber hat
+der Behebung zugestimmt („Ja, mach das“).
+
+**Entscheidungen**
+- Die Fristen laufen im bestehenden 05:00-Lauf der Log-Aufbewahrung, mit derselben Bedingung (Sicherung < 24 h).
+  Die Standardwerte sind 180 Tage für Chats, 30 Tage für gelöschte IslaPic-Inhalte und alte Anzeigen und 365 Tage für
+  erledigte Tickets. Sie lassen sich in /settings ändern, 0 heißt aus. Gruppen und Kontakte bleiben, weil sie
+  Spielstand sind.
+- Die Auskunft ermittelt die Tabellen zur Laufzeit über information_schema (Charakter-, Account-, Nummern-,
+  Discord-Spalten sowie Fahrzeug-, Chat-, Beitrags- und Ticket-IDs). So sind neue Tabellen automatisch enthalten.
+  Geheimnisse werden geschwärzt. Je Tabelle gibt es höchstens 1000 Zeilen, mehr nur auf Anfrage.
+- Die Löschung ist ein **Auftrag mit Ausführung beim Serverstart**, nicht sofort. Häuser, Schlüssel, Mieter, Kredite,
+  Gruppen und Profile liegen im laufenden Server im Speicher und würden gelöschte Zeilen zurückschreiben, wie beim
+  Wipe. Bis zur Ausführung ist der Account gesperrt. Art. 17 verlangt „unverzüglich“, und ein Neustart erfolgt mindestens
+  täglich.
+- Welche Zeilen gelöscht werden, bestimmen die Besitzer-Spalten (character_id, account_id …). Einträge, in denen die
+  Person nur beteiligt ist (z. B. ein Haftbefehl gegen sie oder ein Strafzettel, den sie ausgestellt hat), bleiben,
+  weil es dort um laufende Fälle und Daten anderer geht. Protokolle bleiben bis zu ihrer Frist.
+- Bei einem gebannten Account bleiben der Account, seine Kennungen und die Verwarnungen bestehen (Art. 17 Abs. 3,
+  Durchsetzung des Banns). Die Datenschutzerklärung nennt diese Ausnahme.
+- Blocker sind Teamzugehörigkeit und Business-Inhaberschaft, weil sonst andere Mitglieder ihr Business verlieren.
+- Das Recht liegt standardmäßig bei Stufe 8 und ist in /rechte änderbar. Jeder Schritt landet im Admin-Log.

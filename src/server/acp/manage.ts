@@ -19,6 +19,7 @@ import { debitFractionMoneyIfCovered } from '../fraction/bank';
 import { releaseServiceIdentity } from '../fraction/service-identity';
 import { deleteVehicleRecords } from '../vehicles/delete-records';
 import { vehicleById } from '../vehicles/vehicle';
+import { cancelErasure, ERASURE_CONNECT_TEXT, erasureBlockers, exportAccountData, loadSubject, planErasure, PRIVACY_RIGHTS, requestErasure } from '../admin/privacy';
 
 /**
  * ACPEDIT 18.12.2026 (Betreiber: „Im ACP soll man auch alles Mögliche an einem User ändern können sowie Business,
@@ -95,6 +96,9 @@ export function manageRights(a: AdminActor): Record<string, boolean> {
     vehicleDelete: canActor(a, M.vehicleDelete),
     fractionView: canActor(a, M.fractionView),
     fractionMoney: canActor(a, M.fractionMoney),
+    // PRIVACY 18.12.2026: Datenauskunft / Löschauftrag (DSGVO)
+    privacyExport: canActor(a, PRIVACY_RIGHTS.export),
+    privacyErase: canActor(a, PRIVACY_RIGHTS.erase),
   };
 }
 
@@ -191,6 +195,24 @@ export async function playerDetail(a: AdminActor, accountId: number): Promise<Re
   };
 }
 
+/** PRIVACY 18.12.2026: Datenauskunft (Art. 15/20 DSGVO) als JSON – jeder Abruf steht im Admin-Log */
+export async function privacyExport(a: AdminActor, accountId: number): Promise<Res | { ok: true; data: unknown }> {
+  if (!canActor(a, PRIVACY_RIGHTS.export)) return DENIED;
+  const data = await exportAccountData(db(), accountId);
+  if (!data) return fail('Account nicht gefunden.');
+  const rows = Object.values(data.tabellen).reduce((s, t) => s + t.zeilen.length, 0);
+  logActor(a, 'Datenschutz', `${actorLabel(a)} hat die Datenauskunft für ${data.account.name} (Acc ${accountId}) erstellt: ${Object.keys(data.tabellen).length} Tabellen, ${rows} Zeilen.`, true, { targetAccount: accountId });
+  return { ok: true, data };
+}
+
+/** PRIVACY 18.12.2026: Vorschau eines Löschauftrags (was hängt daran, was blockiert, offener Auftrag) */
+export async function privacyPlan(a: AdminActor, accountId: number): Promise<Res | ({ ok: true } & Record<string, unknown>)> {
+  if (!canActor(a, PRIVACY_RIGHTS.erase)) return DENIED;
+  const plan = await planErasure(db(), accountId);
+  if (!plan) return fail('Account nicht gefunden.');
+  return { ok: true, ...plan };
+}
+
 /** Charakter des Accounts laden (Zugehörigkeit prüfen) */
 async function charRow(accountId: number, characterId: number): Promise<Row | null> {
   const [r] = await db().query('SELECT `id`, `account_id`, `firstname`, `lastname`, `level`, `exp`, `fractionID`, `fracRank` FROM `characters` WHERE `id` = ? AND `account_id` = ? LIMIT 1', [characterId, accountId]);
@@ -215,6 +237,28 @@ export async function playerAction(a: AdminActor, b: PlayerBody): Promise<Res> {
   const target = { accountId, displayName: online ? `${online.firstname} ${online.lastname}` : accName, online };
 
   switch (action) {
+    // PRIVACY 18.12.2026: Löschauftrag (ausgeführt beim nächsten Serverstart, admin/privacy.ts)
+    case 'erase': {
+      if (!canActor(a, PRIVACY_RIGHTS.erase)) return DENIED;
+      if (accountId === a.accountId) return fail('Den eigenen Account kannst du hier nicht löschen.');
+      const reason = reasonOf(b.reason);
+      if (!reason) return fail('Bitte einen Grund angeben, z. B. die Ticket-Nummer der Anfrage (mind. 3 Zeichen).');
+      if (typeof b.confirmName !== 'string' || b.confirmName.trim() !== accName) return fail('Zur Bestätigung den Accountnamen genau eintippen.');
+      const subject = await loadSubject(db(), accountId);
+      if (!subject) return fail('Account nicht gefunden.');
+      const blockers = await erasureBlockers(db(), subject);
+      if (blockers.length) return fail(blockers.join(' '));
+      if ((await requestErasure(db(), accountId, a.accountId, reason)) === 'exists') return fail('Für diesen Account gibt es schon einen offenen Löschauftrag.');
+      logActor(a, 'Datenschutz', `${by} hat einen Löschauftrag für ${accName} (Acc ${accountId}) angelegt: ${reason}`, true, { targetAccount: accountId, after: 'Löschauftrag offen' });
+      if (online) online.player.kick(ERASURE_CONNECT_TEXT);
+      return ok(`Löschauftrag angelegt. ${accName} kann sich nicht mehr verbinden und wird beim nächsten Serverneustart gelöscht${subject.banned ? ' – der Account selbst bleibt wegen des Banns mit Kennungen und Verwarnungen bestehen' : ''}.`);
+    }
+    case 'eraseCancel': {
+      if (!canActor(a, PRIVACY_RIGHTS.erase)) return DENIED;
+      if (!(await cancelErasure(db(), accountId, a.accountId))) return fail('Es gibt keinen offenen Löschauftrag.');
+      logActor(a, 'Datenschutz', `${by} hat den Löschauftrag für ${accName} (Acc ${accountId}) zurückgezogen.`, true, { targetAccount: accountId, after: 'Löschauftrag zurückgezogen' });
+      return ok(`Löschauftrag für ${accName} zurückgezogen.`);
+    }
     case 'warn': {
       if (!canActor(a, WARN_RIGHTS.warn)) return DENIED;
       const reason = reasonOf(b.reason);

@@ -3,6 +3,7 @@ import { loadConfig } from '../core/config';
 import { db, type Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { world } from '../core/world';
+import { anyErasurePending, ERASURE_CONNECT_TEXT } from '../admin/privacy';
 import { maintenanceConnectVerdict } from '../ops/maintenance';
 import { accountDiscordId, evaluateBan, findAccountByLicense, findAccountsByDiscord, isDiscordId, steamBanVerdict } from './accounts';
 import { announceDiscordAuth } from './discord-guild';
@@ -84,6 +85,8 @@ export async function connectionVerdict(q: Queryable, identifiers: readonly stri
   // 13.12.2026 („Steam-ID binden“, Steam freiwillig): Bann gilt auch über die Steam-ID; ohne Steam keine Prüfung
   const steamBan = await steamBanVerdict(q, ids.steam);
   if (steamBan.banned) return steamBan.reason;
+  // PRIVACY 18.12.2026: offener Löschauftrag – bis zur Ausführung beim nächsten Start nicht mehr einloggen
+  if (await anyErasurePending(q, [account?.id ?? 0, ...sameDiscord.map((a) => a.id)])) return ERASURE_CONNECT_TEXT;
   if (account) {
     const bound = accountDiscordId(account);
     if (bound && bound !== discord) return AUTH_TEXT.discordMismatch;

@@ -107,6 +107,9 @@ const HANDLERS: Record<string, Handler> = {
   '/acp/manage/players': async (a, b) => out(await manage.searchPlayers(a, b.search)),
   '/acp/manage/player': async (a, b) => out(await manage.playerDetail(a, Number(b.id) || 0)),
   '/acp/manage/player/action': async (a, b) => out(await manage.playerAction(a, b)),
+  // PRIVACY 18.12.2026: Datenauskunft (JSON) und Vorschau des Löschauftrags
+  '/acp/manage/player/export': async (a, b) => out(await manage.privacyExport(a, Number(b.id) || 0)),
+  '/acp/manage/player/erase-plan': async (a, b) => out(await manage.privacyPlan(a, Number(b.id) || 0)),
   '/acp/manage/businesses': async (a, b) => out(await manage.businessList(a, b.search)),
   '/acp/manage/business': async (a, b) => out(await manage.businessDetail(a, Number(b.id) || 0)),
   '/acp/manage/business/action': async (a, b) => out(await manage.businessAction(a, b)),

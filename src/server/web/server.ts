@@ -197,7 +197,7 @@ export function createWebHandler(d: WebDeps): (req: IncomingMessage, res: Server
       // Liste; die Brücke im Spielserver prüft Rechte und Werte. Der Account kommt immer aus der Sitzung.
       const GETS: Record<string, string> = { me: 'me', settings: 'settings', ranks: 'ranks', rights: 'rights', team: 'team', balance: 'balance', ac: 'ac', 'ac/case': 'ac/case', 'ac/stats': 'ac/stats', log: 'log', 'ucp/live': 'ucp/live', 'ucp/referral': 'ucp/referral',
         // ACPEDIT 18.12.2026: Verwaltung
-        'verwaltung/spieler': 'manage/players', 'verwaltung/spieler/detail': 'manage/player', 'verwaltung/business': 'manage/businesses', 'verwaltung/business/detail': 'manage/business',
+        'verwaltung/spieler': 'manage/players', 'verwaltung/spieler/detail': 'manage/player', 'verwaltung/spieler/datenauskunft': 'manage/player/export', 'verwaltung/spieler/loeschung': 'manage/player/erase-plan', 'verwaltung/business': 'manage/businesses', 'verwaltung/business/detail': 'manage/business',
         'verwaltung/fahrzeuge': 'manage/vehicles', 'verwaltung/fraktionen': 'manage/fractions', 'verwaltung/fraktionen/detail': 'manage/fraction' };
       const POSTS: Record<string, string> = {
         settings: 'settings/set',

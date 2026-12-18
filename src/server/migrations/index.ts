@@ -78,6 +78,7 @@ import { ADMIN_LADDER_MIGRATIONS } from './v121-admin-ladder';
 import { WEB_SESSION_MIGRATIONS } from './v122-web-session';
 import { REFERRAL_MIGRATIONS } from './v123-referral';
 import { ALPHA_REWARD_MIGRATIONS } from './v124-alpha-reward';
+import { PRIVACY_MIGRATIONS } from './v125-privacy';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1078,4 +1079,5 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...WEB_SESSION_MIGRATIONS,
   ...REFERRAL_MIGRATIONS,
   ...ALPHA_REWARD_MIGRATIONS,
+  ...PRIVACY_MIGRATIONS,
 ];

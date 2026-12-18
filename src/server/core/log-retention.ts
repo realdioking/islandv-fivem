@@ -2,6 +2,7 @@ import { lastBackupTime } from './backup';
 import { db, type Queryable } from './db';
 import { createLogger } from './logger';
 import { defineSetting } from './server-settings';
+import { runContentRetention } from './content-retention';
 import { after } from './timers';
 
 /**
@@ -246,6 +247,12 @@ export function registerLogRetention(): void {
         await runLogRetention();
       } catch (e) {
         log.error('Log-Aufräumen fehlgeschlagen', e);
+      }
+      // PRIVACY 18.12.2026: Inhalts-Fristen (Chats, IslaPic, Anzeigen, Tickets) im selben Lauf
+      try {
+        await runContentRetention();
+      } catch (e) {
+        log.error('Inhalte aufräumen fehlgeschlagen', e);
       } finally {
         schedule();
       }

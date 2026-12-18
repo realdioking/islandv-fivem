@@ -16,7 +16,7 @@ export interface SettingsArea {
 }
 
 export const SETTINGS_AREAS: readonly SettingsArea[] = [
-  { name: 'Server & Betrieb', icon: 'fa-server', categories: ['Server', 'Discord', 'Adminränge', 'Betrieb', 'Monitoring', 'Logs', 'Testserver', 'Oberfläche', 'Chat', 'Moderation', 'Bilder-Upload'] },
+  { name: 'Server & Betrieb', icon: 'fa-server', categories: ['Server', 'Discord', 'Adminränge', 'Betrieb', 'Monitoring', 'Logs', 'Datenschutz', 'Testserver', 'Oberfläche', 'Chat', 'Moderation', 'Bilder-Upload'] },
   { name: 'Spieler & Charakter', icon: 'fa-user', categories: ['Charakter', 'Einsteiger', 'Spieler werben Spieler', 'Ziele', 'Aussehen', 'Tod', 'Inventar', 'Ehe & Scheidung'] },
   {
     name: 'Fraktionen & Staat',
