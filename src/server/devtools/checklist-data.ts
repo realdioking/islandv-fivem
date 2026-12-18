@@ -6557,13 +6557,13 @@ export const CHECKLIST_DATA: ChecklistData = {
      "title": "",
      "items": [
       {
-       "id": "1qwaj6b",
-       "text": "11:30 bzw. 01:30: rote Ankündigung „Der Server wird um 12:00 Uhr neu gestartet (in 30 Minuten)“",
+       "id": "130mwjy",
+       "text": "Vor 11:55 bzw. 01:55 keine Ankündigung",
        "done": false
       },
       {
-       "id": "945dz2",
-       "text": "11:55 bzw. 01:55: rote Erinnerung „in 5 Minuten (12:00 Uhr)“, danach jede Minute Hinweis; Neustart um 12:00/02:00",
+       "id": "iyzkma",
+       "text": "11:55 bzw. 01:55: rote Ankündigung „in 5 Minuten (12:00 Uhr)“, danach jede Minute rot (4, 3, 2, 1 Minute); Neustart um 12:00/02:00",
        "done": false
       },
       {
@@ -6577,8 +6577,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1wxworl",
-       "text": "/settings → Server: erste Ankündigung und Vorwarnzeit ändern wirkt beim nächsten Mal",
+       "id": "y4edm5",
+       "text": "/settings → Server: Vorwarnzeit ändern wirkt beim nächsten Mal",
        "done": false
       }
      ]

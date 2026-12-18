@@ -24,8 +24,7 @@ const CATEGORY = 'Server';
 export const RESTART_SETTINGS = {
   firstHour: defineSetting({ key: 'restart.firstHour', label: 'Automatischer Neustart 1: Stunde', category: CATEGORY, type: 'int', default: 12, min: 0, max: 23, hint: 'Serverzeit, jeweils zur vollen Stunde' }),
   secondHour: defineSetting({ key: 'restart.secondHour', label: 'Automatischer Neustart 2: Stunde', category: CATEGORY, type: 'int', default: 2, min: 0, max: 23, hint: 'Serverzeit; ein Neustart in dieser Stunde setzt den Tagesbonus zurück' }),
-  countdownMinutes: defineSetting({ key: 'restart.autoCountdownMinutes', label: 'Automatischer Neustart: Vorwarnzeit (Minuten)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 30, hint: 'Erinnerung (rote Ankündigung) und Countdown so viele Minuten vor der vollen Stunde' }),
-  announceMinutes: defineSetting({ key: 'restart.autoAnnounceMinutes', label: 'Automatischer Neustart: erste Ankündigung (Minuten vorher)', category: CATEGORY, type: 'int', default: 30, min: 0, max: 180, hint: 'Rote Ankündigung an alle; 0 = keine (nur die Erinnerung zur Vorwarnzeit)' }),
+  countdownMinutes: defineSetting({ key: 'restart.autoCountdownMinutes', label: 'Automatischer Neustart: Vorwarnzeit (Minuten)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 30, hint: 'Rote Ankündigung so viele Minuten vor der vollen Stunde, danach jede Minute' }),
 };
 
 /** RESTART2 18.12.2026 (Betreiber: „neustart soll mit announce angekündigt werden in rot“): Farbe der Ankündigungen */
@@ -153,7 +152,8 @@ export function scheduleRestart(minutes: number, quit: () => void = () => Execut
       }, 5000);
       return;
     }
-    for (const p of players.all()) notify(p, 'DeepPink', 'Restart', `Der Server wird in ${timer} Minuten neugestartet!`, 15);
+    // RESTART2: jede Minute bis zum Neustart rot ankündigen (Betreiber: „ab da jede weitere minute bis zum neustart“)
+    announceAll('Serverneustart', `Der Server wird in ${timer} Minute${timer === 1 ? '' : 'n'} (${restartClock(timer)} Uhr) neu gestartet.`, RESTART_ANNOUNCE_COLOR, 15);
     handle = setTimeout(() => void tick(), 60_000);
   };
   handle = setTimeout(() => void tick(), 60_000);
@@ -181,7 +181,7 @@ export function restartPending(id: number): boolean {
  * SaveThreads.checkRestart: alle 55 s. RESTART2 18.12.2026 (Betreiber: „der server soll 02:00 Uhr und 12:00 Uhr
  * neugestartet werden, 5min vor dem neustart soll nochmal erinnert werden“): Neustart jetzt GENAU zur vollen Stunde –
  * der Countdown (Vorwarnzeit, Standard 5 min) beginnt entsprechend vorher (bisher begann er um 12:00 → Neustart 12:05).
- * Vorher eine erste rote Ankündigung (Standard 30 min vorher), zur Vorwarnzeit die Erinnerung (scheduleRestart).
+ * Zur Vorwarnzeit rote Ankündigung, danach jede Minute (scheduleRestart) – keine frühere Ankündigung (Betreiberwunsch).
  * Abschaltbar mit set islandv_autorestart false (z. B. lokaler Testserver ohne txAdmin, der nach dem Beenden nicht neu startet).
  * Wie im Bestand schalten sich dabei die Lichtgruppen gestaffelt ab (LightControl.setAllLightsDelayed(true, 15250)).
  */
@@ -194,16 +194,11 @@ export function registerAutoRestart(now: () => Date = () => new Date()): ReturnT
 /** Ein Prüfschritt (für Tests getrennt): `done` merkt erledigte Ankündigungen/Starts je Tag und Stunde */
 export function autoRestartTick(d: Date, done: Set<string>): void {
   const countdown = RESTART_SETTINGS.countdownMinutes.get();
-  const first = RESTART_SETTINGS.announceMinutes.get();
   const hours = [...new Set([RESTART_SETTINGS.firstHour.get(), RESTART_SETTINGS.secondHour.get()])];
   for (const hour of hours) {
     const left = minutesUntilHour(hour, d);
     const target = new Date(d.getTime() + left * 60_000);
     const key = `${target.getFullYear()}-${target.getMonth()}-${target.getDate()}-${hour}`;
-    if (first > countdown && left === first && !done.has(key + ':a')) {
-      done.add(key + ':a');
-      announceAll('Serverneustart', `Der Server wird um ${pad2(hour)}:00 Uhr neu gestartet (in ${first} Minuten).`, RESTART_ANNOUNCE_COLOR, 20);
-    }
     if (left === countdown && !restartModeFlag && !done.has(key + ':r')) {
       done.add(key + ':r');
       restartModeFlag = true;
