@@ -176,6 +176,60 @@ Befehle: `sudo systemctl restart islandv-discord-bot`, `systemctl status islandv
 Code 78 (Token ungültig, IDs fehlen), startet systemd ihn nicht neu – Ursache steht im Journal. Der Dienst darf nur
 einmal laufen (nicht zusätzlich auf einem zweiten Server mit demselben Token).
 
+## Offizieller Server und Testserver (STABLE/TESTSERVER 18.12.2026)
+
+| | Offizieller Server | Testserver |
+|---|---|---|
+| Daten | `~/fivem/data`, txAdmin (`fivem.service`), Port 30120 | `~/fivem-test/data`, `fivem-test.service` (ohne txAdmin), Port 30130 |
+| Stand | `~/fivem/stable` – nur nach Freigabe (`promote.sh`) | `~/fivem/live` – jeder Push automatisch, mit Auto-Neustart |
+| Datenbank | `islandv_fivem` | `islandv_test`, jede Nacht 06:30 aus dem neuesten Live-Backup |
+| Discord-Bot, Website | laufen aus `~/fivem/stable` | – |
+
+Ablauf einer Änderung: Push → Testserver baut und startet neu → dort prüfen → freigeben:
+```
+bash ~/fivem/repo/deploy/server/promote.sh            # Testserver-Stand freigeben (Bot/Website starten selbst neu)
+bash ~/fivem/repo/deploy/server/promote.sh --status   # was läuft wo
+bash ~/fivem/repo/deploy/server/promote.sh --rollback # zurück auf den vorherigen freigegebenen Stand
+```
+Danach den offiziellen Server in txAdmin neu starten. Neue Migrationen laufen so zuerst auf der Test-DB mit echten Daten.
+
+Testserver einrichten (einmalig): `bash ~/fivem/repo/deploy/server/test/setup.sh`. Befehle:
+`sudo systemctl restart fivem-test`, `journalctl -u fivem-test -f`, Datenbank sofort neu laden:
+`sudo systemctl start islandv-test-restore`. Der Testserver ist nicht in der Serverliste (Verbinden per F8:
+`connect <IP>:30130`) und bekommt keine Webhooks. Er hat weniger CPU-Gewicht und höchstens 1,6 GB RAM, damit der
+offizielle Server Vorrang hat. Sagt der Testserver „Lizenzschlüssel ungültig“, im Cfx-Portal einen zweiten Schlüssel
+anlegen und in `~/fivem-test/data/secrets.cfg` als `sv_licenseKey` eintragen.
+
+Für den offiziellen Server in `~/fivem/data/server.cfg` (Betreiber): `islandv_testserver false`,
+`islandv_quicktest false`, `islandv_debug false`, `voice_debugMode 0` – Testwerkzeuge (/checkliste, Update-Hinweis,
+Auto-Neustart) gibt es dann nur noch auf dem Testserver.
+
+## Wipe vor dem Release (WIPE 18.12.2026)
+
+`deploy/server/wipe/wipe.sh` löscht alle Charaktere und ihren Besitz (Geld, Inventare, Fahrzeuge, Häuser- und
+Lagerbesitz, Firmen, Fraktionsmitgliedschaften, Fraktionskasse/-lager, Gebiete, Handy/Social, Spieler-Logs). Accounts,
+Teamränge, Bans, Verwarnungen, Werbe-Codes und die Alpha-Teilnahme bleiben, ebenso Welt und Einstellungen.
+Fraktionsfahrzeuge bleiben als Fuhrpark. Startpaket und Login-Bonus gibt es danach erneut.
+```
+bash ~/fivem/repo/deploy/server/wipe/wipe.sh islandv_test             # Probelauf (zählt nur)
+bash ~/fivem/repo/deploy/server/wipe/wipe.sh islandv_test --execute   # auf der Test-DB ausprobieren
+```
+Auf `islandv_fivem` nur am Release-Tag mit ausdrücklichem OK: Wartungsmodus, Server stoppen, frisches Backup
+(höchstens 30 min alt), `--execute` mit Eingabe des Datenbanknamens. Alles läuft in einer Transaktion.
+
+## Backups außer Haus (OFFSITE 18.12.2026)
+
+Jede Nacht 04:30 verschlüsselt (rclone crypt) zu OVH Object Storage in einem anderen Rechenzentrum: neuester Dump
+(30 Tage, Monatskopie 400 Tage), Konfiguration samt secrets.cfg und txAdmin (90 Tage), sonntags die Assets.
+1. OVH-Kundencenter → Public Cloud → Object Storage: Bucket anlegen (andere Region als der VPS), S3-Benutzer mit
+   Access/Secret Key anlegen.
+2. Im SSH-Terminal selbst ausführen (Zugangsdaten nur dort eintippen):
+   `bash ~/fivem/repo/deploy/server/offsite-backup-setup.sh` – zeigt einmal die beiden Crypt-Passwörter:
+   **in den Passwortmanager**, ohne sie lässt sich nichts wiederherstellen.
+3. Prüfen: `cat ~/fivem/.offsite-status`, `journalctl -u islandv-offsite-backup -n 30 --no-pager`.
+Wiederherstellen (z. B. neuer VPS): rclone mit derselben rclone.conf einrichten, dann
+`rclone copy islandv-crypt:db/daily/<datei> .` bzw. `config/`, `assets/`.
+
 ## Website (Webhost, WEBHOST 18.12.2026)
 
 Die Website (Startseite, Regelwerk, Team, UCP, ACP) läuft als eigener Dienst `islandv-web` auf 127.0.0.1:8090 und wird

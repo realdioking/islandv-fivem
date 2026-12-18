@@ -1,0 +1,12 @@
+# OFFSITE 18.12.2026: verschlüsselte Kopie außer Haus (deploy/server/offsite-backup.sh)
+[Unit]
+Description=IslandV Backup außer Haus
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/bin/bash /home/ubuntu/fivem/repo/deploy/server/offsite-backup.sh
+Nice=10
+IOSchedulingClass=idle

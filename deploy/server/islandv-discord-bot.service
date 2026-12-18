@@ -9,7 +9,7 @@ Wants=network-online.target
 [Service]
 User=ubuntu
 WorkingDirectory=/home/ubuntu/fivem/data
-ExecStart=/usr/bin/env node "/home/ubuntu/fivem/live/[islandv]/islandv/dist/discord-bot.js"
+ExecStart=/usr/bin/env node "/home/ubuntu/fivem/stable/[islandv]/islandv/dist/discord-bot.js"
 Restart=always
 RestartSec=5
 # 78 = Konfigurationsfehler (Token ungültig, IDs fehlen): nicht endlos neu starten, siehe journalctl -u islandv-discord-bot

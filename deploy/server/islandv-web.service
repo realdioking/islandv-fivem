@@ -9,7 +9,7 @@ Wants=network-online.target
 [Service]
 User=ubuntu
 WorkingDirectory=/home/ubuntu/fivem/data
-ExecStart=/usr/bin/env node "/home/ubuntu/fivem/live/[islandv]/islandv/dist/web.js" --cfg /home/ubuntu/fivem/data/server.cfg
+ExecStart=/usr/bin/env node "/home/ubuntu/fivem/stable/[islandv]/islandv/dist/web.js" --cfg /home/ubuntu/fivem/data/server.cfg
 Restart=always
 RestartSec=5
 # 78 = Konfigurationsfehler (cfg nicht lesbar): nicht endlos neu starten, siehe journalctl -u islandv-web

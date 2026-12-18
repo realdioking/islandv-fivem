@@ -1,0 +1,23 @@
+# TESTSERVER 18.12.2026: dauerhafter Testserver neben dem offiziellen Server (gleicher VPS, eigener Port 30130).
+# Läuft ohne txAdmin direkt unter systemd: beendet sich der Server (Auto-Neustart nach Update, /restart), startet systemd
+# ihn sofort neu. Nutzt immer den neuesten Stand aus ~/fivem/live (update.sh) und die Datenbank islandv_test, die jede
+# Nacht aus dem neuesten Backup des offiziellen Servers neu geladen wird (islandv-test-restore.timer).
+# Ressourcen: niedrigere CPU-Gewichtung und Speicherobergrenze, damit der offizielle Server Vorrang hat.
+[Unit]
+Description=IslandV Testserver (FXServer ohne txAdmin)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/fivem-test/data
+ExecStart=/home/ubuntu/fivem/server/run.sh +exec server.cfg
+Restart=always
+RestartSec=10
+CPUWeight=20
+Nice=5
+MemoryMax=1600M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

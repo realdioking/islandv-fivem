@@ -1,10 +1,10 @@
-# DISCORDBOT 17.12.2026: nach jedem erfolgreichen Update (update.sh schreibt ~/fivem/live/.deployed-commit) den Bot
+# DISCORDBOT 17.12.2026 (STABLE 18.12.2026: folgt der Freigabe promote.sh, ~/fivem/stable/.deployed-commit): den Bot
 # mit dem neuen Stand neu starten – Unterbrechung nur wenige Sekunden.
 [Unit]
 Description=IslandV Discord-Bot nach Update neu starten
 
 [Path]
-PathChanged=/home/ubuntu/fivem/live/.deployed-commit
+PathChanged=/home/ubuntu/fivem/stable/.deployed-commit
 
 [Install]
 WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# TESTSERVER 18.12.2026: Test-Datenbank aus dem neuesten Backup des offiziellen Servers neu laden (siehe test-db-restore.sh)
+[Unit]
+Description=IslandV Testserver: Datenbank aus Live-Backup neu laden
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /home/ubuntu/fivem/repo/deploy/server/test/test-db-restore.sh

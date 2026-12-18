@@ -1,0 +1,10 @@
+# TESTSERVER 18.12.2026: jede Nacht 06:30 (nach Log-Aufräumen 05:00); von Hand: sudo systemctl start islandv-test-restore
+[Unit]
+Description=IslandV Testserver: Datenbank nächtlich aus Live-Backup neu laden
+
+[Timer]
+OnCalendar=*-*-* 06:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
