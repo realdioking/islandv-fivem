@@ -1379,6 +1379,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] /mute bzw. Team-Mute → durchgestrichenes Mikrofon, beim Team-Mute Restzeit daneben
 - [ ] /settings Design Neu → gleiche Anordnung in neuen Farben
 
+## 105. O'Neil-Ranch und Absturzwrack (18.12.2026)
+
+- [ ] O'Neil-Ranch bei Grapeseed (ca. 2448 / 4973): Wohnhaus, Scheunen und Deko sind da, kein Loch/keine schwebenden Teile
+- [ ] /absturzadmin start maz mehrmals (alle Orte): Wrack und Kiste liegen auf dem Boden, nicht darunter
+- [ ] Spieler, der später dazukommt, sieht das Wrack ebenfalls am Boden
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

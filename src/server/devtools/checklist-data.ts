@@ -6661,6 +6661,31 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "105. O'Neil-Ranch und Absturzwrack (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1ka03kf",
+       "text": "O'Neil-Ranch bei Grapeseed (ca. 2448 / 4973): Wohnhaus, Scheunen und Deko sind da, kein Loch/keine schwebenden Teile",
+       "done": false
+      },
+      {
+       "id": "19kbk18",
+       "text": "/absturzadmin start maz mehrmals (alle Orte): Wrack und Kiste liegen auf dem Boden, nicht darunter",
+       "done": false
+      },
+      {
+       "id": "13phw95",
+       "text": "Spieler, der später dazukommt, sieht das Wrack ebenfalls am Boden",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

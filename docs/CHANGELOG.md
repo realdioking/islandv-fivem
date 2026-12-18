@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 18.12.2026 – O'Neil-Ranch und Absturzwrack am Boden
+
+- Behoben: Die Gebäude der O'Neil-Ranch bei Grapeseed fehlten (FiveM lädt sie nicht von sich aus) – werden jetzt beim Start geladen.
+- Behoben: Das Wrack eines Absturzes konnte unter der Map landen, wenn der Boden höher lag als die hinterlegte Höhe des Absturzortes. Der Client sucht den Boden jetzt von oben und setzt Wrack und Kiste darauf.
+
 ## 18.12.2026 – Klassisches IslandV-HUD über der Minimap
 
 - Geändert: Das HUD sitzt wieder wie im originalen IslandV links über der Minimap, von oben nach unten: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld. Jede Kachel füllt sich von unten: Training in der IslandV-Farbe, Essen und Trinken stufenlos von grün (100 %) über gelb bis rot (0 %), Funk grün bzw. orange.

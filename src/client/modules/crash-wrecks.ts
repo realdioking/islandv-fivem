@@ -16,8 +16,15 @@ function scan(): void {
     if (Math.hypot(x! - px!, y! - py!) > RANGE) continue;
     if (!NetworkHasControlOfEntity(obj)) continue;
     if (!HasCollisionLoadedAroundEntity(obj)) continue;
+    // CRASHGROUND 18.12.2026 (Betreibermeldung „das MAZ ist unter der map gespawnt“): Der Server setzt das Wrack auf eine
+    // ungefähre Höhe. Liegt der Boden höher, steckt das Objekt im Gelände – PlaceObjectOnGroundProperly sucht nur nach
+    // unten und scheitert dann dauerhaft. Darum zuerst den Boden von oben suchen und das Objekt knapp darüber setzen.
+    const [, , oz] = GetEntityCoords(obj, false) as number[];
+    const [found, groundZ] = GetGroundZFor_3dCoord(x!, y!, oz! + 300, false) as unknown as [boolean, number];
+    if (!found) continue; // Boden noch nicht gestreamt – nächster Durchlauf
     FreezeEntityPosition(obj, false);
-    if (!PlaceObjectOnGroundProperly(obj)) continue;
+    SetEntityCoordsNoOffset(obj, x!, y!, groundZ + 1, false, false, false);
+    if (!PlaceObjectOnGroundProperly(obj)) SetEntityCoordsNoOffset(obj, x!, y!, groundZ, false, false, false);
     FreezeEntityPosition(obj, true);
     grounded.add(obj);
   }

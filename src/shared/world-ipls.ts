@@ -220,6 +220,13 @@ export const JEWELRY_REMOVE: readonly string[] = ['jewel2fake', 'bh1_16_refurb']
 export const JEWELRY_IPLS: readonly string[] = ['post_hiest_unload'];
 
 /** Standard-Fixes, die jeder Client beim Start anwendet (client/modules/places.ts applyWorldIplFixes). */
+/**
+ * ONEILFARM 18.12.2026 (Betreibermeldung: „O'Neil-Farm wird nicht angezeigt also gebäude fehlt“): Die O'Neil-Ranch bei
+ * Grapeseed (2447,9 / 4973,4 / 47,7) lädt FiveM nicht von sich aus. Namen und Reihenfolge belegt aus bob74_ipl
+ * gtav/base.lua (Block „Grapeseed's farm“, dort nur RequestIpl, kein RemoveIpl).
+ */
+export const ONEIL_FARM_IPLS: readonly string[] = ['farm', 'farmint', 'farm_lod', 'farm_props', 'des_farmhouse'];
+
 export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
   { label: 'FIB HQ Lobby (Erdgeschoss)', remove: ['FIBlobbyfake'], request: ['FIBlobby'] },
   // 13.12.2026: Hang und Anwesen Tongva Estate (ehem. Devin Weston) – ingame bestätigt
@@ -231,4 +238,6 @@ export const WORLD_IPL_FIXES: readonly WorldIplFix[] = [
   { label: 'Premium Deluxe Motorsport (Autohaus)', remove: [], request: PDM_IPLS, entitySets: PDM_ENTITY_SETS },
   // JUWELIER 16.12.2026 / JUWELIER2: Vangelico – Attrappe + Bauzaun raus, Interior rein, ingame noch zu prüfen
   { label: 'Vangelico (Juwelier)', remove: JEWELRY_REMOVE, request: JEWELRY_IPLS },
+  // ONEILFARM 18.12.2026: O'Neil-Ranch Grapeseed, ingame noch zu prüfen
+  { label: "O'Neil-Ranch (Grapeseed)", remove: [], request: ONEIL_FARM_IPLS },
 ];
