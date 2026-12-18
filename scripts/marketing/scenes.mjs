@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const OUT_DIR = resolve(import.meta.dirname, '..', '..', 'docs', 'marketing', 'kampagne', 'sneakpeeks');
-const UI = 'http://localhost:5173/?design=1&theme=new&w=Szene';
+// Design der Spiel-UI: Standard „alt“ (Standard-Design im Spiel); ISLANDV_PEEK_THEME=new für das neue Design
+const THEME = process.env.ISLANDV_PEEK_THEME === 'new' ? 'new' : 'old';
+const UI = `http://localhost:5173/?design=1&theme=${THEME}&w=Szene`;
 const WEB = 'http://localhost:8090';
 
 const wait = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;

@@ -3,7 +3,7 @@
 Stand 18.12.2026. Jede Woche erscheinen drei Posts **gleichzeitig** (z. B. jeden Freitag um 18:00):
 
 1. **Changelog** in #changelog: ein Themenpaket mit echten Funktionen des Servers.
-2. **Sneak Peek** in #sneak-peek: als **Bild** posten (fertige PNGs in [sneakpeeks/](sneakpeeks/), 1920×1080, aus den echten Spieloberflächen), dazu nur die kurze Bildunterschrift. Neu erzeugen: `node --experimental-websocket scripts/marketing/shoot.mjs` (UI-Vorschau und Website müssen lokal laufen).
+2. **Sneak Peek** in #sneak-peek: als **Bild** posten (fertige PNGs in [sneakpeeks/](sneakpeeks/), 1920×1080, aus den echten Spieloberflächen im alten Design), dazu nur die kurze Bildunterschrift. Neu erzeugen: `node --experimental-websocket scripts/marketing/shoot.mjs` (UI-Vorschau und Website müssen lokal laufen).
 3. **Ankündigung** in #ankündigungen. Die Themen wechseln sich ab: Release-Countdown, Belohnungen, Teamsuche, Fraktionssuche.
 
 Alle Texte stehen in Code-Blöcken zum Kopieren. Jede Nachricht hat höchstens 2.000 Zeichen (Discord-Grenze).

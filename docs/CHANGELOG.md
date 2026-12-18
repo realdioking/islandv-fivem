@@ -18,6 +18,7 @@
   - sonntags die Assets
   - Einrichtung durch den Betreiber: `offsite-backup-setup.sh`
 - Neu: Sneak-Peek-Bilder für die Release-Kampagne (`docs/marketing/kampagne/sneakpeeks/`, 8 PNGs in 1920×1080) aus den echten Spieloberflächen.
+  - Im alten Design (Standard im Spiel); das neue Design gibt es mit `ISLANDV_PEEK_THEME=new`.
   - Neu erzeugen mit `scripts/marketing/shoot.mjs` (unsichtbarer Edge, keine neue Abhängigkeit).
   - In den Wochenplänen steht jetzt das Bild statt einer Aufnahme-Anleitung.
 - Neu: Impressum und Datenschutzerklärung für den Discord-Channel #impressum-datenschutz (`docs/legal/impressum-datenschutz.md`). Sie beruhen auf einer Bestandsaufnahme dessen, was der Server tatsächlich speichert. Name und Anschrift trägt der Betreiber ein.
