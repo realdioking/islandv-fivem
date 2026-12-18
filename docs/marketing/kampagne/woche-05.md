@@ -73,15 +73,15 @@ Du brauchst jemanden für einen Job? Aufträge unter Decknamen – die Belohnung
 
 **Bild (anhängen):** [sneakpeeks/woche-05-2-auftragsbrett.png](sneakpeeks/woche-05-2-auftragsbrett.png)
 
-### 3/3 – Die Beute ist im Kofferraum
+### 3/3 – Ab zum Hehler
 
 ```
-# 👀 Sneak Peek #5.3 – Die Beute ist im Kofferraum
+# 👀 Sneak Peek #5.3 – Ab zum Hehler
 
-Die Nacht war erfolgreich. Uhren und Schmuck gehen zum Hehler, das Schwarzgeld muss erst noch sauber werden …
+Die Nacht war erfolgreich. Uhren und Schmuck kauft der Hehler – aber nur bis zu seinem Tageslimit. Und wer weiß, ob das FIB nicht schon zuschaut …
 ```
 
-**Bild (anhängen):** [sneakpeeks/woche-05-3-untergrund.png](sneakpeeks/woche-05-3-untergrund.png)
+**Bild (anhängen):** [sneakpeeks/woche-05-3-hehler.png](sneakpeeks/woche-05-3-hehler.png)
 
 Wenn ihr ingame ein Wrack bei Abenddämmerung aufnehmt, kann das Video Bild 1 ersetzen oder ergänzen.
 

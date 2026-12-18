@@ -54,7 +54,11 @@ const INVENTORY = (() => {
     inventoryItems: bag, maxInventoryWeight: 25,
     trunk: true, trunkItems: trunk, trunkMaxWeight: 60,
     money: 2500, type: -1, ownInventory: true, accID: -1,
-    slotLayouts: { inventory: { limit: 24, quick: 3, quickFrom: 4, columns: 4, stacks: bag.map((it, i) => [slots[i], it.id, it.amount]) } },
+    slotLayouts: {
+      inventory: { limit: 24, quick: 3, quickFrom: 4, columns: 4, stacks: bag.map((it, i) => [slots[i], it.id, it.amount]) },
+      // 18.12.2026 (Betreiber: „das fahrzeug inventory keine slots?“): Kofferraum ebenfalls als Slot-Raster
+      trunk: { limit: 24, quick: 0, quickFrom: 0, columns: 4, stacks: trunk.map((it, i) => [[0, 1, 2, 4, 5][i], it.id, it.amount]) },
+    },
   };
 })();
 
@@ -249,32 +253,20 @@ const CONTRACTS = {
   posted: [], taken: [],
 };
 
-/** Woche 5: Beute im Kofferraum (Wertsachen für den Hehler, Schwarzgeld für den Geldwäscher) */
-const LOOT = (() => {
-  const bag = [
-    item(1, 'tools/lockpick.svg', 'Dietrich', 3, 0.1),
-    item(2, 'tools/crowbar.svg', 'Brecheisen', 1, 2),
-    item(3, 'tools/hackingtool.svg', 'Hackingtool', 1, 0.5),
-    item(4, 'consumable/medicKit.svg', 'Verbandskasten', 1, 1),
-    item(5, 'consumable/armor.svg', 'Schutzweste', 1, 3),
-    item(6, 'drink/water.svg', 'Wasser', 2),
-  ];
-  const trunk = [
-    item(11, 'other/dirtymoney.svg', 'Schwarzgeld', 48, 0.01),
-    item(12, 'valuables/luxurywatch.svg', 'Luxusuhr', 2, 0.15),
-    item(13, 'valuables/watch.svg', 'Armbanduhr', 5, 0.1),
-    item(14, 'valuables/necklace.svg', 'Halskette', 4, 0.05),
-    item(15, 'valuables/ring.svg', 'Ring', 7, 0.02),
-    item(16, 'case/chest.svg', 'Werkzeugkiste', 1, 8),
-  ];
-  const slots = [0, 1, 2, 4, 5, 6];
-  return {
-    inventoryItems: bag, maxInventoryWeight: 25,
-    trunk: true, trunkItems: trunk, trunkMaxWeight: 60,
-    money: 820, type: -1, ownInventory: true, accID: -1,
-    slotLayouts: { inventory: { limit: 24, quick: 3, quickFrom: 4, columns: 4, stacks: bag.map((it, i) => [slots[i], it.id, it.amount]) } },
-  };
-})();
+/** Woche 5: Hehler-Menü (crime/fence.ts fenceMenu mit Standardpreisen und -Tageslimit) – 18.12.2026 statt zweitem Inventar-Bild */
+const FENCE_MENU = {
+  windowTitle: 'Hehler',
+  options: [
+    { id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' },
+    { id: 1, title: 'Halskette verkaufen', description: '800 $ je Stück · du hast 4', function: 'x' },
+    { id: 2, title: 'Ring verkaufen', description: '550 $ je Stück · du hast 7', function: 'x' },
+    { id: 3, title: 'Armbanduhr verkaufen', description: '650 $ je Stück · du hast 5', function: 'x' },
+    { id: 4, title: 'Luxusuhr verkaufen', description: '2.500 $ je Stück · du hast 2', function: 'x' },
+    { id: 5, title: 'Goldbarren verkaufen', description: '6.000 $ je Stück · du hast 0', function: 'x' },
+    { id: 6, title: 'Wertpapiere verkaufen', description: '6.800 $ je Stück · du hast 0', function: 'x' },
+    { id: 7, title: 'Tageslimit', description: 'Heute nehme ich dir noch Ware für 25.000 $ ab.', function: 'x' },
+  ],
+};
 
 /** Woche 6: Staatslotterie (economy/lottery.ts lotteryInfo, Standardwerte) */
 const LOTTERY = {
@@ -449,9 +441,13 @@ export const SCENES = [
       s.setData('data', ${JSON.stringify(JSON.stringify(CONTRACTS))}); ${wait(300)}`),
   },
   {
-    week: 5, part: 3, name: 'untergrund', title: 'Die Beute ist im Kofferraum', subtitle: 'Schmuck und Uhren für den Hehler, Schwarzgeld für den Geldwäscher',
+    week: 5, part: 3, name: 'hehler', title: 'Ab zum Hehler', subtitle: 'Schmuck und Uhren gegen Bargeld – mit Tageslimit und Risiko',
     url: UI,
-    setup: `${HIDE_HUD} ${showWindow('Inventory', LOOT)}`,
+    setup: `${HIDE_HUD} ${showWindow('NativeUI', FENCE_MENU)}
+      const st = document.createElement('style');
+      st.textContent = '.native_bg{top:50%!important;right:auto!important;left:50%!important;transform:translate(-50%,-50%) scale(1.7)!important}';
+      document.head.appendChild(st); ${FIND}
+      const n = find(window.components.Windows, 'NativeUI'); n.selected = 4; n.selectedID = 4; ${wait(300)}`,
   },
   {
     week: 6, part: 1, name: 'rennen', title: 'Rundenzeit läuft', subtitle: 'Zeitfahren mit Checkpoints, Saison-Wertung und Bestenliste',

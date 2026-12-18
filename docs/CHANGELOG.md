@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Sneak Peeks Inventar
+
+- Behoben: Sneak Peek #2.1 (Inventar) zeigt den Kofferraum jetzt wie im Spiel mit Slot-Raster.
+- Geändert: Sneak Peek #5.3 war ein zweites Inventar-Bild und zeigt jetzt das Hehler-Menü (woche-05-3-hehler.png); Collage in Woche 8 neu erzeugt.
+
 ## 18.12.2026 – Automatischer Neustart pünktlich um 02:00 und 12:00
 
 - Geändert: Der automatische Neustart passiert jetzt genau um 02:00 und 12:00 Uhr (bisher begann der 5-Minuten-Countdown erst zur vollen Stunde, Neustart also 02:05/12:05).
