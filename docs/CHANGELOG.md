@@ -4,7 +4,7 @@
 
 - Neu: Server-Icon für die FiveM-Serverliste (deploy/server/islandv_icon.png, 96 × 96) und fertige Angaben für Name, Beschreibung, Tags und Sprache (deploy/server/README.md, Abschnitt „Serverliste“).
 - Neu: Discord-Rolle „Alpha-Tester“ im Haupt-Discord angelegt.
-- Geändert: Rollen-Abgleich Spiel → Discord kurz scharf geschaltet und wieder auf Probelauf gestellt. Grund: Bei zwei Accounts wurde der Teamrang während des Laufs außerhalb des Spiels auf 0 gesetzt, der Bot hat daraufhin ihre Teamrollen entzogen und einen aus dem Team-Discord entfernt. Im Fraktions-Discord fehlen dem Bot Rechte (Rolle des Bots muss über den Fraktionsrollen stehen).
+- Geändert: Rollen-Abgleich Spiel → Discord ist scharf geschaltet (Betreiber-Freigabe). Die Rangänderung bei zwei Accounts während des ersten Laufs war gewollt; der Bot hat ihre Teamrollen richtig entzogen. Im Team- und Fraktions-Discord muss die Rolle des Bots über den Team- und Fraktionsrollen stehen, sonst kann er dort keine Rollen vergeben.
 
 ## 18.12.2026 – GTA-V-Karte, Streifen-Übersicht live, ein Dollarzeichen
 
