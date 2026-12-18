@@ -8,15 +8,16 @@
 
 ## 🌐 Unsere Website
 • Startseite mit Serverstatus, Features, Rollen und FAQ
-• **Regelwerk** in vier Kategorien – Allgemein, Discord, Ingame, Fraktionen – mit Suche und Regelnummern
+• **Regelwerk** in vier Kategorien – Allgemein, Discord, Ingame, Fraktionen – mit Suche und Paragraphen (§ 1.1 …)
 • **Unser Team** mit allen Rängen in ihrer Teamfarbe
 • Feiertags-Designs für Halloween, Weihnachten und Ostern
 
 ## 👤 User Control Panel (UCP)
 • Einloggen mit **Discord** – du bleibst angemeldet, bis du dich abmeldest
+• Oben rechts dein **Profilbild** mit Menü: direkt ins UCP (und fürs Team ins ACP)
 • Pro Charakter: **Visum mit Fortschritt** und „noch X Paydays bis zum nächsten Visum“
 • **Payday-Countdown** live, solange du online bist
-• **Letzter Standort** auf einer Karte von San Andreas
+• **Letzter Standort** auf der GTA-Karte
 • Geld, Lizenzen, Job, Firma, Fahrzeuge mit Kilometerstand, Häuser
 • Deine Verwarnungen – transparent mit Datum und Grund
 • **Freunde werben:** dein Code und deine Belohnungen

@@ -51,7 +51,7 @@ Diese Zahlen kommen in mehreren Posts vor. Bitte überall einheitlich halten:
   Fahrzeugen. Inhalt und Code legt ihr im Laptop an (GIFTS).
 - **Alpha-Belohnung** (beschlossen 18.12.2026): 10.000 $ + 1.000 $ je Spieltag in der Alpha, höchstens 14 Tage
   (= 24.000 $), einmal beim ersten Spawn nach dem Wipe, sobald die Alpha-Erfassung aus ist. Dazu die Discord-Rolle
-  „Alpha-Tester“ (Rolle im Haupt-Discord anlegen; vergeben wird sie, sobald der Rollen-Abgleich scharf ist).
+  „Alpha-Tester“ (im Haupt-Discord angelegt am 18.12.2026; vergeben wird sie, sobald der Rollen-Abgleich scharf ist).
 
 **Ohne Alpha und Wipe** (direkter Release): Streicht die Alpha-Sätze und nehmt stattdessen den Release-Gift-Code
 („Alle, die in der ersten Woche einloggen, bekommen …“).

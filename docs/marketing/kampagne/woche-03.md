@@ -9,7 +9,7 @@
 Handy und Tablet sind beim Öffnen jetzt in deiner Hand zu sehen – und es gibt einiges Neues darauf.
 
 ## 📍 „Wo ist?“
-• Karte mit allen, die ihren Standort mit dir teilen – Spiel-, Satelliten- und Druckansicht
+• Karte von San Andreas mit allen, die ihren Standort mit dir teilen – zoomen, verschieben, Person antippen
 • Teilen nur, wenn **beide** zustimmen
 • Ohne Handy, im Flugmodus oder in Gebäuden: „Kein Signal“
 
