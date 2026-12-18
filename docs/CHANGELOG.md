@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Serverliste und Discord-Abgleich
+
+- Neu: Server-Icon für die FiveM-Serverliste (deploy/server/islandv_icon.png, 96 × 96) und fertige Angaben für Name, Beschreibung, Tags und Sprache (deploy/server/README.md, Abschnitt „Serverliste“).
+- Neu: Discord-Rolle „Alpha-Tester“ im Haupt-Discord angelegt.
+- Geändert: Rollen-Abgleich Spiel → Discord kurz scharf geschaltet und wieder auf Probelauf gestellt. Grund: Bei zwei Accounts wurde der Teamrang während des Laufs außerhalb des Spiels auf 0 gesetzt, der Bot hat daraufhin ihre Teamrollen entzogen und einen aus dem Team-Discord entfernt. Im Fraktions-Discord fehlen dem Bot Rechte (Rolle des Bots muss über den Fraktionsrollen stehen).
+
 ## 18.12.2026 – GTA-V-Karte, Streifen-Übersicht live, ein Dollarzeichen
 
 - Neu: „Wo ist?“ im Handy und die Standortkarte im UCP zeigen jetzt die GTA-V-Karte (vom Betreiber gestellt). Die Positionen sind an Paleto Bay, Sandy-Shores-Flugplatz, Flughafen, Hafen, Vespucci und Chumash ausgerichtet. Das Bild ist klein (452 × 678): Beim starken Hineinzoomen wird es unscharf.

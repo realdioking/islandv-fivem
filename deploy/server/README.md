@@ -204,6 +204,22 @@ Für den offiziellen Server in `~/fivem/data/server.cfg` (Betreiber): `islandv_t
 `islandv_quicktest false`, `islandv_debug false`, `voice_debugMode 0` – Testwerkzeuge (/checkliste, Update-Hinweis,
 Auto-Neustart) gibt es dann nur noch auf dem Testserver.
 
+## Serverliste (öffentliche Angaben, SERVERLIST 18.12.2026)
+
+In `~/fivem/data/server.cfg` des offiziellen Servers (Betreiber), Texte wie docs/marketing/04-serverliste-und-reichweite.md.
+Das Icon (96 × 96, aus web/public/logo-v.png) liegt als `deploy/server/islandv_icon.png` im Repo und muss in `~/fivem/data`:
+```
+sv_hostname "^4IslandV ^7| ^0Deutsches Roleplay ^7| ^4Closed Alpha ^7| ^0Startpaket · Fraktionen · Team gesucht"
+sets sv_projectName "IslandV Roleplay"
+sets sv_projectDesc "Deutsches Roleplay · Closed Alpha · Startpaket für alle · Fraktionen & Team gesucht"
+sets tags "roleplay,deutsch,german,rp,economy,police,gangs,jobs,custom,alpha"
+sets locale "de-DE"
+sets Discord "<Einladungslink wie islandv_discord_invite>"
+load_server_icon islandv_icon.png
+```
+Zum Release „Closed Alpha“ in Name, Beschreibung und Tags ersetzen. Banner (`sets banner_detail`/`banner_connecting`)
+erst mit der Domain (brauchen eine öffentliche Bild-URL).
+
 ## Wipe vor dem Release (WIPE 18.12.2026)
 
 `deploy/server/wipe/wipe.sh` löscht alle Charaktere und ihren Besitz (Geld, Inventare, Fahrzeuge, Häuser- und
