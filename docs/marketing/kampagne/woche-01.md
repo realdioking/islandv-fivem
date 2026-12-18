@@ -57,8 +57,7 @@ Große Farbfelder, Vorschau mit Nummer, Erst- und Zweitfarbe für Haare und Bart
 Was würdet ihr als Erstes anpassen? 👇
 ```
 
-**Aufnahme:** Charakter-Editor im neuen Design. Reiter „Haare“ mit geöffneter Farbauswahl, Charakter von vorne.
-Zweites Bild: dieselbe Ansicht im alten Design (Vergleich).
+**Bild (anhängen):** [sneakpeeks/01-charakter-editor.png](sneakpeeks/01-charakter-editor.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Startschuss
 

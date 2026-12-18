@@ -34,7 +34,7 @@
 ## 🎫 Support
 • Tickets mit Status, Verlauf und Live-Chat im Team-Laptop
 • Das Team sieht sofort, wo du bist und was passiert ist – weniger Rückfragen, schnellere Hilfe
-• Fehler im Spiel werden automatisch und anonym an das Team gemeldet
+• Fehler im Spiel werden automatisch an das Team gemeldet
 
 Nächste Woche: **die letzte Woche vor dem Release.** 🏝️
 ```
@@ -49,8 +49,7 @@ Visum, Payday-Countdown, letzter Standort, Freunde-Code – alles auf einen Blic
 Was fehlt euch noch im UCP? Schreibt's unten rein 👇
 ```
 
-**Aufnahme:** UCP-Screenshot im Browser: Reiter „Charaktere“ mit Visum-Balken, Payday-Countdown und Karte. Mit einem
-Test-Account oder eigenen Werten, keine fremden Daten. Zweites Bild: Team-Seite mit Farben.
+**Bild (anhängen):** [sneakpeeks/07-ucp.png](sneakpeeks/07-ucp.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Release-Datum + alle Belohnungen
 

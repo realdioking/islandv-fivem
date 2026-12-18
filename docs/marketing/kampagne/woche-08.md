@@ -50,8 +50,7 @@ Am **[RELEASE-DATUM]** um **[UHRZEIT] Uhr** geht's los. 🏝️
 In wenigen Tagen ist es so weit.
 ```
 
-**Aufnahme:** Kurzer Zusammenschnitt (30–60 s) aus den Sneak Peeks 1–7 plus Szenen mit vielen Spielern (Alpha).
-Hochformat zusätzlich für TikTok/Shorts. Musik nur lizenzfrei.
+**Bild (anhängen):** [sneakpeeks/08-willkommen.png](sneakpeeks/08-willkommen.png) – der Text oben ist nur die kurze Bildunterschrift. Optional dazu ein Zusammenschnitt aus der Alpha als Video.
 
 ## Ankündigung – Countdown
 

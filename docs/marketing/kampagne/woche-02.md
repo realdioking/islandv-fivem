@@ -56,8 +56,7 @@ Raster, Schnellplätze, neue Icons: So sieht dein Inventar ab Release aus. Ziehe
 Team Ordnung oder Team Chaos? 🎒
 ```
 
-**Aufnahme:** Inventar offen, links Tasche, rechts Kofferraum eines Autos, ein Item wird gerade gezogen. Clip
-(10–15 s): Stapel teilen mit Umschalt+Ziehen, dann Schnelltaste „.“ für den Verbandskasten.
+**Bild (anhängen):** [sneakpeeks/02-inventar.png](sneakpeeks/02-inventar.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Teamsuche
 

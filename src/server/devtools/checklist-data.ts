@@ -6141,6 +6141,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "93. Testserver, Freigabe, Wipe, Backups außer Haus (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "10q8ly4",
+       "text": "Testserver: in FiveM `connect <Server-IP>:30130` → Login mit Testdaten (Charaktere vom Vortag), Testmodus-Hinweise im Log",
+       "done": false
+      },
+      {
+       "id": "6a5crp",
+       "text": "Testserver nach 06:30: `journalctl -u islandv-test-restore` zeigt den Import der neuesten Live-Sicherung; danach läuft fivem-test wieder",
+       "done": false
+      },
+      {
+       "id": "a00d4u",
+       "text": "Offizieller Server: nach Neustart in txAdmin läuft er vom freigegebenen Stand (`promote.sh --status` zeigt live = stable)",
+       "done": false
+      },
+      {
+       "id": "c06t79",
+       "text": "Update pushen → Testserver bekommt es, offizieller Server nicht; `promote.sh` → Bot und Website starten neu, offizieller Server nach Neustart",
+       "done": false
+      },
+      {
+       "id": "bcoxsq",
+       "text": "`promote.sh --rollback` → voriger Stand, Bot/Website starten neu",
+       "done": false
+      },
+      {
+       "id": "72a4vb",
+       "text": "Wipe-Generalprobe auf islandv_test: Probelauf zeigt Zahlen; `--execute` → Charaktere 0, Accounts/Häuser/Fraktionsfahrzeuge bleiben; danach ingame: neuer Charakter, Startpaket, Login-Bonus, Fraktion/Haus kaufbar",
+       "done": false
+      },
+      {
+       "id": "mnswa5",
+       "text": "Backups außer Haus: nach `offsite-backup-setup.sh` steht in `~/fivem/.offsite-status` „ok“; `rclone ls islandv-crypt:db/daily` zeigt die Sicherung; Wiederherstellung einmal auf den Testserver ausprobieren",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

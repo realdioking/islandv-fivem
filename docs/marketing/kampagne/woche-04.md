@@ -57,8 +57,7 @@ Wer ist wo unterwegs, welche Streife ist frei, wie steht DEFCON? Die neue Streif
 Wer von euch will zum SAPD? 🚓
 ```
 
-**Aufnahme:** Laptop im SAPD-Dienst, Streifen-App mit 2–3 Streifen und DEFCON-Kachel. Zweites Bild: Justiz-App mit
-Anwaltsliste. Namen von Testern vorher abklären oder unkenntlich machen.
+**Bild (anhängen):** [sneakpeeks/04-streifen.png](sneakpeeks/04-streifen.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Freunde werben
 

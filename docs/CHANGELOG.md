@@ -1,5 +1,28 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Testserver, offizieller Server, Wipe, Backups außer Haus, Sneak-Peek-Bilder, Impressum/Datenschutz
+
+- Neu: Dauerhafter Testserver auf demselben VPS (Port 30130, nicht in der Serverliste, eigene Datenbank `islandv_test`).
+  - Läuft ohne txAdmin als systemd-Dienst `fivem-test` mit CPU- und Speichergrenze, damit er den offiziellen Server nicht ausbremst.
+  - Lädt jeden Morgen um 06:30 die neueste Sicherung des offiziellen Servers in seine Datenbank (`islandv-test-restore.timer`).
+  - Bekommt jedes Update sofort (Auto-Update), Testmodus und Schnellmodus sind an.
+  - Einrichtung: `deploy/server/test/setup.sh`
+- Neu: Offizieller Server mit Freigabe (`deploy/server/promote.sh`). Der offizielle Server, der Discord-Bot und die Website laufen vom freigegebenen Stand `~/fivem/stable`. Ein Update landet zuerst nur auf dem Testserver; `promote.sh` gibt es frei, `promote.sh --rollback` springt auf den vorigen Stand zurück.
+- Neu: Wipe-Skript für den Release (`deploy/server/wipe/wipe.sh`).
+  - Entfernt Charaktere und alles, was ihnen gehört: Geld, Inventare, Fahrzeuge, Häuser, Lager, Businesses, Fraktionsmitgliedschaften und -kassen, Handy-Daten, Spieler-Logs.
+  - Accounts, Fraktionen, Fraktionsfahrzeuge, Häuser selbst, Einstellungen und Team-Protokolle bleiben.
+  - Standard ist ein Probelauf. Ausführen nur mit `--execute`, frischer Sicherung (≤ 30 Min.) und Eintippen des Datenbanknamens, alles in einer Transaktion.
+- Neu: Backups außer Haus (`deploy/server/offsite-backup.sh`). Nächtlich 04:30 verschlüsselt (rclone crypt) in einen OVH-Object-Storage in einer anderen Region:
+  - Datenbank täglich (30 Tage) und monatlich (400 Tage)
+  - Konfiguration (90 Tage)
+  - sonntags die Assets
+  - Einrichtung durch den Betreiber: `offsite-backup-setup.sh`
+- Neu: Sneak-Peek-Bilder für die Release-Kampagne (`docs/marketing/kampagne/sneakpeeks/`, 8 PNGs in 1920×1080) aus den echten Spieloberflächen.
+  - Neu erzeugen mit `scripts/marketing/shoot.mjs` (unsichtbarer Edge, keine neue Abhängigkeit).
+  - In den Wochenplänen steht jetzt das Bild statt einer Aufnahme-Anleitung.
+- Neu: Impressum und Datenschutzerklärung für den Discord-Channel #impressum-datenschutz (`docs/legal/impressum-datenschutz.md`). Sie beruhen auf einer Bestandsaufnahme dessen, was der Server tatsächlich speichert. Name und Anschrift trägt der Betreiber ein.
+- Behoben: Die Angabe vom 13.12.2026, Fehler würden „anonymisiert“ gemeldet, stimmte nicht. Fehlerberichte enthalten Charakter- und Accountnamen, damit das Team den Fall nachvollziehen kann. Datenschutztext und Kampagne beschreiben das jetzt richtig.
+
 ## 18.12.2026 – Release-Kampagne
 
 - Neu: docs/marketing/kampagne/ mit Posts für 8 Wochen bis zum Release:

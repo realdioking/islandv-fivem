@@ -1408,7 +1408,18 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="1dwnq51"><input type="checkbox"><span class="box"></span><span class="txt">Port 8090 ist von außen NICHT erreichbar</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="93"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="93"><summary><span class="st">93. Testserver, Freigabe, Wipe, Backups außer Haus (18.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="10q8ly4"><input type="checkbox"><span class="box"></span><span class="txt">Testserver: in FiveM <code>connect &lt;Server-IP&gt;:30130</code> → Login mit Testdaten (Charaktere vom Vortag), Testmodus-Hinweise im Log</span></label>
+<label class="item" data-id="6a5crp"><input type="checkbox"><span class="box"></span><span class="txt">Testserver nach 06:30: <code>journalctl -u islandv-test-restore</code> zeigt den Import der neuesten Live-Sicherung; danach läuft fivem-test wieder</span></label>
+<label class="item" data-id="a00d4u"><input type="checkbox"><span class="box"></span><span class="txt">Offizieller Server: nach Neustart in txAdmin läuft er vom freigegebenen Stand (<code>promote.sh --status</code> zeigt live = stable)</span></label>
+<label class="item" data-id="c06t79"><input type="checkbox"><span class="box"></span><span class="txt">Update pushen → Testserver bekommt es, offizieller Server nicht; <code>promote.sh</code> → Bot und Website starten neu, offizieller Server nach Neustart</span></label>
+<label class="item" data-id="bcoxsq"><input type="checkbox"><span class="box"></span><span class="txt"><code>promote.sh --rollback</code> → voriger Stand, Bot/Website starten neu</span></label>
+<label class="item" data-id="72a4vb"><input type="checkbox"><span class="box"></span><span class="txt">Wipe-Generalprobe auf islandv_test: Probelauf zeigt Zahlen; <code>--execute</code> → Charaktere 0, Accounts/Häuser/Fraktionsfahrzeuge bleiben; danach ingame: neuer Charakter, Startpaket, Login-Bonus, Fraktion/Haus kaufbar</span></label>
+<label class="item" data-id="mnswa5"><input type="checkbox"><span class="box"></span><span class="txt">Backups außer Haus: nach <code>offsite-backup-setup.sh</code> steht in <code>~/fivem/.offsite-status</code> „ok“; <code>rclone ls islandv-crypt:db/daily</code> zeigt die Sicherung; Wiederherstellung einmal auf den Testserver ausprobieren</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="94"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

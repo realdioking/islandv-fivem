@@ -57,8 +57,7 @@ Irgendwo in San Andreas liegt jetzt ein Wrack. Wer ist zuerst da – Staat oder 
 Was würdet ihr als Erstes tun? 🔥
 ```
 
-**Aufnahme:** Großes Militärflugzeug-Wrack (Heli-Absturz-Modell „großes Wrack“) bei Abenddämmerung, Spieler mit
-Schweißbrenner davor. Testserver: `/absturzadmin` → Absturz auslösen. Kein Ort im Bild erkennbar (Karte zu).
+**Bild (anhängen):** [sneakpeeks/05-absturz.png](sneakpeeks/05-absturz.png) – der Text oben ist nur die kurze Bildunterschrift. Wenn ihr ingame ein Wrack bei Abenddämmerung aufnehmt, kann das Video das Bild ersetzen oder ergänzen.
 
 ## Ankündigung – Fraktionssuche Gangs & Unternehmen
 

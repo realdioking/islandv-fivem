@@ -58,8 +58,7 @@ Wo steckt deine Crew? Mit „Wo ist?“ siehst du alle, die ihren Standort mit d
 Für wen würdest du deinen Standort freigeben? 📍
 ```
 
-**Aufnahme:** Handy offen mit „Wo ist?“, Kartenansicht Satellit, 2–3 Personen sichtbar, Personenleiste unten.
-Zweites Bild: Kontaktansicht im neuen Design.
+**Bild (anhängen):** [sneakpeeks/03-wo-ist.png](sneakpeeks/03-wo-ist.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Fraktionssuche Staat
 

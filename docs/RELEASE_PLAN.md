@@ -1,6 +1,7 @@
 # IslandV – Release-Plan (Stand 18.12.2026)
 
-Vorschlag von Claude, vom Betreiber noch nicht beschlossen. Haken setzen, sobald ein Punkt erledigt ist.
+Vorschlag von Claude. Beschlossen (18.12.2026): kurze Closed Alpha (2–3 Wochen) mit anschließendem Wipe, dauerhafter
+Testserver neben dem offiziellen Server. Haken setzen, sobald ein Punkt erledigt ist.
 
 ## Ausgangslage
 
@@ -19,7 +20,12 @@ Vorschlag von Claude, vom Betreiber noch nicht beschlossen. Haken setzen, sobald
 - [ ] Erstes Team besetzen: Support für Tickets, Fraktionsleitungen
 - [ ] Alpha-Erfassung (`account_alpha`) ist an
 
-## Phase 1 – Closed Alpha (Vorschlag: 3–4 Wochen)
+## Phase 1 – Closed Alpha (beschlossen: 2–3 Wochen, danach Wipe)
+
+- [x] Testserver eingerichtet (Port 30130, lädt jede Nacht die Live-Sicherung) – Fehler dort nachstellen, nicht live
+- [ ] Offiziellen Server auf Release-Werte stellen (server.cfg): `islandv_testserver false`, `islandv_quicktest false`,
+      `islandv_debug false`, `voice_debugMode 0` (Betreiber; Testserver behält die Testwerte)
+- [ ] Updates erst auf dem Testserver prüfen, dann `promote.sh` und Neustart des offiziellen Servers in txAdmin
 
 - [ ] Testcheckliste nach Bereichen an Tester verteilen (z. B. ein Abend „Fraktionen“, ein Abend „Wirtschaft“)
 - [ ] Fehler per Ticket mit Schritten und Clip melden → Behebung → Auto-Update
@@ -34,11 +40,14 @@ Vorschlag von Claude, vom Betreiber noch nicht beschlossen. Haken setzen, sobald
 - [ ] Domain bestellen (nur Domain, kein Webhosting), A-Eintrag auf den VPS
 - [ ] Website auf dem VPS einrichten (`deploy/server/README.md` → „Website (Webhost)“), Discord-Redirect-URI
 - [ ] Impressum und Datenschutzerklärung auf der Website (Pflicht für eine öffentliche Seite in Deutschland; die
-      Inhalte muss der Betreiber liefern bzw. prüfen lassen – Discord-Login, Cookies, IP-Protokolle)
+      Inhalte muss der Betreiber liefern bzw. prüfen lassen – Discord-Login, Cookies, IP-Protokolle). Vorlage fertig:
+      `docs/legal/impressum-datenschutz.md`; bis dahin im nur lesbaren Discord-Channel #impressum-datenschutz
 - [ ] Discord-Regelwerk auf Link zur Website + „Akzeptieren“ umstellen; Feinschliff am Regelwerk
 - [ ] Discord-Rollenabgleich: Probelauf-Log prüfen, dann gemeinsam scharf schalten
-- [ ] Backups außer Haus einrichten (Notfallplan), Wiederherstellung einmal ausprobieren
-- [ ] Wipe-Skript bauen (Geld/Besitz weg, Accounts bleiben) und **Generalprobe auf einer DB-Kopie**
+- [ ] Backups außer Haus einrichten (Notfallplan), Wiederherstellung einmal ausprobieren – Skripte fertig, es fehlen der
+      OVH-Bucket und `offsite-backup-setup.sh` (Betreiber)
+- [x] Wipe-Skript bauen (`deploy/server/wipe/wipe.sh`) und Generalprobe auf einer DB-Kopie (islandv_test, 18.12.2026)
+- [ ] Offene Wipe-Entscheidungen bestätigen (Fraktionsfahrzeuge, Fraktionskassen, Werbe-Belohnungen, Geschenkcodes, Hausausbauten)
 - [ ] Alpha-Belohnung festlegen und einbauen; Startpaket- und Login-Bonus-Werte prüfen
 - [ ] Slots/Lizenz prüfen (`sv_maxclients`, Cfx-Lizenz), Serverlisten-Eintrag und Banner
 - [ ] Release-Termin festlegen und ankündigen (mind. 1 Woche vorher)
@@ -46,7 +55,7 @@ Vorschlag von Claude, vom Betreiber noch nicht beschlossen. Haken setzen, sobald
 ## Phase 3 – Release-Tag
 
 1. Server sperren (Wartungsmodus), vollständiges DB-Backup, Backup außer Haus prüfen.
-2. Wipe ausführen, Alpha-Belohnung vergeben, Alpha-Erfassung ausschalten.
+2. Wipe ausführen (`wipe.sh islandv_fivem`, erst Probelauf, dann `--execute`), Alpha-Belohnung vergeben, Alpha-Erfassung ausschalten.
 3. Neustart, Startlog prüfen, Rauchtest ingame mit dem Team: Login, Charakter erstellen, Startpaket, Payday, Fraktion.
 4. Öffnen und Ankündigung in Discord.
 5. Team im Schichtplan; Hotfixes laufen über das Auto-Update.

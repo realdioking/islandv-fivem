@@ -763,3 +763,40 @@ Vorbau ist Caddy statt nginx + certbot: ein Paket, Zertifikat und Erneuerung aut
 weiter nur auf 127.0.0.1. X-Forwarded-For gilt nur von Loopback, und nur der letzte Eintrag zählt (vom Proxy gesetzt).
 Das Frontend wird beim Auto-Update in den Resource-Ordner gebaut und geht so atomar mit dem Spielstand live.
 
+
+## ADR-051 · Testserver, freigegebener Stand, Wipe und Backups außer Haus (18.12.2026)
+
+**Kontext:** Betreiber: „wir müssen noch einen weiteren server erstellen welcher der testserver ist und dauerhaft als
+testserver läuft und dieser soll immer das aktuellste live game server backup auf die datenbank laden. Der aktuelle Server
+soll dann offiziell laufen welcher dann aber nochmal alle character wiped …“ sowie „Mach dein backup plan wie du es am
+besten empfiehlst, dafür hast du dann mein Go.“ Beschlossen: kurze Closed Alpha (2–3 Wochen) mit Wipe.
+
+**Entscheidung:**
+- **Testserver auf demselben VPS**, kein zweiter Server: eigene FXServer-Instanz unter systemd (ohne zweites txAdmin),
+  Port 30130, `sv_master1 ""` (nicht in der Serverliste), eigene DB `islandv_test` mit eigenem Benutzer. Ressourcen werden
+  verlinkt (Assets nicht doppelt), nur `[islandv-daten]` (Uploads) wird kopiert, damit der Testserver keine Live-Bilder löscht.
+  Webhooks, Heartbeat und RCON werden nicht übernommen. Grenzen: CPUWeight 20, Nice 5, MemoryMax 1600M.
+  Die Konsoleneingabe bleibt offen (`sleep infinity`), weil FXServer eine leere Eingabe als Strg+C wertet und sich beendet.
+- **Datenbank des Testservers:** täglich 06:30 aus der neuesten Live-Sicherung (die Sicherungen enthalten kein USE/CREATE DATABASE).
+  Vorher gzip-Prüfung, danach Mindestzahl an Tabellen. Schlägt das fehl, bleibt der Testserver aus, statt mit halber DB zu laufen.
+- **Freigabe:** Das Auto-Update schreibt weiter nach `live/`, davon läuft der Testserver. Der offizielle Server, der Bot und die
+  Website laufen von `stable/`, das nur `promote.sh` setzt: Hardlink-Kopie, atomarer Symlink, voriger Stand bleibt für
+  `--rollback`. So kommt kein ungetesteter Stand auf den offiziellen Server.
+- **Wipe:** reines SQL-Skript in einer Transaktion, Probelauf als Standard, Pflicht zu einer frischen Sicherung und zur
+  Bestätigung über den DB-Namen. Standardentscheidungen, vom Betreiber noch zu bestätigen:
+  - Fraktionsfahrzeuge bleiben, Fraktionskassen gehen auf den Spaltenstandard
+  - Werbe-Belohnungen zählen neu, eingelöste Geschenkcodes bleiben eingelöst
+  - Hausausbauten bleiben
+  - Team-, Anticheat-, ACP-, Login- und Support-Protokolle bleiben
+  Generalprobe auf islandv_test erfolgreich (18.12.2026).
+- **Backups außer Haus:** rclone (Paket aus Ubuntu, vom Betreiber freigegeben) mit crypt-Remote auf OVH Object Storage (S3) in einer
+  anderen Region. Verschlüsselung clientseitig, die Schlüssel kennt nur der Betreiber (Passwortmanager). Aufbewahrung: täglich
+  30 Tage, monatlich 400 Tage, Konfiguration 90 Tage, Assets wöchentlich gespiegelt. Ohne eingerichtetes Remote endet der
+  Dienst still mit Status „nicht-eingerichtet“.
+
+**Folgen:**
+- Der offizielle Server bekommt Updates erst nach `promote.sh` und einem Neustart in txAdmin.
+- Der VPS (2 vCPU, 3,7 GB) trägt beide Server nur knapp. Für den Release mit vielen Spielern ist ein größerer VPS sinnvoll.
+- Impressum/Datenschutz zunächst als nur lesbarer Discord-Channel #impressum-datenschutz, nach dem Website-Start im
+  Website-Footer.
+- Sneak Peeks werden als Bilder gepostet (`scripts/marketing/shoot.mjs`), Changelogs und Ankündigungen als Text.

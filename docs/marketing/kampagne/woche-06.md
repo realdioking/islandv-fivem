@@ -57,8 +57,7 @@ Rennstrecke, Renn-HUD, Bestzeit in der Handy-App. Wer holt sich die erste Wochen
 Welches Auto nehmt ihr? 🏁
 ```
 
-**Aufnahme:** Clip (15–20 s) eines Zeitfahrens mit sichtbarem Renn-HUD, danach Handy-App „Rennen“ mit Top 10.
-Testserver: Strecke mit `/strecke` anlegen.
+**Bild (anhängen):** [sneakpeeks/06-rennen.png](sneakpeeks/06-rennen.png) – der Text oben ist nur die kurze Bildunterschrift.
 
 ## Ankündigung – Teamsuche (2. Runde) + Countdown
 

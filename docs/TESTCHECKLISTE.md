@@ -1263,6 +1263,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Nach einem Update startet islandv-web von selbst neu (Journal), Anmeldung bleibt bestehen
 - [ ] Port 8090 ist von außen NICHT erreichbar
 
+## 93. Testserver, Freigabe, Wipe, Backups außer Haus (18.12.2026)
+
+- [ ] Testserver: in FiveM `connect <Server-IP>:30130` → Login mit Testdaten (Charaktere vom Vortag), Testmodus-Hinweise im Log
+- [ ] Testserver nach 06:30: `journalctl -u islandv-test-restore` zeigt den Import der neuesten Live-Sicherung; danach läuft fivem-test wieder
+- [ ] Offizieller Server: nach Neustart in txAdmin läuft er vom freigegebenen Stand (`promote.sh --status` zeigt live = stable)
+- [ ] Update pushen → Testserver bekommt es, offizieller Server nicht; `promote.sh` → Bot und Website starten neu, offizieller Server nach Neustart
+- [ ] `promote.sh --rollback` → voriger Stand, Bot/Website starten neu
+- [ ] Wipe-Generalprobe auf islandv_test: Probelauf zeigt Zahlen; `--execute` → Charaktere 0, Accounts/Häuser/Fraktionsfahrzeuge bleiben; danach ingame: neuer Charakter, Startpaket, Login-Bonus, Fraktion/Haus kaufbar
+- [ ] Backups außer Haus: nach `offsite-backup-setup.sh` steht in `~/fivem/.offsite-status` „ok“; `rclone ls islandv-crypt:db/daily` zeigt die Sicherung; Wiederherstellung einmal auf den Testserver ausprobieren
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)
