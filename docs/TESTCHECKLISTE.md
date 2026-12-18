@@ -1309,7 +1309,9 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Handy → Kalender, Staatslotterie, Wettbewerbe, Lifeinvader, Taxi, Banking: Kopfleiste rechts bündig mit dem Inhalt
 - [ ] Handy (Design alt): Home-Taste ist ein einzelner Balken und führt zum Startbildschirm
 - [ ] Staatslotterie: ohne „Deine Lose“ und „Gewinnchance“; Jackpot, Lospreis, Verkauf wie vorher
-- [ ] Streifen-App → Übersicht: „Aktualisieren“ oben rechts über den Karten, frei klickbar
+- [ ] Streifen-App → Übersicht: kein „Aktualisieren“ mehr; Zahlen ändern sich nach spätestens 10 s von selbst (z. B. jemand geht in den Dienst); letzte Zeile frei über der Datumsleiste
+- [ ] Inventar: Geld nur mit einem Dollarzeichen
+- [ ] Wo ist? und UCP: GTA-V-Karte; eigener Standort und Freunde an der richtigen Stelle (z. B. Paleto, Sandy, Flughafen prüfen)
 - [ ] Website angemeldet: oben rechts Profilbild mit Anfangsbuchstaben; Menü mit UCP, ACP nur bei Adminrang/Zusatzrolle, Abmelden; Klick daneben oder Esc schließt
 - [ ] Website abgemeldet: wieder „Login“; auf dem Handy-Browser stehen UCP/ACP/Abmelden im Menü
 - [ ] UCP: neuer Profilkopf, Kacheln mit Symbolen, Karte (mit Datei gta5.webp: GTA-V-Karte mit Pin an der richtigen Stelle)

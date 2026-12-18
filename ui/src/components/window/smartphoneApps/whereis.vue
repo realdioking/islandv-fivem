@@ -97,7 +97,7 @@
      * dessen Ränder genau diesem Bereich entsprechen müssen (sonst MAP_BOUNDS anpassen). Früher drei Stile Spiel/Sat/Print –
      * auf Betreiberwunsch 18.12.2026 nur noch eine Karte.
      */
-    const MAP_BOUNDS = { minX: -4500, maxX: 4700, minY: -4300, maxY: 8500 }
+    const MAP_BOUNDS = { minX: -4040, maxX: 5000, minY: -5060, maxY: 8500 } // GTA-V-Karte des Betreibers (18.12.2026), Spielkoordinaten der Bildränder
     const MIN_ZOOM = 1
     const MAX_ZOOM = 8
     const COLORS = ["#e8902a", "#2f8f52", "#2f6fb3", "#6b5bd6", "#c2410c", "#1c8c86", "#9b1c31", "#b8860b"]
@@ -300,7 +300,7 @@
 .wi { position: relative; }
 /* UIFIX 18.12.2026 (Betreiber): Karte bis zum rechten Rand, Reiter über der Home-Taste (Home-Balken 2,3–3,8vh von unten) */
 .wi_body { z-index: 11; position: absolute; top: 5.4vh; left: 0.7vh; right: 0; bottom: 8.7vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 0.6vh; }
-.wi_map { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; background: #26282f; user-select: none; }
+.wi_map { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; background: #394a52; /* Meeresfarbe der GTA-Karte */ user-select: none; }
 .wi_map:active { cursor: grabbing; }
 .wi_layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .wi_img { width: 100%; height: 100%; display: block; pointer-events: none; }
@@ -349,7 +349,7 @@
 <!-- Design „Neu“ (eigener Block – der Theme-Generator überspringt Blöcke mit body.theme-new-phone) -->
 <style scoped>
 body.theme-new-phone .sp_phone_content_sub.wi_list { bottom: 8.7vh; -webkit-mask-image: none; }
-body.theme-new-phone .wi_map { background: var(--iv-bg); }
+body.theme-new-phone .wi_map { background: #394a52; }
 body.theme-new-phone .wi_zoom_btn { border-radius: 0.9vh; background: rgba(var(--iv-surface-rgb), 0.85); }
 body.theme-new-phone .wi_pin_sel .wi_pin_avatar, body.theme-new-phone .wi_chip_sel { border-color: var(--iv-accent); }
 body.theme-new-phone .wi_self { background: var(--iv-accent); box-shadow: 0 0 0 0.6vh rgba(var(--iv-accent-rgb), 0.3); }

@@ -44,7 +44,7 @@ const props = defineProps({ pos: { type: Object, default: null }, live: Boolean 
 
 /** GTA-V-Karte: Bildränder in Spielkoordinaten (dieselben Werte wie „Wo ist?“ im Handy, ui/public/map/whereis.webp) */
 const MAP_IMG = '/map/gta5.webp';
-const IMG = { minX: -4500, maxX: 4700, minY: -4300, maxY: 8500 };
+const IMG = { minX: -4040, maxX: 5000, minY: -5060, maxY: 8500 };
 const imgOk = ref(false);
 const imgFailed = ref(false);
 const clamp = (v) => Math.min(100, Math.max(0, v));
@@ -99,7 +99,7 @@ const label = computed(() => (props.pos ? `Karte: Standort ${near.value.name}` :
 
 <style scoped>
 .map { margin: 0; }
-.img-wrap { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: #142531; line-height: 0; }
+.img-wrap { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: #394a52; /* Meeresfarbe des Kartenbilds */ line-height: 0; }
 .img-wrap img { display: block; width: 100%; height: auto; max-height: 520px; object-fit: contain; opacity: 0; transition: opacity 0.4s; user-select: none; }
 .img-wrap.ready img { opacity: 1; }
 .pin { position: absolute; width: 0; height: 0; }

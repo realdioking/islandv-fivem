@@ -6347,8 +6347,18 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1musncd",
-       "text": "Streifen-App → Übersicht: „Aktualisieren“ oben rechts über den Karten, frei klickbar",
+       "id": "k92ura",
+       "text": "Streifen-App → Übersicht: kein „Aktualisieren“ mehr; Zahlen ändern sich nach spätestens 10 s von selbst (z. B. jemand geht in den Dienst); letzte Zeile frei über der Datumsleiste",
+       "done": false
+      },
+      {
+       "id": "hrjlif",
+       "text": "Inventar: Geld nur mit einem Dollarzeichen",
+       "done": false
+      },
+      {
+       "id": "1j9zfuz",
+       "text": "Wo ist? und UCP: GTA-V-Karte; eigener Standort und Freunde an der richtigen Stelle (z. B. Paleto, Sandy, Flughafen prüfen)",
        "done": false
       },
       {

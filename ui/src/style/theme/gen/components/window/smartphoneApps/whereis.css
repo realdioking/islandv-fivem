@@ -1,7 +1,4 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/whereis.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
-body.theme-new-phone .wi_map {
-  background: rgb(var(--iv-surface-rgb));
-}
 body.theme-new-phone .wi_grid {
   background-color: rgb(var(--iv-surface-rgb));
   background-image: linear-gradient(rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--iv-text-rgb), 0.12) 1px, transparent 1px);

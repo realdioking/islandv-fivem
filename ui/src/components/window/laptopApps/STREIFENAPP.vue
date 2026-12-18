@@ -30,11 +30,6 @@
 				<div v-else-if="showOverview" class="so_wrap">
 					<div v-if="!overview" class="dapp_empty"><i class="fas fa-spinner fa-spin dapp_empty_icon"></i>Lade Übersicht …</div>
 					<template v-else>
-						<!-- UIFIX 18.12.2026 (Betreiber: „Aktualisieren button ist zu tief … fast hinter Datum vom Tablet“): Leiste oben statt unter der Tabelle -->
-						<div class="so_foot">
-							<span>{{ hasHidden ? "Die Dienstzahl von FIB und Special Units ist nur für Berechtigte sichtbar." : "" }}</span>
-							<button type="button" class="so_refresh" @click="refreshOverview()"><i class="fas fa-sync-alt"></i> Aktualisieren</button>
-						</div>
 						<div class="so_cards">
 							<div class="so_card" :class="overview.clearance.active ? 'so_on' : 'so_off'">
 								<div class="so_card_head"><i class="fas fa-shield-alt"></i> Streifendienstfreigabe</div>
@@ -81,6 +76,9 @@
 								</div>
 							</div>
 						</div>
+						<!-- UIFIX 18.12.2026 (Betreiber: „nimm es raus, das sich das live aktualisiert“): kein Aktualisieren-Knopf mehr,
+						     die Übersicht lädt sich alle OVERVIEW_REFRESH_MS selbst neu, solange sie offen ist -->
+						<div v-if="hasHidden" class="so_foot">Die Dienstzahl von FIB und Special Units ist nur für Berechtigte sichtbar.</div>
 					</template>
 				</div>
 				<STREIFEN v-else
@@ -111,6 +109,8 @@
 	import STREIFEN from "./STREIFEN.vue"
 	import { appStreifen, ownStreifenCount } from "./streifen-partner.js"
 	import { DEFCON_LEVELS, defconConfirmText } from "./defcon-format.js" // STREIFENDEFCON 16.12.2026
+	/** UIFIX 18.12.2026: Abstand der Selbst-Aktualisierung der Übersicht (Dienststärke, Leitstellen, DEFCON, Freigabe) */
+	const OVERVIEW_REFRESH_MS = 10000
 
 	/** SPECIAL-Verwaltung 15.12.2026: Kennung der Ansicht „Special Units“ (server/laptop/service-apps.ts SPECIAL_STREIFEN_CONTEXT) */
 	const SPECIAL_CONTEXT = 99
@@ -126,6 +126,7 @@
 		data() {
 			return {
 				loaded: false,
+				overviewTimer: 0,
 				/** eigene Fraktion (vom Server) – in fremden Ansichten nur ansehen, orten, anfordern (STREIFEN.vue foreignApp) */
 				ownFraction: null,
 				/** gewählte Ansicht (Fraktions-ID) – nur vom Server gesetzt */
@@ -163,7 +164,18 @@
 				return ctx ? ctx.label : ""
 			}
 		},
+		watch: {
+			/** Übersicht offen → regelmäßig neu laden, sonst nicht */
+			showOverview(on) {
+				this.toggleOverviewTimer(on)
+			}
+		},
 		methods: {
+			toggleOverviewTimer(on) {
+				clearInterval(this.overviewTimer)
+				this.overviewTimer = 0
+				if (on && this.hasMp()) this.overviewTimer = setInterval(() => this.refreshOverview(), OVERVIEW_REFRESH_MS)
+			},
 			hasMp() {
 				return typeof mp !== "undefined" && typeof mp.trigger === "function"
 			},
@@ -307,6 +319,10 @@
 				return
 			}
 			mp.trigger("laptop_streifenapp_open")
+			this.toggleOverviewTimer(this.showOverview)
+		},
+		beforeDestroy() {
+			clearInterval(this.overviewTimer)
 		}
 	})
 </script>
@@ -319,7 +335,7 @@
 	.dapp_fspecial .dapp_comp_top_bar { background-color: #151515; }
 	.dapp_fspecial .dapp_comp_title { color: rgba(255, 255, 255, 0.6); }
 	/* STREIFENOVERVIEW 16.12.2026: Reiter „Übersicht“ – Design „Alt“ im Stil der Dienst-Apps */
-	.so_wrap { padding: 2vh 3vh; height: calc(100% - 7vh); overflow-y: auto; box-sizing: border-box; }
+	.so_wrap { padding: 2vh 3vh 6vh; height: calc(100% - 7vh); overflow-y: auto; box-sizing: border-box; }
 	.so_cards { display: flex; gap: 1.5vh; margin-bottom: 2vh; }
 	.so_card { flex: 1; background: rgba(0, 0, 0, 0.3); border-radius: 0.5vh; padding: 1.4vh 1.8vh; border-left: 0.5vh solid rgba(255, 255, 255, 0.25); }
 	.so_card_head { font-size: 1.2vh; text-transform: uppercase; letter-spacing: 0.05vh; color: rgba(255, 255, 255, 0.6); font-weight: bold; }
@@ -370,17 +386,13 @@
 	.so_col_ls.so_on { color: #8cc5b0; }
 	.so_col_ls.so_off { color: rgba(255, 255, 255, 0.45); }
 	.so_ls_num { margin-left: 0.6vh; color: rgba(255, 255, 255, 0.4); font-size: 1.15vh; }
-	.so_foot { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2vh; font-size: 1.1vh; color: rgba(255, 255, 255, 0.45); }
-	.so_refresh { background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.8); border: 0; border-radius: 0.3vh; padding: 0.6vh 1.2vh; font-size: 1.15vh; cursor: pointer; }
-	.so_refresh:hover { background: rgba(0, 0, 0, 0.5); color: #fff; }
+	.so_foot { display: flex; align-items: center; justify-content: space-between; margin-top: 1.2vh; font-size: 1.1vh; color: rgba(255, 255, 255, 0.45); }
 	/* Design „Neu“: Flächen und Akzent aus den Theme-Variablen */
 	body.theme-new-tablet .so_card, body.theme-new-tablet .so_table { background: var(--iv-surface); border: 1px solid var(--iv-border); border-radius: var(--iv-radius); }
 	body.theme-new-tablet .so_card { border-left-width: 4px; }
 	body.theme-new-tablet .so_row_head { background: var(--iv-surface-2); color: var(--iv-muted); }
 	body.theme-new-tablet .so_row { border-bottom: 1px solid var(--iv-border); }
 	body.theme-new-tablet .so_card_head, body.theme-new-tablet .so_card_sub, body.theme-new-tablet .so_foot, body.theme-new-tablet .so_ls_num { color: var(--iv-muted); }
-	body.theme-new-tablet .so_refresh { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
-	body.theme-new-tablet .so_refresh:hover { border-color: rgb(var(--iv-accent-rgb)); }
 	body.theme-new-tablet .so_btn, body.theme-new-tablet .so_lvl { background: var(--iv-surface-2); border: 1px solid var(--iv-border); border-radius: var(--iv-radius-s); color: var(--iv-text); }
 	body.theme-new-tablet .so_btn:hover, body.theme-new-tablet .so_lvl:hover:not(:disabled) { border-color: rgb(var(--iv-accent-rgb)); }
 	body.theme-new-tablet .so_btn_on { background: rgba(79, 130, 111, 0.85); color: #fff; }

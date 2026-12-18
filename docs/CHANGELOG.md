@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 18.12.2026 – GTA-V-Karte, Streifen-Übersicht live, ein Dollarzeichen
+
+- Neu: „Wo ist?“ im Handy und die Standortkarte im UCP zeigen jetzt die GTA-V-Karte (vom Betreiber gestellt). Die Positionen sind an Paleto Bay, Sandy-Shores-Flugplatz, Flughafen, Hafen, Vespucci und Chumash ausgerichtet. Das Bild ist klein (452 × 678): Beim starken Hineinzoomen wird es unscharf.
+- Geändert: Die Streifen-Übersicht aktualisiert sich alle 10 Sekunden selbst, solange sie offen ist. Der Knopf „Aktualisieren“ ist weg, und die letzte Zeile (Special Units) liegt nicht mehr unter der Datumsleiste des Tablets.
+- Behoben: Unter dem Inventar standen zwei Dollarzeichen (Symbol und „$ 2.500“). Jetzt sind Symbol und Betrag ein Feld.
+
 ## 18.12.2026 – Feinschliff an Inventar, Handy, Tablet und Website
 
 - Geändert: Die beiden Leisten unter dem Inventar (Ausweis, Lizenzen, Schlüssel, Kleidung, Geld bzw. „Waffe wegwerfen“/„Waffe zerlegen“) sind jetzt genau so breit wie das Inventar.
