@@ -1,5 +1,18 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Handy: Telefon, Kontakte und Nachrichten im iOS-Aufbau
+
+- Geändert: Die Reiter in Telefon, Kontakte und Nachrichten liegen jetzt unten als Leiste mit Symbolen (wie beim iPhone), bündig mit dem Bildschirmrand – in beiden Designs.
+- Geändert: Telefon – Reiter „Ziffernblock“ (vorher „Tastatur“) und „Anrufliste“ (vorher „Verlauf“). Ziffernblock mit großer Nummer, „Nummer hinzufügen“ (öffnet neuen Kontakt mit der Nummer), runden Tasten mit Buchstaben, grüner Anruftaste und Löschtaste für die letzte Ziffer.
+- Neu: Anrufliste mit Umschalter „Alle / Verpasst“; nicht angenommene Anrufe stehen rot als „Verpasst“. Zeiten wie beim Handy: heute Uhrzeit, „Gestern“, Wochentag, sonst Datum.
+- Geändert: Kontakte mit Reitern „Favoriten“ (Tippen ruft an, ⓘ öffnet den Kontakt) und „Kontakte“ (nach Alphabet mit Buchstaben-Überschriften, „+“ für neuen Kontakt); runde Avatare mit Anfangsbuchstaben.
+- Geändert: Nachrichten – Chatliste mit Avatar, Name und Zeit, Reiter „Chats / Gruppen“ unten. Chat mit Sprechblasen, oben nur noch Löschen (zweimal tippen); „+“ unten öffnet Emoji, Standort senden und Anrufen.
+- Neu: Emoji-Auswahl mit allen Standard-Emojis (1.648, 9 Kategorien wie bei WhatsApp); Nachrichten nur aus Emojis werden groß angezeigt. Ältere Bild-Emojis in alten Nachrichten werden weiter angezeigt.
+- Behoben: Die Eingabeleiste im Chat hatte links, rechts und unten Lücken.
+- Behoben: Nachrichtentext anderer Spieler wurde ungefiltert als HTML angezeigt; er wird jetzt als Text dargestellt.
+- Geändert: „Wo ist?“-Karte wird beim Zoomen in voller Auflösung des Kartenbilds gezeichnet statt hochskaliert.
+- Neu: Zusatzrolle „Streamingverwaltung“ (Rechte-Panel /rechte, Web-ACP, Discord-Rolle gleichen Namens).
+
 ## 18.12.2026 – Neuer Ladebildschirm
 
 - Geändert: Der Ladebildschirm vor dem Verbinden ist im IslandV-Design: Foto von Los Santos, IslandV-Logo und Kästen wie im Spiel (Verbindung mit Fortschritt und Schritt 1–5, wechselnde Tipps, Musik).

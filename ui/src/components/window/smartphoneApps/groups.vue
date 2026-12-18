@@ -3,12 +3,11 @@
         <!-- Liste -->
         <div class="sp_phone_bg_sub" v-if="window == 'list'">
             <div class="d-flex flex-row sp_phone_content_head">
-                <!-- APPMERGE 15.12.2026: in der Nachrichten-App eingebettet → Reiter statt Titel -->
-                <PhoneTabs v-if="tabs" :tabs="tabs" active="groups" @select="$emit('tab', $event)" />
-                <div v-else class="sp_phone_sub_cat flex-fill">Gruppen</div>
+                <!-- PHONE3 18.12.2026: Titel immer; eingebettet in die Nachrichten-App liegen die Reiter unten -->
+                <div class="sp_phone_sub_cat flex-fill">Gruppen</div>
                 <button @click="openCreate()" class="sp_phone_btn_null_bar sp_phone_add"><i class="fas fa-plus sp_phone_add_i"></i></button>
             </div>
-            <div v-dragscroll="true" class="sp_phone_content_sub">
+            <div v-dragscroll="true" class="sp_phone_content_sub" :class="{ sp_tabbed: tabs }">
                 <div v-if="error" class="grp_error">{{ error }}</div>
                 <div v-if="list.length == 0" class="sp_phone_sub_line grp_empty">Noch keine Gruppen.</div>
                 <button v-for="g in list" :key="g.id" @click="open(g.id)" class="d-flex sp_phone_btn_null sp_phone_msg_sub">
@@ -22,6 +21,7 @@
                     <div class="d-flex sp_phone_msg_date">{{ g.time }}</div>
                 </button>
             </div>
+            <PhoneTabs v-if="tabs" :tabs="tabs" active="groups" @select="$emit('tab', $event)" />
         </div>
 
         <!-- Neue Gruppe -->

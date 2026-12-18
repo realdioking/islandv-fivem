@@ -1,4 +1,26 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/history.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
-body.theme-new-phone .hist_empty {
+body.theme-new-phone .hl_seg_btn {
+  color: rgb(var(--iv-text-rgb));
+  border-radius: 1.08vh;
+}
+body.theme-new-phone .hl_seg_on {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new-phone .hl_empty {
   color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new-phone .hl_row {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.15);
+}
+body.theme-new-phone .hl_row:hover {
+  background: rgba(var(--iv-accent-rgb), 0.25);
+}
+body.theme-new-phone .hl_dir {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new-phone .hl_sub {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new-phone .hl_time {
+  color: rgb(var(--iv-text-rgb));
 }

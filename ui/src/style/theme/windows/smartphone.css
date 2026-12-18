@@ -266,3 +266,13 @@ body.theme-new-phone .sp_phone_content_sub {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2vh), transparent);
 }
 body.theme-new-phone .sp_phone_content_sub::-webkit-scrollbar { display: none; }
+
+/* PHONE3 18.12.2026: Inhalt endet über der Reiterleiste unten (PhoneTabs.vue) */
+body.theme-new-phone .sp_phone_content_sub.sp_tabbed {
+  bottom: 7.4vh;
+}
+body.theme-new-phone .sp_phone_content_sub.sp_tabbed {
+  height: auto;
+  max-height: none;
+  -webkit-mask-image: none;
+}

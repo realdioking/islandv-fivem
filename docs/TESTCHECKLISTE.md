@@ -1330,6 +1330,21 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ohne Musikdatei: kein Musik-Kasten, Tipp-Kasten geht bis zum rechten Rand
 - [ ] Mauszeiger ist auf dem Ladebildschirm sichtbar; nach dem Laden verschwindet der Ladebildschirm wie bisher
 
+## 100. Handy: Telefon, Kontakte, Nachrichten (18.12.2026)
+
+- [ ] Telefon: Reiter unten „Ziffernblock“ und „Anrufliste“ mit Symbolen, Leiste bündig unten; beides im alten und neuen Design
+- [ ] Ziffernblock: Tasten mit Buchstaben, Löschtaste entfernt die letzte Ziffer, * und # leeren die Eingabe, grüne Taste ruft an, Enter ruft an
+- [ ] „Nummer hinzufügen“ öffnet Kontakte → neuer Kontakt mit der Nummer vorausgefüllt
+- [ ] Anrufliste: nicht angenommener Anruf (Anrufer legt auf oder du lehnst ab) rot „Verpasst“, Filter „Verpasst“ zeigt nur diese; Tippen ruft zurück
+- [ ] Kontakte: Reiter Favoriten/Kontakte; Kontakte A–Z mit Buchstaben (Umlaute unter dem Grundbuchstaben, Zahlen unter #), „+“ nur dort
+- [ ] Favoriten: Tippen ruft an, ⓘ öffnet den Kontakt, Stern im Kontakt setzt/entfernt den Favoriten
+- [ ] Nachrichten: Chatliste mit Avatar/Zeit, Reiter Chats/Gruppen unten; Gruppen funktionieren wie bisher
+- [ ] Chat: oben nur Löschen (zweimal tippen); „+“ → Emoji, Standort senden, Anrufen; Eingabeleiste ohne Lücken
+- [ ] Emojis: alle Kategorien, Emoji wird beim Empfänger richtig angezeigt (auch nach Neuverbinden), nur Emojis = groß
+- [ ] Alte Nachrichten mit :) <3 usw. zeigen weiter die Bild-Emojis; Text mit <b> erscheint als Text
+- [ ] „Wo ist?“: beim Zoomen wird die Karte nicht unschärfer als das Kartenbild selbst
+- [ ] /rechte → Zusatzrollen: „Streamingverwaltung“ vergeben/entziehen; Discord-Rolle „Streamingverwaltung“ (muss im Discord angelegt sein) wird vergeben
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

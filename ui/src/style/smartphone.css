@@ -1167,3 +1167,8 @@ input:checked+.sp_slider:before {
     font-size: 1.2vh;
     color: orange;
 }
+/* PHONE3 18.12.2026: Inhalt über der Reiterleiste unten (smartphoneApps/PhoneTabs.vue, 7,4vh hoch) */
+.sp_phone_content_sub.sp_tabbed {
+    height: 38vh;
+    max-height: 38vh;
+}

@@ -6441,6 +6441,76 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "100. Handy: Telefon, Kontakte, Nachrichten (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "gg7xkg",
+       "text": "Telefon: Reiter unten „Ziffernblock“ und „Anrufliste“ mit Symbolen, Leiste bündig unten; beides im alten und neuen Design",
+       "done": false
+      },
+      {
+       "id": "1i7q094",
+       "text": "Ziffernblock: Tasten mit Buchstaben, Löschtaste entfernt die letzte Ziffer, * und # leeren die Eingabe, grüne Taste ruft an, Enter ruft an",
+       "done": false
+      },
+      {
+       "id": "1ml5us1",
+       "text": "„Nummer hinzufügen“ öffnet Kontakte → neuer Kontakt mit der Nummer vorausgefüllt",
+       "done": false
+      },
+      {
+       "id": "16a8xfa",
+       "text": "Anrufliste: nicht angenommener Anruf (Anrufer legt auf oder du lehnst ab) rot „Verpasst“, Filter „Verpasst“ zeigt nur diese; Tippen ruft zurück",
+       "done": false
+      },
+      {
+       "id": "206759",
+       "text": "Kontakte: Reiter Favoriten/Kontakte; Kontakte A–Z mit Buchstaben (Umlaute unter dem Grundbuchstaben, Zahlen unter #), „+“ nur dort",
+       "done": false
+      },
+      {
+       "id": "6b9muv",
+       "text": "Favoriten: Tippen ruft an, ⓘ öffnet den Kontakt, Stern im Kontakt setzt/entfernt den Favoriten",
+       "done": false
+      },
+      {
+       "id": "1962kcu",
+       "text": "Nachrichten: Chatliste mit Avatar/Zeit, Reiter Chats/Gruppen unten; Gruppen funktionieren wie bisher",
+       "done": false
+      },
+      {
+       "id": "1o6bt7z",
+       "text": "Chat: oben nur Löschen (zweimal tippen); „+“ → Emoji, Standort senden, Anrufen; Eingabeleiste ohne Lücken",
+       "done": false
+      },
+      {
+       "id": "16cxwq5",
+       "text": "Emojis: alle Kategorien, Emoji wird beim Empfänger richtig angezeigt (auch nach Neuverbinden), nur Emojis = groß",
+       "done": false
+      },
+      {
+       "id": "1dnd1ia",
+       "text": "Alte Nachrichten mit :) <3 usw. zeigen weiter die Bild-Emojis; Text mit <b> erscheint als Text",
+       "done": false
+      },
+      {
+       "id": "1keqp7v",
+       "text": "„Wo ist?“: beim Zoomen wird die Karte nicht unschärfer als das Kartenbild selbst",
+       "done": false
+      },
+      {
+       "id": "1dn89t6",
+       "text": "/rechte → Zusatzrollen: „Streamingverwaltung“ vergeben/entziehen; Discord-Rolle „Streamingverwaltung“ (muss im Discord angelegt sein) wird vergeben",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

@@ -114,7 +114,7 @@ export interface UcpAccount {
   warnList: UcpWarn[];
 }
 
-const ROLE_LABELS: Readonly<Record<string, string>> = { gamedesign: 'Gamedesigner', eventver: 'Eventverwaltung', teamver: 'Teamverwaltung', frakver: 'Fraktionsverwaltung' };
+const ROLE_LABELS: Readonly<Record<string, string>> = { gamedesign: 'Gamedesigner', eventver: 'Eventverwaltung', teamver: 'Teamverwaltung', frakver: 'Fraktionsverwaltung', streamver: 'Streamingverwaltung' };
 
 export async function accountIdByDiscord(q: Queryable, discordId: string): Promise<number | null> {
   if (!/^\d{17,20}$/.test(discordId)) return null;

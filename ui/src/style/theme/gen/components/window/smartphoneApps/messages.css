@@ -1,0 +1,55 @@
+/* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/smartphoneApps/messages.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-phone aktiv. */
+body.theme-new-phone .mc_empty {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new-phone .mc_list_row {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.12);
+}
+body.theme-new-phone .mc_list_row:hover {
+  background: rgba(var(--iv-accent-rgb), 0.25);
+}
+body.theme-new-phone .mc_list_time {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new-phone .mc_list_arrow {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new-phone .mc_list_sub {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new-phone .mc_del {
+  color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new-phone .mc_plus {
+  background: rgba(var(--iv-accent-rgb), 0.7);
+}
+body.theme-new-phone .mc_plus:hover {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new-phone .mc_input {
+  border: 0.1vh solid rgba(var(--iv-text-rgb), 0.25);
+}
+body.theme-new-phone .mc_input::placeholder {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new-phone .mc_send {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new-phone .mc_plus_item:hover:not(:disabled) {
+  background: rgba(var(--iv-accent-rgb), 0.45);
+}
+body.theme-new-phone .mc_pi_call {
+  background: rgb(var(--iv-accent-rgb));
+}
+body.theme-new-phone .mc_emoji_title {
+  color: rgb(var(--iv-text-rgb));
+}
+body.theme-new-phone .mc_emoji_btn {
+  border-radius: 1.2vh;
+}
+body.theme-new-phone .mc_emoji_cat {
+  color: rgba(var(--iv-text-rgb), 0.6);
+}
+body.theme-new-phone .mc_emoji_cat_on {
+  background: rgba(var(--iv-accent-rgb), 0.45);
+}

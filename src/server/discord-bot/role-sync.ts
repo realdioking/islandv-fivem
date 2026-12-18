@@ -36,6 +36,7 @@ export const EXTRA_ROLE_NAMES: Readonly<Record<string, string>> = {
   frakver: 'Fraktionsverwaltung',
   eventver: 'Eventverwaltung',
   gamedesign: 'Gamedesigner',
+  streamver: 'Streamingverwaltung',
 };
 export const TEAM_ROLE_NAME = 'Team';
 export const LEADER_ROLE_NAME = 'Leader';

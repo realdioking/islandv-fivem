@@ -1,30 +1,50 @@
 <template>
     <div>
+        <!-- PHONE3 18.12.2026 (Betreiberwunsch, Aufbau wie iOS): Reiter unten „Favoriten“ (Tippen ruft an, (i) öffnet den
+             Kontakt) und „Kontakte“ (Standard, nach Alphabet mit Buchstaben-Überschriften, „+“ für neuen Kontakt) -->
         <div class="sp_phone_bg_sub" v-if="window == 'contactList'">
             <div class="d-flex flex-row sp_phone_content_head">
-                <div class="sp_phone_sub_cat flex-fill">Kontakte</div>
-                <button @click="addContacts()" class="sp_phone_btn_null_bar sp_phone_add"><i class="fas fa-plus sp_phone_add_i"></i>
+                <div class="sp_phone_sub_cat flex-fill">{{ tab == 'favorites' ? 'Favoriten' : 'Kontakte' }}</div>
+                <button v-if="tab == 'contacts'" @click="addContacts()" class="sp_phone_btn_null_bar sp_phone_add" title="Neuer Kontakt"><i class="fas fa-plus sp_phone_add_i"></i>
                 </button>
             </div>
-            <div v-dragscroll="true" class="sp_phone_content_sub">
-                <button v-for="contact in contacts" :key="contact.name" class="d-flex flex-row sp_phone_btn_null sp_phone_sub_line_b"
-                    @click="showContact(contact)">
-                    <div class="sp_phone_sub_line flex-fill">{{ contact.name }} <i v-if="contact.favorite" class="fas fa-star ct_fav_mark"></i></div>
-                    <div class="sp_phone_sub_line_ar"><i class="fas fa-angle-right sp_phone_add_ar"></i></div>
-                </button>
+            <div v-dragscroll="true" class="sp_phone_content_sub sp_tabbed" v-if="tab == 'favorites'">
+                <div v-if="favorites.length == 0" class="ct_empty">Noch keine Favoriten. Öffne einen Kontakt und tippe auf „Favorit“.</div>
+                <div v-for="contact in favorites" :key="'f' + contact.id + contact.name" class="d-flex ct_fav_row">
+                    <button class="d-flex flex-fill ct_fav_main" :title="'Anrufen: ' + contact.number" @click="callNumber(contact.number)">
+                        <span class="ct_mini_avatar" :style="{ background: color(contact.name) }">{{ initial(contact.name) }}</span>
+                        <span class="d-flex flex-column ct_fav_text">
+                            <span class="ct_list_name">{{ contact.name }}</span>
+                            <span class="ct_fav_sub"><i class="fas fa-phone-alt"></i> {{ contact.number }}</span>
+                        </span>
+                    </button>
+                    <button class="ct_info" title="Kontakt öffnen" @click="showContact(contact)"><i class="fas fa-info-circle"></i></button>
+                </div>
             </div>
+            <div v-dragscroll="true" class="sp_phone_content_sub sp_tabbed" v-else>
+                <div v-if="contacts.length == 0" class="ct_empty">Noch keine Kontakte. Mit „+“ legst du einen an.</div>
+                <template v-for="g in grouped">
+                    <div :key="'l' + g.letter" class="ct_letter">{{ g.letter }}</div>
+                    <button v-for="contact in g.list" :key="'c' + contact.id + contact.name" class="d-flex ct_list_row" @click="showContact(contact)">
+                        <span class="ct_mini_avatar" :style="{ background: color(contact.name) }">{{ initial(contact.name) }}</span>
+                        <span class="flex-fill ct_list_name">{{ contact.name }}</span>
+                        <i v-if="contact.favorite" class="fas fa-star ct_fav_mark"></i>
+                    </button>
+                </template>
+            </div>
+            <PhoneTabs :tabs="tabs" :active="tab" @select="tab = $event" />
         </div>
         <!-- PHONE2 16.12.2026 (Betreiberwunsch): Kontakt-Detailansicht neu – Avatar mit Initiale, Kacheln Anrufen/Nachricht/
              Favorit, Karten für Standort teilen („Wo ist?“), Standort per SMS (Bestand), Bearbeiten, Blockieren, Löschen -->
         <div class="sp_phone_bg_sub" v-if="window == 'showContact'">
             <div class="d-flex flex-row sp_phone_content_head">
                 <button @click="showContactList()" class="d-flex sp_phone_btn_null_bar sp_phone_sub_cat_nav_l flex-fill">
-                    <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> Kontakte
+                    <i class="fas fa-chevron-left sp_phone_sub_cat_nav_icon"></i> {{ tab == 'favorites' ? 'Favoriten' : 'Kontakte' }}
                 </button>
             </div>
             <div v-dragscroll="true" class="sp_phone_content_sub ct_detail">
                 <div class="ct_hero">
-                    <div class="ct_avatar">{{ initial(showContactData.name) }}</div>
+                    <div class="ct_avatar" :style="{ background: color(showContactData.name) }">{{ initial(showContactData.name) }}</div>
                     <div class="ct_name">{{ showContactData.name }}</div>
                     <div class="ct_number">{{ showContactData.number }}</div>
                 </div>
@@ -139,6 +159,8 @@
 
 <script>
     import Windows from "../../windows.js"
+    import PhoneTabs from "./PhoneTabs.vue"
+    import { initial, letterOf, avatarColor } from "./phone-format.js"
 
     import {
         dragscroll
@@ -149,12 +171,16 @@
         directives: {
             'dragscroll': dragscroll
         },
+        components: { PhoneTabs },
         props: {
             data: String
         },
         data() {
             return {
                 window: "contactList",
+                /** PHONE3: Reiter unten (favorites | contacts) */
+                tab: "contacts",
+                tabs: [{ id: "favorites", label: "Favoriten", icon: "fas fa-star" }, { id: "contacts", label: "Kontakte", icon: "fas fa-user-circle" }],
                 contacts: [
                     //{ id: 1, name: "Toni", number: 504 }, 
                 ],
@@ -171,6 +197,24 @@
             }
         },
         computed: {
+            /** PHONE3: alphabetisch sortiert (deutsche Sortierung) */
+            sorted() {
+                return [...this.contacts].sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "de", { sensitivity: "base" }))
+            },
+            /** PHONE3: nach Anfangsbuchstaben gruppiert, „#“ (Ziffern/Zeichen) am Ende */
+            grouped() {
+                const groups = []
+                for (const c of this.sorted) {
+                    const letter = letterOf(c.name)
+                    let g = groups.find((x) => x.letter === letter)
+                    if (!g) groups.push((g = { letter, list: [] }))
+                    g.list.push(c)
+                }
+                return groups.sort((a, b) => (a.letter === "#") - (b.letter === "#") || a.letter.localeCompare(b.letter))
+            },
+            favorites() {
+                return this.sorted.filter((c) => c.favorite)
+            },
             isBlocked() {
                 return !!this.showContactData && this.blocked.some(b => Number(b.number) === Number(this.showContactData.number))
             },
@@ -187,8 +231,10 @@
         },
         methods: {
             initial(name) {
-                const t = String(name == null ? "" : name).trim()
-                return t ? t.charAt(0).toUpperCase() : "#"
+                return initial(name)
+            },
+            color(name) {
+                return avatarColor(name)
             },
             toggleFavorite() {
                 const c = this.showContactData
@@ -228,10 +274,11 @@
                 this.showContactDataBackup = contact
                 this.window = "showContact"
             },
-            addContacts: function () {
+            /** PHONE3: optional mit Nummer (Ziffernblock → „Nummer hinzufügen“) */
+            addContacts: function (number) {
                 this.window = "addContact"
                 this.createContact.name = ""
-                this.createContact.number = null
+                this.createContact.number = number != null && /^\d{1,9}$/.test(String(number)) ? Number(number) : null
             },
             saveContact(){
                 for(var i = 0; i < this.contacts.length;i++){
@@ -310,6 +357,20 @@
 <!-- PHONE2 16.12.2026: Kontakt-Detailansicht – Design „Alt“ (Bestandsfarben der Handy-Apps) -->
 <style scoped>
 .ct_fav_mark { font-size: 0.85vh; color: #b7c732; margin-left: 0.3vh; }
+/* PHONE3 18.12.2026: Listen Kontakte/Favoriten */
+.ct_empty { color: rgba(175, 194, 208, 0.8); font-size: 1.1vh; padding: 1.5vh 1vh; text-align: center; }
+.ct_letter { position: sticky; top: 0; z-index: 1; padding: 0.35vh 0.8vh; font-size: 1vh; font-weight: 700; color: #8cc3e3; background: rgba(30, 39, 46, 0.92); border-bottom: 0.1vh solid rgba(175, 194, 208, 0.15); }
+.ct_list_row, .ct_fav_main { width: 100%; align-items: center; gap: 0.8vh; padding: 0.6vh 0.8vh; border: 0; background: transparent; text-align: left; cursor: pointer; outline: none; min-width: 0; }
+.ct_list_row { border-bottom: 0.1vh solid rgba(175, 194, 208, 0.12); }
+.ct_list_row:hover, .ct_fav_main:hover { background: rgba(79, 108, 130, 0.25); }
+.ct_mini_avatar { flex: none; width: 2.8vh; height: 2.8vh; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.2vh; font-weight: 700; }
+.ct_list_name { color: #fff; font-size: 1.2vh; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ct_fav_row { align-items: center; border-bottom: 0.1vh solid rgba(175, 194, 208, 0.12); }
+.ct_fav_text { min-width: 0; }
+.ct_fav_sub { color: #afc2d0; font-size: 0.95vh; }
+.ct_fav_sub i { font-size: 0.75vh; margin-right: 0.2vh; }
+.ct_info { flex: none; border: 0; background: transparent; color: #8cc3e3; font-size: 1.6vh; padding: 0.6vh 0.9vh; cursor: pointer; outline: none; }
+.ct_info:hover { color: #fff; }
 .ct_detail { padding-bottom: 1vh; }
 .ct_hero { display: flex; flex-direction: column; align-items: center; padding: 1.2vh 0 1vh; }
 .ct_avatar { width: 6.4vh; height: 6.4vh; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.6vh; font-weight: 600; color: #fff; background: rgba(79, 108, 130, 0.85); }
@@ -345,4 +406,9 @@ body.theme-new-phone .ct_row_sub, body.theme-new-phone .ct_row_arrow { color: va
 body.theme-new-phone .ct_danger .ct_row_title { color: var(--iv-danger-light); }
 body.theme-new-phone .ct_danger .ct_row_icon { color: var(--iv-danger-light); background: rgba(var(--iv-danger-rgb), 0.16); }
 body.theme-new-phone .ct_fav_mark { color: var(--iv-warn); }
+body.theme-new-phone .ct_letter { color: var(--iv-accent-light); background: rgba(13, 18, 30, 0.95); border-bottom-color: rgba(255, 255, 255, 0.07); }
+body.theme-new-phone .ct_list_row, body.theme-new-phone .ct_fav_row { border-bottom-color: rgba(255, 255, 255, 0.07); }
+body.theme-new-phone .ct_list_row:hover, body.theme-new-phone .ct_fav_main:hover { background: rgba(255, 255, 255, 0.05); }
+body.theme-new-phone .ct_fav_sub, body.theme-new-phone .ct_empty { color: rgba(255, 255, 255, 0.5); }
+body.theme-new-phone .ct_info { color: var(--iv-accent-light); }
 </style>

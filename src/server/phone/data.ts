@@ -46,6 +46,8 @@ export interface CallHistoryEntry {
   callNumber: string;
   incomming: boolean;
   callTime: Date;
+  /** PHONE3 18.12.2026: eingehender Anruf, der nicht angenommen wurde (Anrufliste „Verpasst“) */
+  missed?: boolean;
 }
 interface PhoneData {
   contacts: Map<number, Contact>;
@@ -164,8 +166,10 @@ export function addReceivedChat(c: Character, chatId: number, other: number): Ch
   return chat;
 }
 
-export function addHistory(c: Character, callNumber: string, incomming: boolean): void {
-  phoneOf(c).history.push({ callNumber, incomming, callTime: new Date() });
+export function addHistory(c: Character, callNumber: string, incomming: boolean): CallHistoryEntry {
+  const entry: CallHistoryEntry = { callNumber, incomming, callTime: new Date() };
+  phoneOf(c).history.push(entry);
+  return entry;
 }
 export const historyTime = (d: Date) => localIso(d);
 

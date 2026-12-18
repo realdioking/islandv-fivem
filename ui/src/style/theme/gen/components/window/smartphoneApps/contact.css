@@ -2,6 +2,25 @@
 body.theme-new-phone .ct_fav_mark {
   color: rgb(var(--iv-warn-rgb));
 }
+body.theme-new-phone .ct_empty {
+  color: rgba(var(--iv-text-rgb), 0.8);
+}
+body.theme-new-phone .ct_letter {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.15);
+}
+body.theme-new-phone .ct_list_row {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.12);
+}
+body.theme-new-phone .ct_list_row:hover,
+body.theme-new-phone .ct_fav_main:hover {
+  background: rgba(var(--iv-accent-rgb), 0.25);
+}
+body.theme-new-phone .ct_fav_row {
+  border-bottom: 0.1vh solid rgba(var(--iv-text-rgb), 0.12);
+}
+body.theme-new-phone .ct_fav_sub {
+  color: rgb(var(--iv-text-rgb));
+}
 body.theme-new-phone .ct_avatar {
   background: rgba(var(--iv-accent-rgb), 0.85);
 }

@@ -336,6 +336,19 @@ describe('Anrufe', () => {
     await call('smartphone_requestHistory', 1);
     expect(JSON.parse(String(to(1, 'smartphone_sendCallHistoryData').at(-1)!.args[0]))).toMatchObject([{ number: 2222, incomming: false }]);
   });
+  it('PHONE3: nicht angenommener Anruf steht beim Angerufenen als verpasst in der Anrufliste, angenommener nicht', async () => {
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_hangup', 1, null); // Anrufer legt vor der Annahme auf
+    await call('smartphone_call', 1, 2222);
+    await call('smartphone_callAccept', 2, 1111);
+    await call('smartphone_hangup', 2, null);
+    await call('smartphone_requestHistory', 2);
+    const list = JSON.parse(String(to(2, 'smartphone_sendCallHistoryData').at(-1)!.args[0])) as { incomming: boolean; missed: boolean }[];
+    expect(list.map((h) => [h.incomming, h.missed])).toEqual(expect.arrayContaining([[true, true], [true, false]]));
+    await call('smartphone_requestHistory', 1);
+    const own = JSON.parse(String(to(1, 'smartphone_sendCallHistoryData').at(-1)!.args[0])) as { missed: boolean }[];
+    expect(own.every((h) => h.missed === false)).toBe(true);
+  });
   it('besetzt, Flugmodus, unbekannte Nummer', async () => {
     await call('smartphone_call', 1, 2222);
     await call('smartphone_call', 3, 2222);

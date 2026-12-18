@@ -320,7 +320,7 @@ export function callHistory(c: Character) {
     .sort((a, b) => b.callTime.getTime() - a.callTime.getTime())
     .map((h) => {
       const number = Number.parseInt(h.callNumber, 10) || 0;
-      return { number, name: contactName(c, number), time: historyTime(h.callTime), incomming: h.incomming };
+      return { number, name: contactName(c, number), time: historyTime(h.callTime), incomming: h.incomming, missed: Boolean(h.missed) };
     });
 }
 

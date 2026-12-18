@@ -139,11 +139,14 @@
             visible() { return this.accepted.filter(p => p.signal && p.x !== null && p.y !== null) },
             mapImage() { return "map/whereis.webp" },
             layerStyle() {
+                // PHONE3 18.12.2026 (Betreiber: „wenn man rein zoomt … schön scharf“): Karte in der Zoomgröße zeichnen statt
+                // per scale() zu vergrößern – so rechnet der Browser das Bild aus der vollen Auflösung der Bilddatei
+                // (vorher wurde die kleine Darstellung hochskaliert). Pins liegen in Prozent und behalten ihre Größe.
                 return {
-                    width: this.baseW + "px",
-                    height: this.baseH + "px",
-                    transform: "translate(" + this.offsetX + "px, " + this.offsetY + "px) scale(" + this.zoom + ")",
-                    "--wi-inv": 1 / this.zoom,
+                    width: this.baseW * this.zoom + "px",
+                    height: this.baseH * this.zoom + "px",
+                    transform: "translate(" + this.offsetX + "px, " + this.offsetY + "px)",
+                    "--wi-inv": 1,
                 }
             },
             shareCandidates() {

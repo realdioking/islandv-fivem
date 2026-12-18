@@ -6,7 +6,7 @@ import { every } from '../core/timers';
 import { players, type IvPlayer } from '../core/player';
 import { world } from '../core/world';
 import { ITEM_PHONE, onItemLeavesPocket } from '../inventory/item-effects';
-import { addHistory, contactName, hasPhone, phoneOf } from './data';
+import { addHistory, contactName, hasPhone, phoneOf, type CallHistoryEntry } from './data';
 import { pairKey, setCallGroup } from '../voice/pma';
 import { hasBlocked } from './blocks';
 import { playRingtone } from './tones';
@@ -55,6 +55,8 @@ export interface PhoneCall {
   conference: boolean;
   /** CONF: Schlüssel des pma-Call-Channels (wie der 1:1-Hook: pairKey der ersten beiden) */
   key: string;
+  /** PHONE3 18.12.2026: Verlaufseintrag des Angerufenen – endet das Gespräch ohne Annahme, gilt er als verpasst */
+  calleeHistory?: CallHistoryEntry;
 }
 /** Phase 3: Umkreis, in dem Umstehende ein Lautsprecher-Gespräch hören und mitreden */
 export const SPEAKER_RANGE = 4;
@@ -159,7 +161,7 @@ function ring(caller: Character, callee: Character, shownToCallee: string, shown
   caller.player.triggerEvent('smartphone_setCalledPhonePerson', shownToCaller);
   playRingtone(callee); // PHONE2 16.12.2026: gewählter Klingelton
   caller.player.triggerEvent('sound_play', 'piepton', 20, true);
-  addHistory(callee, historyCallee, true);
+  call.calleeHistory = addHistory(callee, historyCallee, true);
   addHistory(caller, historyCaller, false);
 }
 
@@ -247,6 +249,7 @@ function finishCall(call: PhoneCall): void {
   for (const [, inv] of call.invites) clearTimeout(inv.timer);
   for (const [, inv] of call.invites) everyone.add(inv.c);
   call.invites.clear();
+  if (!call.accepted && call.calleeHistory) call.calleeHistory.missed = true;
   for (const x of everyone) {
     if (active.get(x.characterId) !== call) continue;
     active.delete(x.characterId);

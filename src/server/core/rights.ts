@@ -28,6 +28,8 @@ export const ROLES = {
   frakver: 'Fraktionsverwaltung',
   eventver: 'Eventverwaltung',
   gamedesign: 'Gamedesign',
+  /** STREAMROLE 18.12.2026 (Betreiberwunsch): Zusatzrolle ohne eigene Spielrechte – Kennzeichnung + Discord-Rolle */
+  streamver: 'Streamingverwaltung',
 } as const;
 export type Role = keyof typeof ROLES;
 export const isRole = (r: string): r is Role => Object.prototype.hasOwnProperty.call(ROLES, r);
