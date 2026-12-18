@@ -47,17 +47,41 @@ SAPD, FIB, Army, SAMD und GOV bekommen eigene Tablet-Apps und viele neue Werkzeu
 Nächste Woche wechseln wir die Seite: **der Untergrund**. 🔫
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Streifen-Übersicht
 
 ```
-# 👀 Sneak Peek #4 – Streifen-Übersicht
+# 👀 Sneak Peek #4.1 – Streifen-Übersicht
 
 Wer ist wo unterwegs, welche Streife ist frei, wie steht DEFCON? Die neue Streifen-App zeigt alles auf einen Blick.
 
 Wer von euch will zum SAPD? 🚓
 ```
 
-**Bild (anhängen):** [sneakpeeks/04-streifen.png](sneakpeeks/04-streifen.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-04-1-streifen.png](sneakpeeks/woche-04-1-streifen.png)
+
+### 2/3 – Justiz-App
+
+```
+# 👀 Sneak Peek #4.2 – Justiz-App
+
+Durchsuchungsbeschluss gefällig? Beantragen, prüfen, genehmigen – alles in der Justiz-App, mit Vermerk der Regierung.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-04-2-justiz.png](sneakpeeks/woche-04-2-justiz.png)
+
+### 3/3 – Dienstzeiten
+
+```
+# 👀 Sneak Peek #4.3 – Dienstzeiten
+
+Dienstzeiten zählen sich jetzt von selbst. Die Leitung sieht auf einen Blick, wer seine Stunden schafft.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-04-3-dienstzeit.png](sneakpeeks/woche-04-3-dienstzeit.png)
 
 ## Ankündigung – Freunde werben
 

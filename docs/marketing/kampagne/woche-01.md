@@ -47,17 +47,41 @@ Nächste Woche: **Inventar & Items** – und das ist eine der größten Änderun
 Fragen? Ab in <#SUPPORT-CHANNEL>.
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Der neue Charakter-Editor
 
 ```
-# 👀 Sneak Peek #1 – Der neue Charakter-Editor
+# 👀 Sneak Peek #1.1 – Der neue Charakter-Editor
 
 Große Farbfelder, Vorschau mit Nummer, Erst- und Zweitfarbe für Haare und Bart – so baust du dir ab Release deinen Charakter. Gewohnter Look oder neues Design? Beides geht.
 
 Was würdet ihr als Erstes anpassen? 👇
 ```
 
-**Bild (anhängen):** [sneakpeeks/01-charakter-editor.png](sneakpeeks/01-charakter-editor.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-01-1-charakter-editor.png](sneakpeeks/woche-01-1-charakter-editor.png)
+
+### 2/3 – Deine Charaktere
+
+```
+# 👀 Sneak Peek #1.2 – Deine Charaktere
+
+Alle deine Charaktere auf einen Blick – mit Geld und Spielzeit. Einen neuen legst du direkt im Spiel an.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-01-2-charselect.png](sneakpeeks/woche-01-2-charselect.png)
+
+### 3/3 – Funk direkt im Spiel
+
+```
+# 👀 Sneak Peek #1.3 – Funk direkt im Spiel
+
+Funken ohne TeamSpeak: Kanal wählen, Push-to-Talk, und in gesicherten Kanälen siehst du, wer gerade spricht – in Fraktionsfarbe.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-01-3-funk.png](sneakpeeks/woche-01-3-funk.png)
 
 ## Ankündigung – Startschuss
 

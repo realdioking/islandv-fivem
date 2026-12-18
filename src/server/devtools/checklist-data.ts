@@ -6286,6 +6286,36 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "96. IslaPic im IslandV-Design (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "i10w05",
+       "text": "Tablet → IslaPic im alten Design: blaugraue Kopfleiste „ISLAPIC“, dunkle Flächen, IslandV-Blau statt Rosa (Links, Knöpfe, aktiver Menüpunkt)",
+       "done": false
+      },
+      {
+       "id": "xcrcc",
+       "text": "Herz bei Gefällt mir rot, Unternehmens-/Gruppen-Abzeichen grün, Team-Abzeichen gold",
+       "done": false
+      },
+      {
+       "id": "1j0nzay",
+       "text": "/settings → Oberfläche → Tablet auf „Neu“: IslaPic folgt der Akzentfarbe des neuen Designs",
+       "done": false
+      },
+      {
+       "id": "1wkfld4",
+       "text": "Beitrag schreiben, Foto hochladen, kommentieren, folgen – alles bedienbar wie vorher",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

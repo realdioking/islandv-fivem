@@ -16,7 +16,7 @@ Das Inventar haben wir komplett neu gebaut. Schluss mit Listen – ab jetzt hat 
 • Gewicht und Plätze zählen – überleg dir, was du mitnimmst
 
 ## ⌨️ Schnelltasten
-• Die Tasten **.** **,** **-** benutzen die Items auf deinen Schnellplätzen
+• Die Tasten **.** **,** **-** benutzen die Items auf deinen Schnellplätzen (zweite Reihe, Plätze 5–7)
 • Weste und Verbandskasten laufen wie gewohnt mit Animation und Fortschritt
 • Was auf einer Schnelltaste liegt, bleibt dort
 
@@ -46,17 +46,41 @@ Das Inventar haben wir komplett neu gebaut. Schluss mit Listen – ab jetzt hat 
 Nächste Woche: **Handy & Tablet** – mit ein paar Apps, die ihr so noch nicht kennt. 📱
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Ordnung im Rucksack
 
 ```
-# 👀 Sneak Peek #2 – Ordnung im Rucksack
+# 👀 Sneak Peek #2.1 – Ordnung im Rucksack
 
 Raster, Schnellplätze, neue Icons: So sieht dein Inventar ab Release aus. Ziehen, stapeln, teilen – alles mit der Maus.
 
 Team Ordnung oder Team Chaos? 🎒
 ```
 
-**Bild (anhängen):** [sneakpeeks/02-inventar.png](sneakpeeks/02-inventar.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-02-1-inventar.png](sneakpeeks/woche-02-1-inventar.png)
+
+### 2/3 – Sicher tauschen
+
+```
+# 👀 Sneak Peek #2.2 – Sicher tauschen
+
+Tauschen ohne Betrug: Beide sehen alles, beide müssen bestätigen. Was du anbietest, ist so lange gesperrt.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-02-2-tausch.png](sneakpeeks/woche-02-2-tausch.png)
+
+### 3/3 – 366 neue Item-Icons
+
+```
+# 👀 Sneak Peek #2.3 – 366 neue Item-Icons
+
+366 neue Icons – jedes Item hat jetzt sein eigenes Bild. Im Inventar, im Shop und in der Warenübersicht.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-02-3-shop.png](sneakpeeks/woche-02-3-shop.png)
 
 ## Ankündigung – Teamsuche
 

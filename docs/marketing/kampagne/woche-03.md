@@ -33,6 +33,7 @@ Handy und Tablet sind beim Öffnen jetzt in deiner Hand zu sehen – und es gibt
 ```
 ## 📸 IslaPic (Tablet)
 • Das soziale Netzwerk von Los Santos: Profil mit @Namen, Beiträge, Likes, Kommentare, Folgen
+• Im **IslandV-Look** wie Laptop und Forum – oder im neuen Design, ganz wie du willst
 • Eigene Fotos hochladen – Standortdaten werden automatisch entfernt
 • Fraktionen, Gangs und Firmen bekommen eigene Konten
 
@@ -48,17 +49,41 @@ Handy und Tablet sind beim Öffnen jetzt in deiner Hand zu sehen – und es gibt
 Nächste Woche: **Staat & Justiz** – für alle, die Uniform tragen wollen. 🚓
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – „Wo ist?“
 
 ```
-# 👀 Sneak Peek #3 – „Wo ist?“
+# 👀 Sneak Peek #3.1 – „Wo ist?“
 
 Wo steckt deine Crew? Mit „Wo ist?“ siehst du alle, die ihren Standort mit dir teilen – aber nur, wenn beide zustimmen.
 
 Für wen würdest du deinen Standort freigeben? 📍
 ```
 
-**Bild (anhängen):** [sneakpeeks/03-wo-ist.png](sneakpeeks/03-wo-ist.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-03-1-wo-ist.png](sneakpeeks/woche-03-1-wo-ist.png)
+
+### 2/3 – IslaPic
+
+```
+# 👀 Sneak Peek #3.2 – IslaPic
+
+IslaPic ist zurück – jetzt im IslandV-Look. Folge Freunden und Unternehmen, like, kommentiere, poste eigene Fotos.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-03-2-islapic.png](sneakpeeks/woche-03-2-islapic.png)
+
+### 3/3 – Kalender
+
+```
+# 👀 Sneak Peek #3.3 – Kalender
+
+Was läuft diese Woche? Events, Lotto-Ziehungen und Aktionen im Handy-Kalender – mit Erinnerung, wenn du willst.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-03-3-kalender.png](sneakpeeks/woche-03-3-kalender.png)
 
 ## Ankündigung – Fraktionssuche Staat
 

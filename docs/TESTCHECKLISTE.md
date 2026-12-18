@@ -1295,6 +1295,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Danach mit demselben Discord verbinden: neuer Account, Charaktererstellung
 - [ ] Gebannter Account: nach dem Neustart Charaktere weg, Account und Bann bleiben
 
+## 96. IslaPic im IslandV-Design (18.12.2026)
+
+- [ ] Tablet → IslaPic im alten Design: blaugraue Kopfleiste „ISLAPIC“, dunkle Flächen, IslandV-Blau statt Rosa (Links, Knöpfe, aktiver Menüpunkt)
+- [ ] Herz bei Gefällt mir rot, Unternehmens-/Gruppen-Abzeichen grün, Team-Abzeichen gold
+- [ ] /settings → Oberfläche → Tablet auf „Neu“: IslaPic folgt der Akzentfarbe des neuen Designs
+- [ ] Beitrag schreiben, Foto hochladen, kommentieren, folgen – alles bedienbar wie vorher
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

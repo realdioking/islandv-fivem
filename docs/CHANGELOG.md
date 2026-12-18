@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 18.12.2026 – IslaPic im IslandV-Design, Kampagne mit 3 Sneak Peeks pro Woche
+
+- Geändert: IslaPic (Tablet) sieht im alten Design jetzt aus wie die übrigen IslandV-Apps: blaugraue Kopfleiste, Flächen in den Forum-Tönen und IslandV-Blau statt Rosa. Im neuen Design folgt IslaPic der Akzentfarbe des Designs. Aufbau und Bedienung bleiben gleich.
+- Geändert: Die Release-Kampagne hat jetzt drei Sneak-Peek-Bilder pro Woche, jeweils passend zum Changelog der Woche (24 Bilder aus der echten Spiel-UI und der Website). Die Changelogs zu Inventar, Handy & Tablet und Website/Discord sind ergänzt, unter anderem um einen Abschnitt „Deine Daten“.
+
 ## 18.12.2026 – Datenschutz: Aufbewahrungsfristen, Datenauskunft und Löschung
 
 - Neu: Aufbewahrungsfristen für Inhalte. Handy-Nachrichten werden nach 180 Tagen gelöscht. Gelöschte IslaPic-Beiträge und -Kommentare werden nach 30 Tagen endgültig entfernt, abgelaufene oder gelöschte Kleinanzeigen nach 30 Tagen, erledigte Support-Tickets nach einem Jahr. Die Fristen stehen in /settings → Datenschutz (0 = nie löschen). Das Aufräumen läuft täglich um 05:00 zusammen mit den Logs und nur, wenn eine Sicherung jünger als 24 Stunden vorhanden ist.

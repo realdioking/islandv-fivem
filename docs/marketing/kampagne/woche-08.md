@@ -31,6 +31,12 @@ Die letzten Wochen haben wir genutzt, um aufzuräumen, zu testen und abzustimmen
 • Verbinden über FiveM → Serverliste → **IslandV**
 • Discord muss in FiveM verknüpft sein, Regelwerk muss angenommen sein
 • Startpaket und Login-Bonus kommen automatisch – du musst nichts tun
+
+## 🎒 Dein Einstieg
+• **Tutorial in 7 Schritten** – führt dich zu Rathaus (Jobs), Bank, deinem ersten Job, Führerschein & Autohaus, Krankenhaus sowie Regeln & Support; am Ende gibt es **500 $** (jederzeit neu starten mit **/tutorial**)
+• **Startpaket:** 10.000 $ aufs Konto, ein Starterfahrzeug in der Garage am Flughafen, Verbandskasten, 5× Wasser und 5× Burger
+• **Login-Bonus:** an deinen ersten 7 Spieltagen je 1.500 $
+• Alpha-Tester bekommen ihre Belohnung zusätzlich automatisch
 • Freunde-Code bei der Charaktererstellung eingeben (oder bis 7 Tage später im UCP)
 • Probleme? Ticket in <#TICKET-CHANNEL> oder ingame **/support**
 
@@ -40,17 +46,43 @@ An unser Team, die Alpha-Tester und alle, die IslandV über die Jahre begleitet 
 Am **[RELEASE-DATUM]** um **[UHRZEIT] Uhr** geht's los. 🏝️
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Tutorial in 7 Schritten
 
 ```
-# 👀 Sneak Peek #8 – Willkommen zurück auf IslandV
+# 👀 Sneak Peek #8.1 – Tutorial in 7 Schritten
+
+Neu auf IslandV? Das Tutorial nimmt dich in 7 Schritten an die Hand – und am Ende gibt es 500 $.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-08-1-tutorial.png](sneakpeeks/woche-08-1-tutorial.png)
+
+### 2/3 – Startpaket
+
+```
+# 👀 Sneak Peek #8.2 – Startpaket
+
+Niemand startet bei 0: 10.000 $, ein eigenes Auto, Verbandskasten, Wasser und Burger – dazu 7 Tage Login-Bonus.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-08-2-startpaket.png](sneakpeeks/woche-08-2-startpaket.png)
+
+### 3/3 – Willkommen zurück auf IslandV
+
+```
+# 👀 Sneak Peek #8.3 – Willkommen zurück auf IslandV
 
 [CLIP/TRAILER]
 
 In wenigen Tagen ist es so weit.
 ```
 
-**Bild (anhängen):** [sneakpeeks/08-willkommen.png](sneakpeeks/08-willkommen.png) – der Text oben ist nur die kurze Bildunterschrift. Optional dazu ein Zusammenschnitt aus der Alpha als Video.
+**Bild (anhängen):** [sneakpeeks/woche-08-3-willkommen.png](sneakpeeks/woche-08-3-willkommen.png)
+
+Optional zu Bild 3 ein Zusammenschnitt aus der Alpha als Video.
 
 ## Ankündigung – Countdown
 

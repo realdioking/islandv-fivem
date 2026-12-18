@@ -54,20 +54,20 @@ async function evaluate(page, expression) {
   return r.result.value;
 }
 
-/** Bildaufbau: Inhalt (#app) auf ~83 % verkleinert und oben mittig, darunter ein Titelbalken mit Logo, „SNEAK PEEK #n“,
+/** Bildaufbau: Inhalt (body > #app – einige Laptop-Apps haben ein eigenes id="app") auf ~83 % verkleinert und oben mittig, darunter ein Titelbalken mit Logo, „SNEAK PEEK #n“,
  *  Titel und Untertitel – so verdeckt die Einblendung nichts von der Oberfläche. */
 const BAND = 184;
 const frameJs = (s) => `(() => {
   const st = document.createElement('style');
   st.textContent = \`html,body{background:#0d1217 url(${ASSETS.bg}) center/cover no-repeat!important;overflow:hidden!important}
-    #app{width:100vw;height:100vh;position:relative;transform:scale(${(H - BAND - 20) / H});transform-origin:50% 0;margin-top:14px!important;box-shadow:0 18px 60px rgba(0,0,0,.55);border-radius:6px;overflow:hidden}\`;
+    body>#app{width:100vw;height:100vh;position:relative;transform:scale(${(H - BAND - 20) / H});transform-origin:50% 0;margin-top:14px!important;box-shadow:0 18px 60px rgba(0,0,0,.55);border-radius:6px;overflow:hidden}\`;
   document.head.appendChild(st);
   const o = document.createElement('div');
   o.innerHTML = \`<div style="position:fixed;left:0;right:0;bottom:0;height:${BAND}px;z-index:2147483646;display:flex;align-items:center;gap:30px;padding:0 70px;
       background:linear-gradient(0deg,rgba(14,19,24,.97),rgba(14,19,24,.86));border-top:2px solid #4f6c82;font-family:'Segoe UI','Open Sans',Arial,sans-serif">
       <img src="${ASSETS.logo}" style="height:96px">
       <div style="flex:1">
-        <div style="display:inline-block;background:#4f6c82;color:#fff;font-weight:700;letter-spacing:.16em;font-size:17px;padding:5px 14px;border-radius:3px">SNEAK PEEK #${s.no}</div>
+        <div style="display:inline-block;background:#4f6c82;color:#fff;font-weight:700;letter-spacing:.16em;font-size:17px;padding:5px 14px;border-radius:3px">SNEAK PEEK #${s.week} · ${s.part}/3</div>
         <div style="color:#fff;font-size:46px;font-weight:800;margin-top:6px;line-height:1.1">${s.title}</div>
         <div style="color:#afc2d0;font-size:22px;margin-top:4px">${s.subtitle ?? ''}</div>
       </div>
@@ -104,14 +104,14 @@ async function main() {
       await page.send('Page.navigate', { url: s.url });
       await sleep(s.loadMs ?? 2500);
       // UI-Vorschau: Auswahlleiste und Farbverlauf ausblenden (Hintergrund kommt vom Rahmen)
-      if (s.ui !== false) await evaluate(page, "(() => { const st = document.createElement('style'); st.textContent = '.design-preview__bar{display:none!important}.design-preview,#app{background:transparent!important}#app{box-shadow:none!important}'; document.head.appendChild(st) })()");
+      if (s.ui !== false) await evaluate(page, "(() => { const st = document.createElement('style'); st.textContent = '.design-preview__bar{display:none!important}.design-preview,body>#app{background:transparent!important}body>#app{box-shadow:none!important}'; document.head.appendChild(st) })()");
       const setup = typeof s.setup === 'function' ? s.setup() : s.setup;
       if (setup) await evaluate(page, `(async () => { ${setup} })()`);
       await sleep(s.settleMs ?? 1200);
       await evaluate(page, frameJs(s));
       await sleep(300);
       const shot = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-      const file = join(OUT, `${String(s.no).padStart(2, '0')}-${s.name}.png`);
+      const file = join(OUT, `woche-${String(s.week).padStart(2, '0')}-${s.part}-${s.name}.png`);
       writeFileSync(file, Buffer.from(shot.data, 'base64'));
       await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: pre.identifier });
       console.log(`✓ ${file}`);

@@ -47,17 +47,43 @@ Wer sich gegen den Staat stellt, hat jetzt deutlich mehr Möglichkeiten – aber
 Nächste Woche: **Wirtschaft & Freizeit** – Jobs, Häuser, Rennen, Angeln und mehr. 🏁
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Abgestürzt.
 
 ```
-# 👀 Sneak Peek #5 – Abgestürzt.
+# 👀 Sneak Peek #5.1 – Abgestürzt.
 
 Irgendwo in San Andreas liegt jetzt ein Wrack. Wer ist zuerst da – Staat oder Untergrund?
 
 Was würdet ihr als Erstes tun? 🔥
 ```
 
-**Bild (anhängen):** [sneakpeeks/05-absturz.png](sneakpeeks/05-absturz.png) – der Text oben ist nur die kurze Bildunterschrift. Wenn ihr ingame ein Wrack bei Abenddämmerung aufnehmt, kann das Video das Bild ersetzen oder ergänzen.
+**Bild (anhängen):** [sneakpeeks/woche-05-1-absturz.png](sneakpeeks/woche-05-1-absturz.png)
+
+### 2/3 – Auftragsbrett
+
+```
+# 👀 Sneak Peek #5.2 – Auftragsbrett
+
+Du brauchst jemanden für einen Job? Aufträge unter Decknamen – die Belohnung liegt sicher hinterlegt, bis der Job erledigt ist.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-05-2-auftragsbrett.png](sneakpeeks/woche-05-2-auftragsbrett.png)
+
+### 3/3 – Die Beute ist im Kofferraum
+
+```
+# 👀 Sneak Peek #5.3 – Die Beute ist im Kofferraum
+
+Die Nacht war erfolgreich. Uhren und Schmuck gehen zum Hehler, das Schwarzgeld muss erst noch sauber werden …
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-05-3-untergrund.png](sneakpeeks/woche-05-3-untergrund.png)
+
+Wenn ihr ingame ein Wrack bei Abenddämmerung aufnehmt, kann das Video Bild 1 ersetzen oder ergänzen.
 
 ## Ankündigung – Fraktionssuche Gangs & Unternehmen
 

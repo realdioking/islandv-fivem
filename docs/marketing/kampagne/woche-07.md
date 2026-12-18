@@ -36,20 +36,50 @@
 • Das Team sieht sofort, wo du bist und was passiert ist – weniger Rückfragen, schnellere Hilfe
 • Fehler im Spiel werden automatisch an das Team gemeldet
 
+## 🔒 Deine Daten
+• Chats, gelöschte IslaPic-Beiträge, alte Anzeigen und erledigte Tickets werden **automatisch gelöscht** – nichts liegt ewig herum
+• **Datenauskunft** auf Anfrage: Du bekommst alles, was wir zu deinem Account gespeichert haben, als Datei
+• **Löschung** auf Anfrage: Account, Charaktere und Spielinhalte – per Ticket „Datenschutz“
+• Impressum und Datenschutzerklärung in <#IMPRESSUM-CHANNEL>
+
 Nächste Woche: **die letzte Woche vor dem Release.** 🏝️
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Dein Account im Browser
 
 ```
-# 👀 Sneak Peek #7 – Dein Account im Browser
+# 👀 Sneak Peek #7.1 – Dein Account im Browser
 
 Visum, Payday-Countdown, letzter Standort, Freunde-Code – alles auf einen Blick, ohne dass du ingame sein musst.
 
 Was fehlt euch noch im UCP? Schreibt's unten rein 👇
 ```
 
-**Bild (anhängen):** [sneakpeeks/07-ucp.png](sneakpeeks/07-ucp.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-07-1-ucp.png](sneakpeeks/woche-07-1-ucp.png)
+
+### 2/3 – Regelwerk auf der Website
+
+```
+# 👀 Sneak Peek #7.2 – Regelwerk auf der Website
+
+Das Regelwerk jetzt auch auf der Website: vier Kategorien, feste Regelnummern und eine Suche.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-07-2-regelwerk.png](sneakpeeks/woche-07-2-regelwerk.png)
+
+### 3/3 – Support mit Live-Chat
+
+```
+# 👀 Sneak Peek #7.3 – Support mit Live-Chat
+
+Ticket geschrieben, Team ist da: mit Live-Chat, Verlauf und allem, was das Team zur Hilfe braucht – ohne zehn Rückfragen.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-07-3-support.png](sneakpeeks/woche-07-3-support.png)
 
 ## Ankündigung – Release-Datum + alle Belohnungen
 

@@ -47,17 +47,41 @@
 Nächste Woche: **Website, UCP & Discord** – und das Release-Datum. 📅
 ```
 
-## Sneak Peek
+## Sneak Peeks (3 Bilder)
+
+Drei Bilder aus der echten Spiel-UI, die zum Changelog dieser Woche passen. Am besten über die Woche verteilt posten (z. B. Montag, Mittwoch, Freitag mit dem Changelog) – oder alle drei zusammen in einen Post. Der Text ist jeweils nur die kurze Bildunterschrift.
+
+### 1/3 – Rundenzeit läuft
 
 ```
-# 👀 Sneak Peek #6 – Rundenzeit läuft
+# 👀 Sneak Peek #6.1 – Rundenzeit läuft
 
 Rennstrecke, Renn-HUD, Bestzeit in der Handy-App. Wer holt sich die erste Wochen-Bestzeit auf IslandV?
 
 Welches Auto nehmt ihr? 🏁
 ```
 
-**Bild (anhängen):** [sneakpeeks/06-rennen.png](sneakpeeks/06-rennen.png) – der Text oben ist nur die kurze Bildunterschrift.
+**Bild (anhängen):** [sneakpeeks/woche-06-1-rennen.png](sneakpeeks/woche-06-1-rennen.png)
+
+### 2/3 – Staatslotterie
+
+```
+# 👀 Sneak Peek #6.2 – Staatslotterie
+
+Einmal reich werden? Lose gibt es am Lotto-Stand am Würfelpark – gezogen wird jeden Abend live.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-06-2-lotterie.png](sneakpeeks/woche-06-2-lotterie.png)
+
+### 3/3 – Angeln & Jagd
+
+```
+# 👀 Sneak Peek #6.3 – Angeln & Jagd
+
+Größter Fisch der Woche, bester Jäger? Die Ranglisten laufen automatisch – und die Sieger bekommen Geld.
+```
+
+**Bild (anhängen):** [sneakpeeks/woche-06-3-wettbewerbe.png](sneakpeeks/woche-06-3-wettbewerbe.png)
 
 ## Ankündigung – Teamsuche (2. Runde) + Countdown
 

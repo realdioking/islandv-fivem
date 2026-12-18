@@ -344,6 +344,8 @@
     let uploadSeq = 0
 
     /**
+     * IVDESIGN 18.12.2026 (Betreiber: „mach IslaPic auch im islandv design“): Farben wie Forum/Spiel-UI und Dienst-Apps
+     * (Kopfleiste #4f6c82, Flächen #1e272e/#263038/#2b363f, Akzent #8cc3e3) statt Rosa-Verlauf; Aufbau unverändert.
      * IslaPic (13.12.2026, server/laptop/social.ts, docs/specs/SOCIAL-app.md): Profil, Feed (Gefolgt/Entdecken), Beiträge
      * mit Bild aus fester Auswahl und Ort-Tag, Likes, Kommentare, Folgen, Aktivität, Melden; Team: Meldungen, Löschen,
      * Sperren. Alle Texte nur per Interpolation (kein HTML-Einsetzen). Die Oberfläche prüft Eingaben nur zur Anzeige – Längen,
@@ -732,16 +734,16 @@
 </script>
 
 <style scoped>
-.sg_app { position: relative; display: flex; width: 100%; height: 62vh; color: rgba(255, 255, 255, 0.9); font-size: 1.25vh; background: #121318; overflow: hidden; }
-.sg_nav { width: 19vh; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.4vh; padding: 1.4vh 1vh; background: #17181f; border-right: 1px solid rgba(255, 255, 255, 0.06); }
-.sg_brand { display: flex; align-items: center; gap: 0.8vh; font-size: 2vh; font-weight: 700; margin-bottom: 1.4vh; background: linear-gradient(90deg, #ffb347, #ff5e9c, #8f6bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sg_app { position: relative; display: flex; width: 100%; height: 62vh; color: rgba(255, 255, 255, 0.9); font-size: 1.25vh; background: #1e272e; overflow: hidden; }
+.sg_nav { width: 19vh; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.4vh; padding: 1.4vh 1vh; background: #263038; border-right: 1px solid rgba(79, 108, 130, 0.4); }
+.sg_brand { display: flex; align-items: center; gap: 0.8vh; margin: -1.4vh -1vh 1.2vh; padding: 1vh 1.2vh; font-size: 1.6vh; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1vh; color: #afc2d0; text-shadow: 0 0.1vh 0.2vh rgba(0, 0, 0, 0.6); background: rgba(79, 108, 130, 0.7) linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%); }
 .sg_logo { width: 3.2vh; height: 3.2vh; border-radius: 0.8vh; }
-.sg_nav_btn { display: flex; align-items: center; gap: 1vh; text-align: left; background: none; border: none; color: rgba(255, 255, 255, 0.75); padding: 0.8vh 1vh; border-radius: 0.8vh; font-size: 1.3vh; cursor: pointer; }
-.sg_nav_btn i { width: 1.8vh; text-align: center; }
+.sg_nav_btn { display: flex; align-items: center; gap: 1vh; text-align: left; background: none; border: none; color: rgba(255, 255, 255, 0.75); padding: 0.8vh 1vh; border-radius: 0.3vh; font-size: 1.3vh; cursor: pointer; }
+.sg_nav_btn i { width: 1.8vh; text-align: center; color: #afc2d0; }
 .sg_nav_btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
-.sg_nav_btn.active { background: rgba(255, 94, 156, 0.16); color: #ff8fb8; font-weight: 600; }
+.sg_nav_btn.active { background: rgba(0, 0, 0, 0.35); color: #fff; font-weight: 600; box-shadow: inset 0.3vh 0 0 #a2c1d8; }
 .sg_nav_btn:disabled { opacity: 0.4; cursor: default; }
-.sg_nav_team { margin-top: 1vh; color: rgba(255, 200, 120, 0.85); }
+.sg_nav_team { margin-top: 1vh; color: #fec627; }
 .sg_nav_me { margin-top: auto; display: flex; align-items: center; gap: 0.8vh; padding-top: 1vh; border-top: 1px solid rgba(255, 255, 255, 0.06); min-width: 0; }
 .sg_nav_me_text { display: flex; flex-direction: column; min-width: 0; }
 .sg_nav_me_text b, .sg_nav_me_text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -753,9 +755,9 @@
 .sg_empty { text-align: center; opacity: 0.6; padding: 4vh 2vh; }
 .sg_muted { opacity: 0.6; }
 .sg_pad { padding: 1vh; }
-.sg_link { color: #ff8fb8; cursor: pointer; text-decoration: none; }
+.sg_link { color: #8cc3e3; cursor: pointer; text-decoration: none; }
 .sg_link:hover { text-decoration: underline; }
-.sg_card { background: #1b1c24; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 1vh; padding: 1.2vh 1.4vh; margin: 0 auto 1.2vh; max-width: 62vh; }
+.sg_card { background: #2b363f; border: 1px solid rgba(79, 108, 130, 0.35); border-radius: 0.4vh; padding: 1.2vh 1.4vh; margin: 0 auto 1.2vh; max-width: 62vh; }
 .sg_post_head { display: flex; align-items: center; gap: 1vh; margin-bottom: 0.8vh; }
 .sg_post_who { display: flex; flex-direction: column; min-width: 0; flex: 1; cursor: pointer; }
 .sg_post_who small { opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -772,21 +774,21 @@
 .sg_act { background: none; border: none; color: rgba(255, 255, 255, 0.75); font-size: 1.3vh; padding: 0.3vh 0.8vh; border-radius: 0.6vh; cursor: pointer; }
 .sg_act:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
 .sg_act:disabled { opacity: 0.4; cursor: default; }
-.sg_liked { color: #ff5e7e; }
+.sg_liked { color: #e57368; }
 .sg_danger { color: #ff8a80 !important; }
 .sg_fill { flex: 1; min-width: 0; }
 .sg_inline { display: flex; align-items: center; gap: 0.6vh; margin-top: 0.8vh; flex-wrap: wrap; }
 .sg_inline small { opacity: 0.6; }
-.sg_input { flex: 1; min-width: 10vh; height: 3vh; background: #0f1015; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.6vh; padding: 0 0.9vh; font-size: 1.2vh; }
-.sg_input:focus, .sg_textarea:focus { outline: none; border-color: rgba(255, 94, 156, 0.6); }
+.sg_input { flex: 1; min-width: 10vh; height: 3vh; background: #1a2228; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.6vh; padding: 0 0.9vh; font-size: 1.2vh; }
+.sg_input:focus, .sg_textarea:focus { outline: none; border-color: #4f99c3; }
 .sg_input_xs { flex: 0 0 7vh; min-width: 7vh; }
-.sg_textarea { width: 100%; height: 12vh; resize: none; background: #0f1015; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.6vh; padding: 0.7vh 0.9vh; font-size: 1.2vh; }
+.sg_textarea { width: 100%; height: 12vh; resize: none; background: #1a2228; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.6vh; padding: 0.7vh 0.9vh; font-size: 1.2vh; }
 .sg_textarea_s { height: 7vh; }
 .sg_btn { background: rgba(255, 255, 255, 0.08); color: #fff; border: none; border-radius: 0.7vh; padding: 0.6vh 1.4vh; font-size: 1.2vh; cursor: pointer; white-space: nowrap; }
 .sg_btn:hover { background: rgba(255, 255, 255, 0.14); }
 .sg_btn:disabled { opacity: 0.4; cursor: default; }
-.sg_btn_primary { background: linear-gradient(90deg, #ff7a59, #ff4f8b); }
-.sg_btn_primary:hover { background: linear-gradient(90deg, #ff8a6d, #ff6a9e); }
+.sg_btn_primary { background: rgba(79, 108, 130, 0.9) linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.12) 110%); }
+.sg_btn_primary:hover { background: rgba(79, 108, 130, 1) linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.18) 110%); }
 .sg_btn_danger { background: rgba(229, 57, 53, 0.75); }
 .sg_btn_danger:hover { background: rgba(229, 57, 53, 0.95); }
 .sg_btn_xs { padding: 0.3vh 0.8vh; font-size: 1.05vh; }
@@ -798,7 +800,7 @@
 .sg_check { display: flex !important; align-items: center; gap: 0.7vh; cursor: pointer; }
 .sg_handle_row { display: flex; align-items: center; gap: 0.5vh; }
 .sg_avatar_pick, .sg_image_pick { display: flex; flex-wrap: wrap; gap: 0.7vh; }
-.sg_picked { box-shadow: 0 0 0 0.3vh #ff5e9c !important; }
+.sg_picked { box-shadow: 0 0 0 0.3vh #8cc3e3 !important; }
 .sg_pick { width: 6vh; height: 4.5vh; border-radius: 0.6vh; border: none; font-size: 2vh; cursor: pointer; box-shadow: 0 0 0 0.1vh rgba(255, 255, 255, 0.15); }
 .sg_pick_none { background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.7); font-size: 1.1vh; }
 .sg_error { color: #ff8a80; margin-top: 1vh; }
@@ -815,9 +817,9 @@
 .sg_ach_count i { color: #d4af37; }
 .sg_ach_tag { padding: 0.2vh 0.8vh; border-radius: 1vh; background: rgba(212, 175, 55, 0.18); font-size: 1.1vh; }
 .sg_counts { display: flex; gap: 2vh; margin: 0.8vh 0; opacity: 0.85; }
-.sg_badge { font-size: 1vh; padding: 0.2vh 0.8vh; border-radius: 1vh; background: rgba(255, 94, 156, 0.18); color: #ff8fb8; white-space: nowrap; }
+.sg_badge { font-size: 1vh; padding: 0.2vh 0.8vh; border-radius: 0.3vh; background: rgba(79, 153, 195, 0.2); color: #8cc3e3; white-space: nowrap; }
 .sg_grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6vh; max-width: 62vh; margin: 0 auto 1.2vh; }
-.sg_tile { position: relative; aspect-ratio: 1 / 1; border-radius: 0.6vh; overflow: hidden; background: #1b1c24; cursor: pointer; }
+.sg_tile { position: relative; aspect-ratio: 1 / 1; border-radius: 0.3vh; overflow: hidden; background: #2b363f; cursor: pointer; }
 .sg_tile_img { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 0.6vh; }
 .sg_tile_img .sg_sticker { font-size: 4.5vh; }
 .sg_tile_text { padding: 1vh; font-size: 1.1vh; overflow: hidden; height: 100%; word-break: break-word; opacity: 0.85; }
@@ -827,25 +829,25 @@
 .sg_report_img { width: 8vh; height: 6vh; flex-shrink: 0; }
 .sg_report_img .sg_sticker { font-size: 3vh; }
 /* UPLOAD 14.12.2026: eigene Fotos (Beitrag: ganzes Bild sichtbar; Kacheln: zugeschnitten) */
-.sg_photo { background: #0b0c10; overflow: hidden; }
+.sg_photo { background: #151b20; overflow: hidden; }
 .sg_photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .sg_tile_img.sg_photo img { object-fit: cover; }
 .sg_upload { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8vh; margin-top: 0.8vh; padding: 0.8vh; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 0.8vh; outline: none; }
-.sg_upload:focus { border-color: rgba(255, 94, 156, 0.6); }
+.sg_upload:focus { border-color: #4f99c3; }
 /* ISLAACC 14.12.2026: Kontowechsel, Organisations-Abzeichen, Suche */
 .sg_accounts { display: flex; flex-direction: column; gap: 0.3vh; padding-top: 0.8vh; }
 .sg_acc_btn { display: flex; align-items: center; gap: 0.8vh; text-align: left; background: none; border: none; color: rgba(255, 255, 255, 0.75); padding: 0.5vh 0.8vh; border-radius: 0.7vh; font-size: 1.1vh; cursor: pointer; min-width: 0; }
 .sg_acc_btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
-.sg_acc_btn.active { background: rgba(255, 94, 156, 0.16); color: #ff8fb8; cursor: default; }
+.sg_acc_btn.active { background: rgba(0, 0, 0, 0.35); color: #fff; cursor: default; box-shadow: inset 0.3vh 0 0 #a2c1d8; }
 .sg_acc_text { display: flex; flex-direction: column; min-width: 0; }
 .sg_acc_text b, .sg_acc_text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg_acc_text small { opacity: 0.6; }
-.sg_banner_org { background: rgba(143, 107, 255, 0.18); color: #c9b8ff; }
-.sg_badge_org { background: rgba(143, 107, 255, 0.2); color: #c9b8ff; font-weight: 400; }
+.sg_banner_org { background: rgba(79, 130, 111, 0.25); color: #8cc5b0; }
+.sg_badge_org { background: rgba(79, 130, 111, 0.3); color: #8cc5b0; font-weight: 400; }
 .sg_search_row { display: flex; gap: 0.8vh; align-items: center; }
 .sg_reasons { margin: 0.6vh 0 0; padding-left: 2vh; opacity: 0.75; font-size: 1.1vh; }
-.sg_side { width: 34vh; flex-shrink: 0; display: flex; flex-direction: column; background: #17181f; border-left: 1px solid rgba(255, 255, 255, 0.06); }
-.sg_side_head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.2vh; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.sg_side { width: 34vh; flex-shrink: 0; display: flex; flex-direction: column; background: #263038; border-left: 1px solid rgba(79, 108, 130, 0.4); }
+.sg_side_head { display: flex; align-items: center; justify-content: space-between; padding: 1vh 1.2vh; color: #afc2d0; text-transform: uppercase; letter-spacing: 0.08vh; text-shadow: 0 0.1vh 0.2vh rgba(0, 0, 0, 0.6); background: rgba(79, 108, 130, 0.7) linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.1) 110%); }
 .sg_side_post { padding: 1vh 1.2vh; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .sg_side_post .sg_tile_img { height: 14vh; margin-bottom: 0.8vh; }
 .sg_side_list { flex: 1; overflow-y: auto; padding: 0.6vh 1.2vh; }
@@ -856,6 +858,14 @@
 /* Design „Neu“: weichere Flächen passend zum Tablet-Gehäuse; „Alt“ bleibt kantiger */
 body.theme-new-tablet .sg_app { background: rgba(10, 12, 20, 0.92); border-radius: 1.6vh 1.6vh 0 0; }
 body.theme-new-tablet .sg_nav, body.theme-new-tablet .sg_side { background: rgba(255, 255, 255, 0.035); }
-body.theme-new-tablet .sg_card { border-radius: 1.4vh; background: rgba(255, 255, 255, 0.05); }
+body.theme-new-tablet .sg_card { border-radius: 1.4vh; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.06); }
+body.theme-new-tablet .sg_brand { margin: 0 0 1.4vh; padding: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 2vh; color: rgb(var(--iv-text-rgb)); text-shadow: none; }
+body.theme-new-tablet .sg_nav_btn { border-radius: 0.8vh; }
+body.theme-new-tablet .sg_nav_btn.active, body.theme-new-tablet .sg_acc_btn.active { background: rgba(var(--iv-accent-rgb), 0.3); box-shadow: none; }
+body.theme-new-tablet .sg_nav_btn i { color: inherit; }
+body.theme-new-tablet .sg_btn_primary { background: rgb(var(--iv-accent-rgb)); }
+body.theme-new-tablet .sg_btn_primary:hover { background: rgba(var(--iv-accent-rgb), 0.85); }
+body.theme-new-tablet .sg_link { color: rgb(var(--iv-text-rgb)); }
+body.theme-new-tablet .sg_side_head { background: none; color: rgb(var(--iv-text-rgb)); text-transform: none; letter-spacing: 0; text-shadow: none; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 </style>
 <style scoped src="../../../style/scrollbar_laptop.css"></style>
