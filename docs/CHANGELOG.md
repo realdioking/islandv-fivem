@@ -1,5 +1,14 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Release-Kampagne
+
+- Neu: docs/marketing/kampagne/ mit Posts für 8 Wochen bis zum Release:
+  - je Woche ein Changelog zu einem Themenbereich (Fundament, Inventar, Handy/Tablet, Staat, Untergrund, Wirtschaft, Website/Discord, Feinschliff)
+  - ein passender Sneak Peek mit Aufnahme-Anleitung
+  - eine Ankündigung (Release, Teamsuche, Fraktionssuche, Freunde werben, Belohnungen)
+  - dazu der Release-Tag-Post
+  Alle Nachrichten liegen unter dem Discord-Limit von 2.000 Zeichen, die Belohnungswerte entsprechen den Standard-Einstellungen.
+
 ## 18.12.2026 – Release-Plan
 
 - Neu: docs/RELEASE_PLAN.md: Vorschlag für den Weg zum Release mit Phase 0 (Alpha vorbereiten), Closed Alpha, Release-Vorbereitung, Release-Tag und erste zwei Wochen.
