@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Ladebildschirm-Musik ab 0:33
+
+- Geändert: Die Musik auf dem Ladebildschirm beginnt bei 0:33 und springt am Ende wieder dorthin zurück.
+
 ## 18.12.2026 – O'Neil-Ranch und Absturzwrack am Boden
 
 - Behoben: Die Gebäude der O'Neil-Ranch bei Grapeseed fehlten (FiveM lädt sie nicht von sich aus) – werden jetzt beim Start geladen.

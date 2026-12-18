@@ -129,7 +129,7 @@
     </section>
   </div>
 
-  <audio id="audio" src="music/loading.mp3" loop preload="auto"></audio>
+  <audio id="audio" src="music/loading.mp3" preload="auto"></audio>
 
 <script>
   /* ---------- Musik ---------- */
@@ -163,6 +163,11 @@
   function togglePause() { if (audio.paused) { paused = false; tryPlay(); } else { paused = true; audio.pause(); } store(); render(); }
   document.getElementById('mTitle').textContent = TRACK.title;
   document.getElementById('mArtist').textContent = TRACK.artist;
+  // 18.12.2026 (Betreiber: „der aktuelle loading song soll ab der 33. sekunde beginnen“): Start und jede Wiederholung ab 0:33
+  var START_AT = 33;
+  function toStart() { if (audio.duration > START_AT) audio.currentTime = START_AT; }
+  if (audio.readyState >= 1) toStart(); else audio.addEventListener('loadedmetadata', toStart, { once: true });
+  audio.addEventListener('ended', function () { toStart(); if (!paused) tryPlay(); });
   audio.addEventListener('canplay', function () { box.classList.remove('off'); apply(); if (!paused) tryPlay(); }, { once: true });
   audio.addEventListener('play', render);
   audio.addEventListener('pause', render);
