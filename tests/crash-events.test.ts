@@ -178,11 +178,12 @@ describe('CRASH Beute', () => {
   });
 });
 
-describe('MAZWRECK: großes Frachtflugzeug-Wrack', () => {
+describe('MAZWRECK: großes Frachtflugzeug-Wrack (Arena)', () => {
   it('Kiste liegt neben dem Rumpf, dreht mit dem Wrack; altes Wrack wie bisher 9 m', () => {
     const r = (o: { dx: number; dy: number }) => [Math.round(o.dx), Math.round(o.dy)];
-    expect(r(C.crateOffset('cs2_06c_cargoplane_iplgroup', 0))).toEqual([-26, -56]);
-    expect(r(C.crateOffset('cs2_06c_cargoplane_iplgroup', 90))).toEqual([56, -26]);
+    expect(C.MAZ_MODEL).toBe('xs_combined2_dystplane_10');
+    expect(r(C.crateOffset(C.MAZ_MODEL, 0))).toEqual([-18, -56]);
+    expect(r(C.crateOffset(C.MAZ_MODEL, 90))).toEqual([56, -18]);
     expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 0))).toEqual([9, 0]);
     expect(r(C.crateOffset('apa_mp_apa_crashed_usaf_01a', 90))).toEqual([0, 9]);
   });

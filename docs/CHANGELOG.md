@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – MAZ: großes Arena-Frachtflugzeug
+
+- Behoben: Das große Frachtflugzeug-Wrack erschien beim MAZ nicht – es ist nur Teil der GTA-Karte und kann nicht frei platziert werden. Der MAZ zeigt jetzt fest das abgestürzte viermotorige Frachtflugzeug aus der Arena (xs_combined2_dystplane_10, ca. 260 × 93 m), sauber auf den Boden gesetzt; die Kiste steht seitlich am Rumpf. Die Auswahl „MAZ: Wrack-Modell“ in /settings entfällt.
+
 ## 18.12.2026 – Ladebildschirm-Musik ab 0:33
 
 - Geändert: Die Musik auf dem Ladebildschirm beginnt bei 0:33 und springt am Ende wieder dorthin zurück.

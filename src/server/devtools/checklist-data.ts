@@ -6682,8 +6682,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "yuctrb",
-       "text": "MAZ zeigt das große Frachtflugzeug-Wrack; Kiste steht daneben und lässt sich aufschweißen",
+       "id": "1mzzs0u",
+       "text": "MAZ zeigt das große Arena-Frachtflugzeug (xs_combined2_dystplane_10) auf dem Boden (nicht schwebend, nicht versunken); Kiste steht seitlich am Rumpf und lässt sich aufschweißen",
        "done": false
       },
       {

@@ -23,8 +23,16 @@ function scan(): void {
     const [found, groundZ] = GetGroundZFor_3dCoord(x!, y!, oz! + 300, false) as unknown as [boolean, number];
     if (!found) continue; // Boden noch nicht gestreamt – nächster Durchlauf
     FreezeEntityPosition(obj, false);
-    SetEntityCoordsNoOffset(obj, x!, y!, groundZ + 1, false, false, false);
-    if (!PlaceObjectOnGroundProperly(obj)) SetEntityCoordsNoOffset(obj, x!, y!, groundZ, false, false, false);
+    // MAZWRECK 18.12.2026: Modelle, deren Ursprung deutlich unter/über der Geometrie liegt (Arena-Frachtflugzeug: Umriss
+    // beginnt 41,6 m über dem Ursprung), mit der Unterkante des Umrisses auf den Boden setzen, nicht mit dem Ursprung
+    const [min] = GetModelDimensions(GetEntityModel(obj)) as unknown as [number[], number[]];
+    const bottom = min?.[2] ?? 0;
+    if (Math.abs(bottom) > 2) {
+      SetEntityCoordsNoOffset(obj, x!, y!, groundZ - bottom, false, false, false);
+    } else {
+      SetEntityCoordsNoOffset(obj, x!, y!, groundZ + 1, false, false, false);
+      if (!PlaceObjectOnGroundProperly(obj)) SetEntityCoordsNoOffset(obj, x!, y!, groundZ, false, false, false);
+    }
     FreezeEntityPosition(obj, true);
     grounded.add(obj);
   }
