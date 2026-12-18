@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Spickzettel für den Betrieb
+
+- Neu: deploy/server/SPICKZETTEL.md – alle Befehle für Verbindung, Freigabe, Testserver, Discord-Bot, Sicherungen, Assets und Ingame-Admin auf einer Seite.
+
 ## 18.12.2026 – Discord-Einladung bei geschlossenen DMs
 
 - Neu: Hinweis beim Spawn, wenn der Bot eine Einladung in den Team- oder Fraktions-Discord nicht per Privatnachricht zustellen konnte: Der Spieler soll in Discord Direktnachrichten von Server-Mitgliedern zulassen. Sobald die Einladung ankommt, kommt auch kein Hinweis mehr.
