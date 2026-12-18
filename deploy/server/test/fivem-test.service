@@ -11,7 +11,9 @@ Wants=network-online.target
 [Service]
 User=ubuntu
 WorkingDirectory=/home/ubuntu/fivem-test/data
-ExecStart=/home/ubuntu/fivem/server/run.sh +exec server.cfg
+# FXServer liest die Konsole: leere Eingabe (/dev/null) gilt als Strg+C und beendet ihn sofort – daher eine Eingabe, die
+# offen bleibt. Endet FXServer, räumt systemd den sleep-Prozess mit der Control-Group ab.
+ExecStart=/bin/bash -c 'exec /home/ubuntu/fivem/server/run.sh +exec server.cfg < <(exec sleep infinity)'
 Restart=always
 RestartSec=10
 CPUWeight=20
