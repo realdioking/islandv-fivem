@@ -1369,6 +1369,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Freigabe entzogen (DEFCON 4/5) → Partnermarker verschwinden nach kurzer Zeit, eigene bleiben
 - [ ] FIB sieht keine Army-Marker
 
+## 104. Klassisches HUD (18.12.2026)
+
+- [ ] Links über der Minimap: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld – nichts überdeckt die Minimap (auch bei anderer Bildschirmauflösung)
+- [ ] Sprachreichweite wechseln: Stufe 1–3 füllt das Feld zu ⅓/⅔/voll mit 1/2/3 Wellen; Stufe 4 voll mit Megafon
+- [ ] Funk an → grünes Feld; aus → leer
+- [ ] Essen/Trinken sinken → Füllstand sinkt, unter 30 gelb, unter 15 rot; Training füllt sich mit dem Trainingswert
+- [ ] Geld erhalten/ausgeben → Bargeld aktualisiert sich
+- [ ] /mute bzw. Team-Mute → durchgestrichenes Mikrofon, beim Team-Mute Restzeit daneben
+- [ ] /settings Design Neu → gleiche Anordnung in neuen Farben
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

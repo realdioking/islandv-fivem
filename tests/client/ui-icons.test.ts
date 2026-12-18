@@ -46,12 +46,11 @@ describe('Symbole nur aus dem lokalen Font Awesome 5', () => {
     const missing = [...iconUses(files)].filter(([k]) => !defined.has(k) && !KNOWN_OUTSIDE_UI.has(k));
     expect(missing).toEqual([]);
   });
-  it('das Funk-Symbol im HUD ist eine lokale SVG (Alt- und Neu-Design)', () => {
+  it('HUDKLASSIK: HUD über der Minimap mit Training, Essen, Trinken, Sprache (Megafon), Funk, Bargeld', () => {
     const stats = readFileSync(join(root, 'ui', 'src', 'components', 'hud', 'Stats.vue'), 'utf8');
+    for (const t of ['Training', 'Essen', 'Trinken', 'Funk', 'Bargeld']) expect(stats).toContain(`title="${t}"`);
+    expect(stats).toContain('fa-bullhorn');
+    expect(stats).toContain('class="hc_speaker"');
     expect(stats).not.toContain('fa-walkie-talkie');
-    expect(stats.match(/<radio-icon \/>/g)).toHaveLength(2);
-    const icon = readFileSync(join(root, 'ui', 'src', 'components', 'hud', 'RadioIcon.vue'), 'utf8');
-    expect(icon).toMatch(/<svg[^>]*viewBox="0 0 384 512"/);
-    expect(icon).toContain('fill: currentColor');
   });
 });

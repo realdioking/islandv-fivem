@@ -10,7 +10,7 @@
 export const THEME_AREAS = {
   phone: ['window/Smartphone.vue', 'window/smartphoneApps/', 'hud/Smartphone.vue', 'hud/PhoneIsland.vue'],
   tablet: ['window/Laptop.vue', 'window/laptopApps/', 'hud/Laptop.vue', 'hud/LaptopApps/'],
-  radio: ['window/Funk.vue', 'hud/FunkHud.vue', 'hud/RadioIcon.vue'],
+  radio: ['window/Funk.vue', 'hud/FunkHud.vue'],
   hud: ['hud/Stats.vue'],
   // UIAREA2 16.12.2026: Benachrichtigungen (notify) und Ankündigungen (announce) ebenfalls einzeln
   notify: ['hud/Notification.vue'],

@@ -6616,6 +6616,51 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "104. Klassisches HUD (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "123ilux",
+       "text": "Links über der Minimap: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld – nichts überdeckt die Minimap (auch bei anderer Bildschirmauflösung)",
+       "done": false
+      },
+      {
+       "id": "1dg1vox",
+       "text": "Sprachreichweite wechseln: Stufe 1–3 füllt das Feld zu ⅓/⅔/voll mit 1/2/3 Wellen; Stufe 4 voll mit Megafon",
+       "done": false
+      },
+      {
+       "id": "1eewt9w",
+       "text": "Funk an → grünes Feld; aus → leer",
+       "done": false
+      },
+      {
+       "id": "1gx0bxv",
+       "text": "Essen/Trinken sinken → Füllstand sinkt, unter 30 gelb, unter 15 rot; Training füllt sich mit dem Trainingswert",
+       "done": false
+      },
+      {
+       "id": "1x58dh3",
+       "text": "Geld erhalten/ausgeben → Bargeld aktualisiert sich",
+       "done": false
+      },
+      {
+       "id": "1ytbxub",
+       "text": "/mute bzw. Team-Mute → durchgestrichenes Mikrofon, beim Team-Mute Restzeit daneben",
+       "done": false
+      },
+      {
+       "id": "36byli",
+       "text": "/settings Design Neu → gleiche Anordnung in neuen Farben",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

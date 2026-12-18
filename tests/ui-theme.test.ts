@@ -252,7 +252,6 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
     const sa = styleAreas();
     expect(sa.get('smartphone.css')).toBe('phone');
     expect(sa.get('radio.css')).toBe('radio');
-    expect(sa.get('hud.css')).toBe('hud');
     expect(sa.get('laptop_akte.css')).toBe('tablet');
     expect(sa.get('notification.css')).toBe('notify');
     expect(sa.get('theme/windows/announce.css')).toBe('announce');

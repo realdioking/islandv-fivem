@@ -252,7 +252,7 @@ describe('Scope-Graph der echten NUI', () => {
     for (const h of g.fileOfHash.keys()) expect(h).toMatch(/^[0-9a-f]{8}$/);
   });
   it('Benutzung macht verwandt, Geschwister nicht', () => {
-    expect(g.related(hashOf('hud/Stats.vue'), hashOf('hud/RadioIcon.vue'))).toBe(true);
+    expect(g.related(hashOf('window/Smartphone.vue'), hashOf('smartphoneApps/PhoneTabs.vue'))).toBe(true);
     expect(g.related(hashOf('window/Smartphone.vue'), hashOf('smartphoneApps/messages.vue'))).toBe(true);
     expect(g.related(hashOf('smartphoneApps/messages.vue'), hashOf('smartphoneApps/contact.vue'))).toBe(false);
     // unbekannter Scope gilt als verwandt

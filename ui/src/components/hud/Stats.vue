@@ -1,168 +1,53 @@
 <template>
   <div class="fluid-container" v-if="visible">
-    <!-- Design „Neu“ (Betreibervorlage 12.12.2026): Geld oben, darunter Funk / Sprachreichweite / Datum+Uhrzeit,
-         rechts senkrecht Essen, Trinken, Training – Füllstand als Balken unter dem Symbol. Design „Alt“ unverändert. -->
-    <div class="hud hud_n" v-if="$theme.areas.hud === 'new'">
-      <div class="hn_money">
-        <div class="hn_money_icon"><i class="fas fa-dollar-sign"></i></div>
-        <div class="hn_money_amount">{{ formattedMoney }}</div>
+    <!-- HUDKLASSIK 18.12.2026 (Betreiber: „das war das originale islandv hud und da möchte ich wieder haben, über der
+         minimap“, Vorlage: zwei Screenshots des alten IslandV-HUD): senkrechte Kacheln links über der Minimap – von
+         unten nach oben Bargeld, Funk, Sprachreichweite, Trinken, Essen; Füllstand von unten. Sprachreichweite füllt sich
+         in 3 Stufen, Stufe 4 (Megafon) bleibt voll mit Megafon-Symbol. Beide Designs (Farben je Design).
+         Abnahme 18.12.2026: Training oben über Essen; Lautsprecher-Wellen je Stufe (1–3); Datum/Uhrzeit entfällt.
+         Ersetzt die bisherigen Layouts (Geldbox oben rechts mit Statusreihe bzw. Design „Neu“ mit Kacheln). -->
+    <div class="hc" :class="{ hc_new: $theme.areas.hud === 'new' }">
+      <div class="hc_tile" title="Training">
+        <div class="hc_fill hc_fill_training" :style="{ height: getTrainingHeight(playerData.training) + '%' }"></div>
+        <i class="fas fa-dumbbell"></i>
       </div>
-      <div class="hn_row">
-        <div class="hn_tile" :class="{ hn_on: playerData.funk > 0 }" title="Funk">
-          <!-- Gesamtprüfung 13.12.2026: lokale SVG statt FA6 vom CDN (RadioIcon.vue) -->
-          <i><radio-icon /></i>
-          <div class="hn_bar" :style="{ width: playerData.funk > 0 ? '100%' : '0%', background: getFunkColor(playerData.funk) }"></div>
-        </div>
-        <!-- VOICE 14.12.2026: stumm (/mute, Taste) → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite -->
-        <!-- Team-Mute 14.12.2026 (/vmute): „Vom Team stummgeschaltet (noch X min)“ -->
-        <div v-if="playerData.muted" class="hn_tile iv_hud_muted_n" :title="teamMuteText || 'Mikrofon stumm'">
-          <i class="fas fa-microphone-slash"></i>
-          <span class="iv_hud_muted_txt">{{ teamMuteText || 'Stumm' }}</span>
-        </div>
-        <div v-else class="hn_tile" title="Sprachreichweite">
-          <i class="fas fa-volume-up"></i>
-          <div class="hn_bar hn_bar_blue" :style="{ width: playerData.voice * 25 + '%' }"></div>
-        </div>
-        <div class="hn_time">
-          <i class="fas fa-clock"></i>
-          <div>
-            <div class="hn_date">{{ currentDate }}</div>
-            <div class="hn_clock">{{ currentTime }}</div>
-          </div>
-        </div>
+      <div class="hc_tile" title="Essen">
+        <div class="hc_fill" :style="{ height: playerData.foodLevel + '%', background: classicLevelColor(playerData.foodLevel, 'food') }"></div>
+        <i class="fas fa-hamburger"></i>
       </div>
-      <div class="hn_col">
-        <div class="hn_tile hn_tile_l" title="Essen">
-          <i class="fas fa-hamburger"></i>
-          <div class="hn_bar" :style="{ width: playerData.foodLevel + '%', background: newLevelColor(playerData.foodLevel, 'green') }"></div>
-        </div>
-        <div class="hn_tile hn_tile_l" title="Trinken">
-          <i class="fas fa-wine-glass"></i>
-          <div class="hn_bar" :style="{ width: playerData.drinkLevel + '%', background: newLevelColor(playerData.drinkLevel, 'blue') }"></div>
-        </div>
-        <div class="hn_tile hn_tile_l" title="Training">
-          <i class="fas fa-dumbbell"></i>
-          <div class="hn_bar hn_bar_blue" :style="{ width: getTrainingHeight(playerData.training) + '%' }"></div>
-        </div>
+      <div class="hc_tile" title="Trinken">
+        <div class="hc_fill" :style="{ height: playerData.drinkLevel + '%', background: classicLevelColor(playerData.drinkLevel, 'drink') }"></div>
+        <i class="fas fa-wine-glass"></i>
       </div>
-    </div>
-    <div class="hud" v-else>
-
-      <!-- MONEY BOX -->
-      <div class="hud_bg hud_money_bg">
-        <div class="hud_money_inner">
-
-          <div class="hud_money_icon_box">
-            <i class="fas fa-dollar-sign"></i>
-          </div>
-
-          <div class="hud_money_text">
-            <div class="hud_money_amount">{{ formattedMoney }}</div>
-          </div>
-
-          <!-- DATE / TIME -->
-          <div class="hud_money_time_bg">
-            <div class="hud_status_time_box">
-              <div class="hud_status_time_icon">
-                <i class="fas fa-clock"></i>
-              </div>
-              <div>
-                <div class="hud_status_date">{{ currentDate }}</div>
-                <div class="hud_status_clock">{{ currentTime }}</div>
-              </div>
-            </div>
-          </div>
-
-        </div>
+      <div v-if="playerData.muted" class="hc_tile hc_muted" :title="teamMuteText || 'Mikrofon stumm'">
+        <i class="fas fa-microphone-slash"></i>
+        <span v-if="teamMuteText" class="hc_label">{{ teamMuteText }}</span>
       </div>
-
-      <!-- STATUS ROW (EXAKT MONEY BREITE) -->
-      <div class="hud_row hud_status_row_full">
-
-        <!-- FUNK -->
-        <div class="hud_bg hud_status_bar">
-          <div
-            class="hud_bar_radio"
-            :style="{
-              height: playerData.funk > 0 ? '100%' : '0%',
-              backgroundColor: getFunkColor(playerData.funk)
-            }"
-          ></div>
-          <div class="hud_icon_radio">
-            <i class="hud_icon"><radio-icon /></i>
-          </div>
-        </div>
-        <!-- VOICE (14.12.2026: stumm → durchgestrichenes Mikrofon + „Stumm“ statt Reichweite) -->
-        <div v-if="playerData.muted" class="hud_bg hud_status_bar iv_hud_muted_o" :title="teamMuteText || 'Mikrofon stumm'">
-          <div class="hud_icon_volume">
-            <i class="fas fa-microphone-slash hud_icon"></i>
-          </div>
-          <span class="iv_hud_muted_txt">{{ teamMuteText ? 'Team' : 'Stumm' }}</span>
-          <!-- Team-Mute 14.12.2026: voller Text als Schild unter dem Feld (das Feld selbst ist zu schmal) -->
-          <span v-if="teamMuteText" class="iv_hud_teammute_o">{{ teamMuteText }}</span>
-        </div>
-        <div v-else class="hud_bg hud_status_bar">
-          <div
-            class="hud_bar_volume"
-            :style="{ height: playerData.voice * 25 + '%' }"
-          ></div>
-          <div class="hud_icon_volume">
-            <i class="fas fa-microphone hud_icon"></i>
-          </div>
-        </div>
-
-        <!-- ESSEN -->
-        <div class="hud_bg hud_status_bar">
-          <div
-            class="hud_bar_food"
-            :style="{
-              height: playerData.foodLevel + '%',
-              backgroundColor: getFoodColor(playerData.foodLevel)
-            }"
-          ></div>
-          <div class="hud_icon_food">
-            <i class="fas fa-hamburger hud_icon"></i>
-          </div>
-        </div>
-
-        <!-- TRINKEN -->
-        <div class="hud_bg hud_status_bar">
-          <div
-            class="hud_bar_drink"
-            :style="{
-              height: playerData.drinkLevel + '%',
-              backgroundColor: getDrinkColor(playerData.drinkLevel)
-            }"
-          ></div>
-          <div class="hud_icon_drink">
-            <i class="fas fa-wine-glass hud_icon"></i>
-          </div>
-        </div>
-
-        <!-- TRAINING (BREITER) -->
-        <div class="hud_bg hud_status_bar hud_training_wide">
-          <div
-            class="hud_bar_training"
-            :style="{ height: getTrainingHeight(playerData.training) + '%' }"
-          ></div>
-          <div class="hud_icon_training">
-            <i class="fas fa-dumbbell hud_icon"></i>
-          </div>
-        </div>
-
+      <div v-else class="hc_tile" :title="'Sprachreichweite ' + voiceStage + '/4'">
+        <div class="hc_fill hc_fill_voice" :style="{ height: voiceFill + '%' }"></div>
+        <i v-if="voiceStage >= 4" class="fas fa-bullhorn"></i>
+        <!-- Lautsprecher mit so vielen Wellen wie Stufen (1–3); FA5 hat höchstens 2, daher lokale SVG -->
+        <svg v-else class="hc_speaker" viewBox="0 0 64 48" aria-hidden="true">
+          <path d="M4 17h10l14-12v38L14 31H4z" />
+          <path v-for="n in voiceStage" :key="n" class="hc_wave" :d="waveArc(n)" />
+        </svg>
       </div>
-
+      <div class="hc_tile" title="Funk">
+        <div class="hc_fill" :style="{ height: playerData.funk > 0 ? '100%' : '0%', background: getFunkColor(playerData.funk) }"></div>
+        <i class="fas fa-microphone"></i>
+      </div>
+      <div class="hc_money" title="Bargeld">
+        <i class="fas fa-dollar-sign"></i><span>{{ formattedMoney }}</span>
+      </div>
     </div>
   </div>
 </template>
 
 <script>
 import Components from "../components"
-import RadioIcon from "./RadioIcon"
 
 export default Components.register({
   name: "Stats",
-  components: { RadioIcon },
 
   data() {
     return {
@@ -177,8 +62,6 @@ export default Components.register({
         training: 0,
         money: 0
       },
-      currentDate: "",
-      currentTime: "",
       nowTick: Date.now(),
       visible: true,
       dateInterval: null
@@ -190,6 +73,14 @@ export default Components.register({
       return Number(this.playerData.money || 0).toLocaleString("de-DE")
     },
     /** Team-Mute (/vmute): Restzeit in Minuten (aufgerundet), läuft mit dem Sekundentakt der Uhr herunter */
+    /** HUDKLASSIK: Stufe 1–4 (stats_voiceRange) */
+    voiceStage() {
+      return Math.max(1, Math.min(4, Number(this.playerData.voice) || 1))
+    },
+    /** Stufen 1–3 füllen das Feld zu einem, zwei, drei Dritteln; Megafon (4) bleibt voll */
+    voiceFill() {
+      return this.voiceStage >= 3 ? 100 : Math.round((this.voiceStage / 3) * 100)
+    },
     teamMuteText() {
       if (!this.playerData.muted || !this.playerData.teamMuteEnd) return ""
       const left = this.playerData.teamMuteEnd - this.nowTick
@@ -240,14 +131,15 @@ export default Components.register({
       return ((value - min) / (max - min)) * 100
     },
 
+    /** Sekundentakt für die Team-Mute-Restzeit */
     updateDateTime() {
-      const now = new Date()
-      this.nowTick = now.getTime()
-      this.currentDate = now.toLocaleDateString("de-DE")
-      this.currentTime = now.toLocaleTimeString("de-DE", {
-        hour: "2-digit",
-        minute: "2-digit"
-      })
+      this.nowTick = Date.now()
+    },
+    /** HUDKLASSIK: n-te Schallwelle (Bogen) rechts vom Lautsprecher */
+    waveArc(n) {
+      const r = 6 + n * 8
+      const dy = Math.round(r * 0.78)
+      return "M" + (30 + r * 0.62).toFixed(1) + " " + (24 - dy) + " A" + r + " " + r + " 0 0 1 " + (30 + r * 0.62).toFixed(1) + " " + (24 + dy)
     },
     setFunk(data) { this.playerData.funk = data === false ? 0 : data },
     getFunkColor(status) {
@@ -267,6 +159,13 @@ export default Components.register({
       if (level <= 15) return "#ef4444"
       if (level <= 30) return "#facc15"
       return base === "green" ? "#22c55e" : "#4f6c82"
+    },
+
+    /** HUDKLASSIK: Füllfarbe wie im alten HUD (Essen grün, Trinken blau), bei wenig Vorrat gelb/rot */
+    classicLevelColor(level, kind) {
+      if (level <= 15) return "rgba(200,60,60,0.85)"
+      if (level <= 30) return "rgba(200,180,60,0.85)"
+      return kind === "food" ? "rgba(76,160,70,0.85)" : "rgba(54,110,160,0.85)"
     },
 
     getDrinkColor(level) {
@@ -289,18 +188,27 @@ export default Components.register({
 })
 </script>
 
-<style scoped src="../../style/hud.css"></style>
-<style scoped src="../../style/theme/windows/hud.css"></style>
 
 <style scoped>
-/* VOICE 14.12.2026: Anzeige „stumm“ (Alt- und Neu-Design) */
-.iv_hud_muted_txt { font-weight: 700; color: #ff6b6b; line-height: 1; }
-.iv_hud_muted_n { width: auto; padding: 0 0.9vh; gap: 0.6vh; color: #ff6b6b; }
-.iv_hud_muted_n .iv_hud_muted_txt { font-size: 1.3vh; }
-.iv_hud_muted_o .hud_icon { color: #ff6b6b; }
-.iv_hud_muted_o .hud_icon_volume { top: 42%; }
-.iv_hud_muted_o .iv_hud_muted_txt { position: absolute; left: 0; right: 0; bottom: 0.3vh; text-align: center; font-size: 0.95vh; }
-/* Team-Mute 14.12.2026 (/vmute): Schild mit Restzeit unter dem Mikrofonfeld im Design „Alt“ (HUD oben rechts → nach links auslaufend) */
-.iv_hud_muted_o { overflow: visible; }
-.iv_hud_teammute_o { position: absolute; top: calc(100% + 0.4vh); right: 0; white-space: nowrap; padding: 0.3vh 0.8vh; border-radius: 0.5vh; background: rgba(20, 20, 24, 0.85); color: #ff6b6b; font-weight: 700; font-size: 1.1vh; pointer-events: none; }
+/* HUDKLASSIK 18.12.2026: Kacheln links über der GTA-Minimap (Standard-Minimap unten links, ca. 18vh hoch) */
+.hc { position: fixed; left: 0.9vh; bottom: 22.5vh; display: flex; flex-direction: column; gap: 1.1vh; pointer-events: none; z-index: 1; }
+.hc_tile { position: relative; width: 3.4vh; height: 3.4vh; border-radius: 0.45vh; overflow: hidden; background: rgba(40, 44, 50, 0.72); box-shadow: 0 0.15vh 0.5vh rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; }
+.hc_fill { position: absolute; left: 0; right: 0; bottom: 0; transition: height 0.4s ease, background 0.4s ease; }
+.hc_fill_voice { background: rgba(170, 60, 60, 0.85); }
+.hc_fill_training { background: rgba(150, 110, 200, 0.85); }
+.hc_speaker { position: relative; width: 2.3vh; height: 1.75vh; filter: drop-shadow(0 0.1vh 0.3vh rgba(0, 0, 0, 0.6)); }
+.hc_speaker path { fill: #fff; }
+.hc_speaker .hc_wave { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; }
+.hc_tile i { position: relative; color: #fff; font-size: 1.7vh; text-shadow: 0 0.1vh 0.3vh rgba(0, 0, 0, 0.6); }
+.hc_muted i { color: #ff6b6b; }
+.hc_label { position: absolute; left: calc(100% + 0.6vh); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 0.3vh 0.8vh; border-radius: 0.5vh; background: rgba(20, 20, 24, 0.85); color: #ff6b6b; font-weight: 700; font-size: 1.1vh; }
+.hc_tile:has(.hc_label) { overflow: visible; }
+.hc_money { display: flex; align-items: center; gap: 0.6vh; height: 3vh; padding: 0 1vh; border-radius: 0.45vh; background: rgba(40, 44, 50, 0.72); box-shadow: 0 0.15vh 0.5vh rgba(0, 0, 0, 0.45); color: #fff; font-weight: 700; font-size: 1.45vh; white-space: nowrap; align-self: flex-start; }
+.hc_money i { color: #5fbf5a; }
+/* Design „Neu“: Farben der neuen Oberfläche */
+.hc_new .hc_tile, .hc_new .hc_money { background: rgba(18, 24, 32, 0.78); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0.8vh; }
+.hc_new .hc_fill_voice { background: #4f6c82; }
+.hc_new .hc_fill_training { background: #7c5cbf; }
+.hc_new .hc_money i { color: #22c55e; }
 </style>
+<style scoped src="../../style/theme/gen/components/hud/Stats.css"></style>
