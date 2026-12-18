@@ -20,7 +20,7 @@ STATE="$STABLE/.deployed-commit"
 log() { echo "[islandv-promote] $*"; }
 commit_of() { cat "$1/islandv/release-commit.txt" 2>/dev/null | cut -c1-12 || echo "?"; }
 # PROMOTECMD 18.12.2026: Hinweis, wenn der Testserver gerade einen neueren Stand baut (freigegeben wird der zuletzt fertige)
-building() { systemctl is-active --quiet fivem-update.service 2>/dev/null && log "Hinweis: Der Testserver baut gerade einen neueren Stand – freigegeben wird der zuletzt fertige (siehe oben)." || true; }
+building() { [[ "$(systemctl is-active fivem-update.service 2>/dev/null)" =~ ^(active|activating|reloading)$ ]] && log "Hinweis: Der Testserver baut gerade einen neueren Stand – freigegeben wird der zuletzt fertige (siehe oben)." || true; }
 
 mkdir -p "$RELEASES"
 current="$(readlink -f "$LINK" 2>/dev/null || true)"
