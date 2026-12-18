@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Discord-Einladungen ohne Privatnachricht
+
+- Neu: Knopf „Einladungen abholen“ im IslandV-Discord. Wer im Spiel im Team oder in einer Fraktion ist, bekommt dort mit einem Klick seine persönlichen Einladungen für Team- und Fraktions-Discord – in einer Antwort, die nur er sieht, jeder Link einmal nutzbar. Gedacht für alle mit geschlossenen Discord-DMs.
+- Neu: Hinweis beim Spawn, wenn eine Discord-Einladung wegen geschlossener DMs nicht ankam.
+- Geändert: Die Einladungs-DM des Bots nennt den Knopf, falls der Link verloren geht.
+
 ## 18.12.2026 – Serverliste und Discord-Abgleich
 
 - Neu: Server-Icon für die FiveM-Serverliste (deploy/server/islandv_icon.png, 96 × 96) und fertige Angaben für Name, Beschreibung, Tags und Sprache (deploy/server/README.md, Abschnitt „Serverliste“).

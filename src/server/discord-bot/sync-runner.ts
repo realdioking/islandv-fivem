@@ -373,9 +373,7 @@ export class DiscordSync {
     const cooldown = Math.max(1, s['discord.inviteDays']) * 86_400_000;
     const due = plan.invites.filter((i) => Date.now() - (last.get(i.discordId) ?? 0) >= cooldown);
     if (due.length === 0) return;
-    const guild = await this.api.guild(g.guildId);
-    let channelId = guild.system_channel_id;
-    if (!channelId) channelId = (await this.api.channels(g.guildId)).filter((c) => c.type === 0).sort((a, b) => a.position - b.position)[0]?.id ?? null;
+    const channelId = await this.api.inviteChannel(g.guildId);
     if (!channelId) {
       log.warn(`${g.kind}-Discord: kein Textkanal für Einladungen`);
       return;
@@ -385,7 +383,7 @@ export class DiscordSync {
       try {
         const link = await this.api.createInvite(channelId, maxAge, `${AUDIT} – Einladung Account ${i.accountId}`);
         const what = g.kind === 'team' ? 'den IslandV-Team-Discord' : 'den IslandV-Fraktions-Discord';
-        const ok = await this.api.dm(i.discordId, `Hallo! Du bist jetzt ${g.kind === 'team' ? 'im IslandV-Team' : 'in einer IslandV-Fraktion'} und wurdest auf ${what} „${guildName}“ eingeladen:\n${link}\nDer Link ist einmal nutzbar. Deine Rollen bekommst du nach dem Beitritt automatisch.`);
+        const ok = await this.api.dm(i.discordId, `Hallo! Du bist jetzt ${g.kind === 'team' ? 'im IslandV-Team' : 'in einer IslandV-Fraktion'} und wurdest auf ${what} „${guildName}“ eingeladen:\n${link}\nDer Link ist einmal nutzbar. Deine Rollen bekommst du nach dem Beitritt automatisch. Link verloren? Im IslandV-Discord über „Einladungen abholen“ bekommst du einen neuen.`);
         await recordInvite(this.db, i.discordId, g.guildId, ok);
         log.info(`${g.kind}: Einladung an Account ${i.accountId} ${ok ? 'per DM verschickt' : 'NICHT zugestellt (DMs geschlossen)'}`);
       } catch (e) {

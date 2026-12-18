@@ -6386,6 +6386,46 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "98. Discord: Einladungen abholen (18.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "gmc968",
+       "text": "Knopf „Einladungen abholen“ im Haupt-Discord gepostet (post-invite-button)",
+       "done": false
+      },
+      {
+       "id": "1s3wz4q",
+       "text": "Teammitglied, das nicht im Team-Discord ist, klickt → Antwort nur für ihn sichtbar mit einem Link; Link funktioniert einmal, danach Rollen automatisch",
+       "done": false
+      },
+      {
+       "id": "13q2vlq",
+       "text": "Fraktionsmitglied ohne Fraktions-Discord → Link für den Fraktions-Discord; wer schon drin ist → „Du bist schon drin“",
+       "done": false
+      },
+      {
+       "id": "1wa9s46",
+       "text": "Spieler ohne Team/Fraktion → „keine Einladung für dich“; Discord ohne IslandV-Account → Hinweis zum Verbinden",
+       "done": false
+      },
+      {
+       "id": "dcjhbb",
+       "text": "Zweiter Klick innerhalb einer Minute → „bitte warte eine Minute“",
+       "done": false
+      },
+      {
+       "id": "vfxlb3",
+       "text": "Spieler mit geschlossenen DMs, dem der Bot eine Einladung schicken wollte: beim Spawn Hinweis „Discord-Einladung … Einladungen abholen“; nach dem Abholen kommt der Hinweis nicht mehr",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {

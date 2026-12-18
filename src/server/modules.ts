@@ -85,6 +85,7 @@ import { loadFractionRankRights, loadMemberRights } from './fraction/member-righ
 import { registerLaptopGifts } from './laptop/gifts';
 import { registerRedeem } from './economy/redeem';
 import { registerStarter } from './economy/starter';
+import { registerDiscordInviteHint } from './auth/discord-invite-hint';
 import { registerReferral } from './economy/referral';
 import { loadBoomboxStations, registerBoombox } from './world/boombox';
 import { loadLifeinvaderAds, registerLifeinvader } from './world/lifeinvader';
@@ -405,6 +406,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   // STARTER 17.12.2026: Startpaket je Account, Login-Bonus, Closed-Alpha-Teilnahme
   { name: 'starter', register: () => registerStarter() },
   { name: 'referral', register: () => registerReferral() },
+  // INVITEBUTTON 18.12.2026: Hinweis bei nicht zugestellter Discord-Einladung
+  { name: 'discord-invite-hint', register: () => registerDiscordInviteHint() },
   // WRL-06
   { name: 'lifeinvader', register: () => registerLifeinvader() },
   { name: 'wedding', register: () => registerWedding() },

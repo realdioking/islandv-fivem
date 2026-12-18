@@ -147,6 +147,13 @@ export class DiscordApi {
     return this.ok('PATCH', `/channels/${channelId}`, 'Kanal ändern', patch, reason);
   }
 
+  /** Kanal für Einladungslinks: Systemkanal des Discords, sonst der oberste Textkanal (null = keiner) */
+  async inviteChannel(guildId: string): Promise<string | null> {
+    const guild = await this.guild(guildId);
+    if (guild.system_channel_id) return guild.system_channel_id;
+    return (await this.channels(guildId)).filter((c) => c.type === 0).sort((a, b) => a.position - b.position)[0]?.id ?? null;
+  }
+
   /** Einmal-Einladung (eine Nutzung, Gültigkeit in Sekunden) */
   async createInvite(channelId: string, maxAgeS: number, reason: string): Promise<string> {
     const r = await this.ok<{ code: string }>('POST', `/channels/${channelId}/invites`, 'Einladung', { max_age: maxAgeS, max_uses: 1, unique: true, temporary: false }, reason);
