@@ -1,5 +1,9 @@
 # IslandV – Changelog
 
+## 18.12.2026 – Ladebildschirm: neue Musikdatei
+
+- Geändert: Neue Fassung von „Flower In A Hurricane“ (GTA-VI-Soundtrack) auf dem Ladebildschirm, vom Betreiber bereitgestellt; Datei 3,7 MB statt 9,2 MB, Start weiterhin bei 0:33.
+
 ## 18.12.2026 – MAZ: großes Arena-Frachtflugzeug
 
 - Behoben: Das große Frachtflugzeug-Wrack erschien beim MAZ nicht – es ist nur Teil der GTA-Karte und kann nicht frei platziert werden. Der MAZ zeigt jetzt fest das abgestürzte viermotorige Frachtflugzeug aus der Arena (xs_combined2_dystplane_10, ca. 260 × 93 m), sauber auf den Boden gesetzt; die Kiste steht seitlich am Rumpf. Die Auswahl „MAZ: Wrack-Modell“ in /settings entfällt.
