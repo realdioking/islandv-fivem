@@ -6637,8 +6637,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "1gx0bxv",
-       "text": "Essen/Trinken sinken → Füllstand sinkt, unter 30 gelb, unter 15 rot; Training füllt sich mit dem Trainingswert",
+       "id": "c13flv",
+       "text": "Essen/Trinken sinken → Füllstand sinkt, Farbe läuft von grün (voll) über gelb nach rot (leer); Training füllt sich in IslandV-Farbe",
        "done": false
       },
       {

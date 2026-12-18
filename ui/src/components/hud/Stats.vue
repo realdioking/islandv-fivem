@@ -12,11 +12,11 @@
         <i class="fas fa-dumbbell"></i>
       </div>
       <div class="hc_tile" title="Essen">
-        <div class="hc_fill" :style="{ height: playerData.foodLevel + '%', background: classicLevelColor(playerData.foodLevel, 'food') }"></div>
+        <div class="hc_fill" :style="{ height: playerData.foodLevel + '%', background: classicLevelColor(playerData.foodLevel) }"></div>
         <i class="fas fa-hamburger"></i>
       </div>
       <div class="hc_tile" title="Trinken">
-        <div class="hc_fill" :style="{ height: playerData.drinkLevel + '%', background: classicLevelColor(playerData.drinkLevel, 'drink') }"></div>
+        <div class="hc_fill" :style="{ height: playerData.drinkLevel + '%', background: classicLevelColor(playerData.drinkLevel) }"></div>
         <i class="fas fa-wine-glass"></i>
       </div>
       <div v-if="playerData.muted" class="hc_tile hc_muted" :title="teamMuteText || 'Mikrofon stumm'">
@@ -161,11 +161,13 @@ export default Components.register({
       return base === "green" ? "#22c55e" : "#4f6c82"
     },
 
-    /** HUDKLASSIK: Füllfarbe wie im alten HUD (Essen grün, Trinken blau), bei wenig Vorrat gelb/rot */
-    classicLevelColor(level, kind) {
-      if (level <= 15) return "rgba(200,60,60,0.85)"
-      if (level <= 30) return "rgba(200,180,60,0.85)"
-      return kind === "food" ? "rgba(76,160,70,0.85)" : "rgba(54,110,160,0.85)"
+    /**
+     * HUDKLASSIK (Betreiber 18.12.2026: „essen und trinken sollen bei 100% grün sein und bis 0% rot werden“):
+     * stufenloser Verlauf grün (100 %) → gelb → rot (0 %), für Essen und Trinken gleich
+     */
+    classicLevelColor(level) {
+      const l = Math.max(0, Math.min(100, Number(level) || 0))
+      return "hsla(" + Math.round(l * 1.2) + ", 62%, 42%, 0.88)"
     },
 
     getDrinkColor(level) {
@@ -195,7 +197,7 @@ export default Components.register({
 .hc_tile { position: relative; width: 3.4vh; height: 3.4vh; border-radius: 0.45vh; overflow: hidden; background: rgba(40, 44, 50, 0.72); box-shadow: 0 0.15vh 0.5vh rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; }
 .hc_fill { position: absolute; left: 0; right: 0; bottom: 0; transition: height 0.4s ease, background 0.4s ease; }
 .hc_fill_voice { background: rgba(170, 60, 60, 0.85); }
-.hc_fill_training { background: rgba(150, 110, 200, 0.85); }
+.hc_fill_training { background: rgba(79, 108, 130, 0.92); } /* IslandV-Farbe (tokens.css --iv-accent-rgb) */
 .hc_speaker { position: relative; width: 2.3vh; height: 1.75vh; filter: drop-shadow(0 0.1vh 0.3vh rgba(0, 0, 0, 0.6)); }
 .hc_speaker path { fill: #fff; }
 .hc_speaker .hc_wave { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; }
@@ -208,7 +210,6 @@ export default Components.register({
 /* Design „Neu“: Farben der neuen Oberfläche */
 .hc_new .hc_tile, .hc_new .hc_money { background: rgba(18, 24, 32, 0.78); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0.8vh; }
 .hc_new .hc_fill_voice { background: #4f6c82; }
-.hc_new .hc_fill_training { background: #7c5cbf; }
 .hc_new .hc_money i { color: #22c55e; }
 </style>
 <style scoped src="../../style/theme/gen/components/hud/Stats.css"></style>

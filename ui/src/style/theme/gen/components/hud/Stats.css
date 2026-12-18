@@ -1,4 +1,7 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/../components/hud/Stats.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-hud aktiv. */
+body.theme-new-hud .hc_fill_training {
+  background: rgba(var(--iv-accent-rgb), 0.92);
+}
 body.theme-new-hud .hc_new .hc_fill_voice {
   background: rgb(var(--iv-accent-rgb));
 }

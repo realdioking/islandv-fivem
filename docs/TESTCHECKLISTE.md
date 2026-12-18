@@ -1374,7 +1374,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Links über der Minimap: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld – nichts überdeckt die Minimap (auch bei anderer Bildschirmauflösung)
 - [ ] Sprachreichweite wechseln: Stufe 1–3 füllt das Feld zu ⅓/⅔/voll mit 1/2/3 Wellen; Stufe 4 voll mit Megafon
 - [ ] Funk an → grünes Feld; aus → leer
-- [ ] Essen/Trinken sinken → Füllstand sinkt, unter 30 gelb, unter 15 rot; Training füllt sich mit dem Trainingswert
+- [ ] Essen/Trinken sinken → Füllstand sinkt, Farbe läuft von grün (voll) über gelb nach rot (leer); Training füllt sich in IslandV-Farbe
 - [ ] Geld erhalten/ausgeben → Bargeld aktualisiert sich
 - [ ] /mute bzw. Team-Mute → durchgestrichenes Mikrofon, beim Team-Mute Restzeit daneben
 - [ ] /settings Design Neu → gleiche Anordnung in neuen Farben

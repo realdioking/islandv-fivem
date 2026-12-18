@@ -2,7 +2,7 @@
 
 ## 18.12.2026 – Klassisches IslandV-HUD über der Minimap
 
-- Geändert: Das HUD sitzt wieder wie im originalen IslandV links über der Minimap, von oben nach unten: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld. Jede Kachel füllt sich von unten (Essen/Trinken bei wenig Vorrat gelb, dann rot; Funk grün bzw. orange).
+- Geändert: Das HUD sitzt wieder wie im originalen IslandV links über der Minimap, von oben nach unten: Training, Essen, Trinken, Sprachreichweite, Funk, Bargeld. Jede Kachel füllt sich von unten: Training in der IslandV-Farbe, Essen und Trinken stufenlos von grün (100 %) über gelb bis rot (0 %), Funk grün bzw. orange.
 - Neu: Sprachreichweite – das Feld füllt sich mit den Stufen 1–3, der Lautsprecher zeigt dabei 1, 2 bzw. 3 Schallwellen; auf Stufe 4 bleibt es voll und zeigt ein Megafon. Stumm/Team-Mute wie bisher (durchgestrichenes Mikrofon, Restzeit daneben).
 - Geändert: Funk zeigt wie im alten HUD ein Mikrofon. Beide Designs (Alt/Neu) mit eigenen Farben.
 - Entfernt: Datum/Uhrzeit im HUD und die bisherige Geldbox oben rechts samt Statusreihe (auf Wunsch des Betreibers ersetzt).
