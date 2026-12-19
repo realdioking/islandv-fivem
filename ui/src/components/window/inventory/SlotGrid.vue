@@ -16,7 +16,7 @@
                 @dblclick="cell.stack && $emit('cell-use', cellPayload(cell))"
                 @contextmenu.prevent="cell.stack && $emit('cell-menu', cellPayload(cell), $event)">
                 <span v-if="cell.quick" class="slot_key">{{ cell.key }}</span>
-                <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image, cell.stack.itemId)" draggable="false" @error="iconError">
+                <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image, cell.stack.itemId)" :data-fallback="svgPath(cell.item.image, cell.stack.itemId)" draggable="false" @error="iconError">
                 <span v-else-if="cell.stack" class="slot_unknown">?</span>
                 <!-- WAFFEN2 19.12.2026: Beamtensiegel auf Beamtenwaffen/-munition (unabhängig von der Icon-Quelle) -->
                 <img v-if="cell.item && isOfficer(cell.item)" class="item_seal" src="icons/officer-seal.svg" title="Beamtenausrüstung" draggable="false">
@@ -27,7 +27,7 @@
 </template>
 
 <script>
-    import { isOfficerItem, itemIconPath } from './item-icon.js'
+    import { isOfficerItem, itemIconPath, itemSvgPath } from './item-icon.js'
     /** Tastenbeschriftung der Schnelltasten-Slots (HOTROW 17.12.2026: Slot 5 = „.“, 6 = „,“, 7 = „-“ – Reihe 2) */
     export const QUICK_KEYS = ['.', ',', '-']
 
@@ -97,13 +97,18 @@
             iconPath: function (img, id) {
                 return itemIconPath(img, id)
             },
+            svgPath: function (img, id) {
+                return itemSvgPath(img, id)
+            },
             isOfficer: function (item) {
                 return isOfficerItem(item)
             },
             /** Fehlt die SVG, das PNG-Original zeigen; fehlt auch das, ein leeres Feld statt eines kaputten Bildes */
             iconError: function (e) {
                 var el = e.target
-                if (/\.svg$/i.test(el.src)) el.src = el.src.replace(/\.svg$/i, '.png')
+                // WAFFEN2: Spielbild (nui-img) nicht ladbar → eigenes SVG
+                if (/^https:\/\/nui-img\//.test(el.src) && el.dataset.fallback) el.src = el.dataset.fallback
+                else if (/\.svg$/i.test(el.src)) el.src = el.src.replace(/\.svg$/i, '.png')
                 else if (!/blank\.(png|svg)$/i.test(el.src)) el.src = 'icons/items/blank.svg'
             },
             cellPayload: function (cell) {

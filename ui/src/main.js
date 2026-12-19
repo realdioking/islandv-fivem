@@ -4,6 +4,7 @@ import App from './App.vue'
 import PhoneLink from './components/PhoneLink.vue'
 import { memberRows } from './components/memberRows.js'
 import { THEME_AREAS } from './theme-areas.mjs'
+import { setGameIcons, useGameIconStore } from './components/window/inventory/item-icon.js'
 import './style/theme/index.css'
 import './style/member_rows.css'
 
@@ -52,6 +53,10 @@ Vue.directive('member-rows', memberRows)
 // UIAREA 16.12.2026: areas = Design je Bereich (Smartphone, Tablet, Funkgerät, HUD; theme-areas.mjs) → Klasse theme-new-<bereich>
 const theme = Vue.observable({ current: 'old', preference: 'default', choice: false, areas: Object.fromEntries(Object.keys(THEME_AREAS).map((a) => [a, 'old'])) })
 Vue.prototype.$theme = theme
+// WAFFEN2 19.12.2026: Waffenbilder aus den GTA-Texturen (client/modules/game-icons.ts → itemGameIcons.set)
+useGameIconStore(Vue.observable({ map: {} }))
+window.itemGameIcons = { set: setGameIcons }
+
 window.uiTheme = {
   set(current, preference, choice, areas) {
     theme.current = current === 'new' ? 'new' : 'old'

@@ -66,6 +66,7 @@ import { initWorld } from './modules/world';
 import { initWorldRules } from './modules/world-rules';
 import { initVehicleOccupants } from './modules/vehicle-occupants';
 import { initSirenControl } from './modules/siren-control'; // SIRENE-E 19.12.2026
+import { initGameIcons } from './modules/game-icons'; // WAFFEN2 19.12.2026: Waffenbilder aus dem Spiel
 import { initVehicleLockFeedback } from './modules/vehicle-lock-feedback';
 import { initSpikeStrips } from './modules/spike-strips';
 import { localPlayer } from './core/player-state';
@@ -95,6 +96,7 @@ initWorld();
 initWorldRules();
 initVehicleOccupants();
 initSirenControl();
+initGameIcons();
 initVehicleLockFeedback();
 initSpikeStrips();
 initBootstrap();

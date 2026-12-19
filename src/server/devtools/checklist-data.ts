@@ -7388,13 +7388,53 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "4939d8",
-       "text": "Inventar: Beamten-Items zeigen ein kleines Siegel unten rechts, Menge rückt daneben (beide Designs)",
+       "id": "tncogk",
+       "text": "Inventar: Beamten-Items zeigen ein kleines Siegel unten links, Menge bleibt unten rechts (beide Designs)",
        "done": false
       },
       {
        "id": "16nn705",
        "text": "Neue Icons wirken im Spiel stimmig",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "117. Waffenbilder aus dem Spiel (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1nsj018",
+       "text": "Einloggen, Inventar mit Waffen öffnen → Waffen zeigen das GTA-Bild statt des gezeichneten Icons",
+       "done": false
+      },
+      {
+       "id": "n8w66v",
+       "text": "/waffenicons (Team) → Meldung „x/85 gefunden“ und Liste der fehlenden Waffen (Liste an die Entwicklung geben)",
+       "done": false
+      },
+      {
+       "id": "1y1i0lo",
+       "text": "Waffen ohne Spielbild zeigen weiter das gezeichnete Icon",
+       "done": false
+      },
+      {
+       "id": "kon3zt",
+       "text": "Beamtensiegel unten links auch auf Spielbildern sichtbar",
+       "done": false
+      },
+      {
+       "id": "1858u6f",
+       "text": "Munition behält das Munitions-Icon",
+       "done": false
+      },
+      {
+       "id": "16r5y5p",
+       "text": "Shop/Ausrüstungslager: Waffen zeigen ebenfalls das Spielbild",
        "done": false
       }
      ]

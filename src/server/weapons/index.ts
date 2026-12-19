@@ -31,6 +31,7 @@ export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean
 export const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
 import { can, defineRights } from '../core/rights';
+import { command } from '../chat/registry';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import { memberRight } from '../fraction/member-rights';
 import { R_SEIZE_WEAPONS } from '../fraction/gameplay-rights';
@@ -39,6 +40,8 @@ const R = defineRights('Waffen', {
   forbiddenWeapons: { label: 'Verbotene Waffen führen (keine Entfernung, kein Bann)', minRank: 8 },
   forbiddenNoBan: { label: 'Verbotene Waffe: nur entfernen statt bannen', minRank: 7, defaultRanks: [7] },
   firework: { label: 'Feuerwerkswerfer führen ohne Bann (auch ohne /rocket)', minRank: 1 },
+  // WAFFEN2 19.12.2026
+  iconCheck: { key: 'weapons.iconCheck', label: '/waffenicons – prüfen, welche Waffenbilder aus dem Spiel geladen wurden', minRank: 1 },
 });
 
 /**
@@ -248,6 +251,11 @@ export async function checkWeapons(): Promise<void> {
 
 export function registerWeapons(): void {
   registerWeaponItems();
+  // WAFFEN2 19.12.2026: Ergebnis der Waffenbild-Erkennung des eigenen Clients (client/modules/game-icons.ts)
+  command('/waffenicons', ({ p }) => {
+    if (!can(p, R.iconCheck)) return;
+    p.triggerEvent('weapons_gameIconReport');
+  });
   registerDamage();
   registerEvidence();
 

@@ -1530,5 +1530,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Beamtenwaffe außer Dienst oder als Medic im Dienst → „nur SAPD, FIB, GOV und Army im Dienst“
 - [ ] Zivilist: Beamtenwaffe aus Kofferraum/Boden/Lager nehmen → gesperrt mit Meldung
 - [ ] Tausch: Beamten-Item an einen Zivilisten anbieten → gesperrt
-- [ ] Inventar: Beamten-Items zeigen ein kleines Siegel unten rechts, Menge rückt daneben (beide Designs)
+- [ ] Inventar: Beamten-Items zeigen ein kleines Siegel unten links, Menge bleibt unten rechts (beide Designs)
 - [ ] Neue Icons wirken im Spiel stimmig
+
+## 117. Waffenbilder aus dem Spiel (19.12.2026)
+
+- [ ] Einloggen, Inventar mit Waffen öffnen → Waffen zeigen das GTA-Bild statt des gezeichneten Icons
+- [ ] /waffenicons (Team) → Meldung „x/85 gefunden“ und Liste der fehlenden Waffen (Liste an die Entwicklung geben)
+- [ ] Waffen ohne Spielbild zeigen weiter das gezeichnete Icon
+- [ ] Beamtensiegel unten links auch auf Spielbildern sichtbar
+- [ ] Munition behält das Munitions-Icon
+- [ ] Shop/Ausrüstungslager: Waffen zeigen ebenfalls das Spielbild

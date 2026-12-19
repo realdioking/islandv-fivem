@@ -176,10 +176,10 @@ body:not(.theme-new) .slot_actions.slot_actions_bar {
     background: rgba(28, 34, 42, 0.95);
 }
 
-/* WAFFEN2 19.12.2026: Beamtensiegel (Beamtenwaffen/-munition) – klein unten rechts (Betreiber), Menge rückt daneben */
+/* WAFFEN2 19.12.2026: Beamtensiegel (Beamtenwaffen/-munition) – klein unten links (Betreiber), Menge bleibt unten rechts */
 .item_seal {
     position: absolute;
-    right: 0.25vh;
+    left: 0.25vh;
     bottom: 0.25vh;
     width: 1.4vh;
     height: 1.4vh;
@@ -187,4 +187,3 @@ body:not(.theme-new) .slot_actions.slot_actions_bar {
     pointer-events: none;
 }
 .inv_img { position: relative; }
-.item_seal ~ .slot_amount { right: 1.9vh; }

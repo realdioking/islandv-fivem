@@ -129,8 +129,30 @@ export function resolveItemIcon(image, itemId) {
     return null
 }
 
-export function itemIconPath(image, itemId) {
+/**
+ * WAFFEN2 19.12.2026 (Betreiber: Waffenbilder „aus dem Spiel laden“): der Client meldet je Item-ID ein Bild aus den
+ * GTA-Texturen (https://nui-img/<txd>/<txn>, client/modules/game-icons.ts). Der Speicher ist in main.js reaktiv
+ * (Vue.observable), damit offene Fenster nachziehen. Ohne Treffer bleibt das eigene SVG.
+ */
+var GAME = { map: {} }
+export function useGameIconStore(store) {
+    GAME = store
+}
+export function setGameIcons(map) {
+    var clean = {}
+    Object.keys(map || {}).forEach(function (k) {
+        var v = map[k]
+        if (/^\d+$/.test(k) && typeof v === 'string' && /^https:\/\/nui-img\/[\w-]+\/[\w-]+$/.test(v)) clean[k] = v
+    })
+    GAME.map = clean
+}
+/** eigenes SVG (auch Rückfall, wenn das Spielbild nicht lädt) */
+export function itemSvgPath(image, itemId) {
     return BASE + (resolveItemIcon(image, itemId) || 'blank.svg')
+}
+export function itemIconPath(image, itemId) {
+    var game = GAME.map[itemId]
+    return game || itemSvgPath(image, itemId)
 }
 
 /** WAFFEN2 19.12.2026: Beamtenwaffen/-munition (Name „Beamten …“, Typ Waffe/Munition) bekommen das Beamtensiegel */
