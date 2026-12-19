@@ -88,6 +88,7 @@ Object.assign(g, {
   SetPedArmour: () => undefined,
   SetVehicleDirtLevel: () => undefined,
   GetVehicleType: (e: number) => (e === bikeEnt ? 'bike' : 'automobile'),
+  IsVehicleSirenOn: (e: number) => sirenOn.has(e),
   GetEntityVelocity: () => [0, 0, 0],
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   SetPedIntoVehicle: (ped: number, veh: number, s: number) => seat(ped, veh, s),
@@ -1437,6 +1438,7 @@ describe('Schlüssel (VEH-05)', () => {
   });
 });
 
+const sirenOn = new Set<number>();
 describe('Blitzer (VEH-06)', () => {
   let S: typeof import('../src/server/vehicles/speedcam');
   beforeAll(async () => {
@@ -1446,7 +1448,9 @@ describe('Blitzer (VEH-06)', () => {
     S.clearSpeedCooldown();
     S.setCameras([{ x: 10, y: 0, z: 30, distance: 20, kmh: 50 }]);
     a.duty = false;
+    a.aduty = false;
     b.fractionId = 0;
+    sirenOn.clear();
   });
   it('Bußgeldstufen', () => {
     expect(S.fineFor(0)).toBeNull();
@@ -1466,7 +1470,7 @@ describe('Blitzer (VEH-06)', () => {
     await call('speedCamera_sendShot', 1, 50, 120, false);
     expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(1);
   });
-  it('kein Blitz: fern vom Blitzer, Beifahrer, Motorrad, zu langsam; Beamte melden statt zahlen', async () => {
+  it('kein Blitz: fern vom Blitzer, Beifahrer, Motorrad, zu langsam', async () => {
     const v = await spawn();
     seat(1, v.entity, -1);
     await call('speedCamera_sendShot', 1, 50, 60, false);
@@ -1479,11 +1483,24 @@ describe('Blitzer (VEH-06)', () => {
     seat(2, v.entity, 0);
     await call('speedCamera_sendShot', 2, 50, 120, false);
     expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
+  });
+  it('BLITZER2: Blaulicht befreit jeden, Admin im Dienst befreit, Beamte im Dienst ohne Blaulicht zahlen', async () => {
+    const v = await spawn();
+    seat(1, v.entity, -1);
+    sirenOn.add(v.entity);
+    await call('speedCamera_sendShot', 1, 50, 120, false); // Zivilist mit Blaulicht
+    expect(to(1, 'speedCamera_setFlash')).toHaveLength(0);
+    sirenOn.clear();
+    a.aduty = true;
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
+    a.aduty = false;
     a.duty = true;
     b.fractionId = 2;
     await call('speedCamera_sendShot', 1, 50, 120, false);
-    expect(notes(2).at(-1)!.text).toBe('Der Beamte Anna Test hätte geblitzt werden sollen! Geschwindigkeit: 120 Erlaubt: 50');
-    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
+    expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(1);
+    expect(to(1, 'speedCamera_setFlash')).toHaveLength(1);
+    expect(notes(2).some((n) => n.text.includes('hätte geblitzt'))).toBe(false);
   });
   it('Laden (SQL-Prüfung)', async () => {
     await S.loadSpeedCameras(rdb());

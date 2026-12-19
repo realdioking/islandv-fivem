@@ -1,5 +1,12 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Blitzer: nur Blaulicht befreit
+
+- Geändert: Blitzer lösen nicht aus, solange am Fahrzeug das Blaulicht an ist – mit oder ohne Sirene, egal wer fährt.
+- Geändert: Staatsfraktionen im Dienst werden ohne Blaulicht ganz normal geblitzt (Strafe, Akte, Mail).
+- Entfernt: Die Meldung „Der Beamte … hätte geblitzt werden sollen!“ an SAPD/FIB fällt weg.
+- Admins im Admindienst werden weiterhin nicht geblitzt.
+
 ## 19.12.2026 – Handling-Suche, Höchstgeschwindigkeit, Chip Tuning, OBD Scanner, Chat-Tasten
 
 - Neu: Das Fahrzeug-Handling (/balance und ACP) hat eine Suchleiste über alle Fahrzeugmodelle. Ein Klick auf ein Modell übernimmt es ins Eingabefeld.

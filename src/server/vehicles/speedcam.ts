@@ -1,5 +1,5 @@
 import { arg } from '../../shared/validation';
-import { characterOf, characters, type Character } from '../character/character';
+import { characterOf, type Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { onClient } from '../core/events';
 import { hooks } from '../core/hooks';
@@ -8,7 +8,6 @@ import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { world } from '../core/world';
 import { addCrime, speedTicketMail } from '../records';
-import { Fraction } from '../../shared/fractions';
 import { scaledSetting, SECONDS_MS } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
 
@@ -69,20 +68,18 @@ export async function speedShot(p: IvPlayer, c: Character, reported: number): Pr
   const speed = Math.round(Math.max(reported, Math.hypot(vx ?? 0, vy ?? 0, vz ?? 0) * 3.6));
   // Bestand: isOnAnyBike – Motorräder und Fahrräder haben den Server-Fahrzeugtyp „bike“
   if (c.fracFight || c.aduty || GetVehicleType(veh) === 'bike' || cooldown.has(c.accountId)) return;
+  // BLITZER2 19.12.2026 (Betreiber): „man darf nur nicht geblitzt werden wenn blaulicht an ist … egal ob mit sirene oder
+  // ohne … egal was für ein spieler oder fraktionsmitglied drin sitzt“ – Blaulicht (Siren-State, Ton egal) befreit;
+  // Admins im Dienst bleiben befreit (c.aduty oben).
+  if (IsVehicleSirenOn(veh)) return;
   const pos = p.position;
   const cam = cameras.find((k) => Math.hypot(pos.x - k.x, pos.y - k.y, pos.z - k.z) <= k.distance + RANGE_SLACK);
   if (!cam || speed < cam.kmh + TOLERANCE_KMH.get()) return;
   const allowed = cam.kmh;
   cooldown.add(c.accountId);
   setTimeout(() => cooldown.delete(c.accountId), COOLDOWN_MS());
-  if (c.duty) {
-    for (const o of characters.values()) {
-      if ((o.fractionId !== Fraction.SAPD && o.fractionId !== Fraction.FIB) || o === c) continue;
-      const dept = o.fractionId === Fraction.SAPD ? 'San Andreas Police Department' : 'Federal Investigation Bureau';
-      notify(o.player, o.fractionId === Fraction.SAPD ? 'blue' : 'black', dept, `Der Beamte ${c.firstname} ${c.lastname} hätte geblitzt werden sollen! Geschwindigkeit: ${speed} Erlaubt: ${allowed}`);
-    }
-    return;
-  }
+  // BLITZER2 19.12.2026: Beamte im Dienst ohne Blaulicht werden wie alle geblitzt (vorher: keine Strafe, nur Meldung
+  // „hätte geblitzt werden sollen“ an SAPD/FIB)
   p.triggerEvent('speedCamera_setFlash');
   const over = speed - allowed;
   notify(p, 'red', 'Blitzer', `Du wurdest mit ${Math.trunc(over)} KM/h zu viel geblitzt!`);

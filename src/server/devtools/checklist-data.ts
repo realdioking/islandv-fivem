@@ -7205,6 +7205,41 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "113. Blitzer nur mit Blaulicht befreit (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "tbt3t6",
+       "text": "Polizeifahrzeug mit Blaulicht (ohne Sirene) zu schnell am Blitzer → kein Blitz",
+       "done": false
+      },
+      {
+       "id": "fjzj8l",
+       "text": "Blaulicht und Sirene an → kein Blitz",
+       "done": false
+      },
+      {
+       "id": "jvtyvk",
+       "text": "Beamter im Dienst ohne Blaulicht zu schnell → geblitzt, Akte und Mail; keine „hätte geblitzt“-Meldung",
+       "done": false
+      },
+      {
+       "id": "1w2hotk",
+       "text": "Zivilist in einem Fahrzeug mit Blaulicht → kein Blitz",
+       "done": false
+      },
+      {
+       "id": "l4zatc",
+       "text": "Admin im Admindienst → kein Blitz",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

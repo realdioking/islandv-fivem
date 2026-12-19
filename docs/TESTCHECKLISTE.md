@@ -1490,3 +1490,11 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] T öffnen, Text tippen, Strg+A markiert alles, Strg+C kopiert, Strg+V fügt ein
 - [ ] Drei Befehle senden, dann Pfeil hoch ×3 → neuester bis ältester; Pfeil runter → zurück bis zur leeren Eingabe
 - [ ] Außerhalb von Eingabefeldern lässt sich weiterhin kein Oberflächentext markieren
+
+## 113. Blitzer nur mit Blaulicht befreit (19.12.2026)
+
+- [ ] Polizeifahrzeug mit Blaulicht (ohne Sirene) zu schnell am Blitzer → kein Blitz
+- [ ] Blaulicht und Sirene an → kein Blitz
+- [ ] Beamter im Dienst ohne Blaulicht zu schnell → geblitzt, Akte und Mail; keine „hätte geblitzt“-Meldung
+- [ ] Zivilist in einem Fahrzeug mit Blaulicht → kein Blitz
+- [ ] Admin im Admindienst → kein Blitz
