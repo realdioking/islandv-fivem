@@ -34,7 +34,7 @@ import { allTerritories, setTerritoryOwner, territoryOwner } from './territories
  * „Archivieren“).
  *
  * - Anlegen: Typ bestimmt den ID-Bereich (das Verhalten vieler Systeme hängt an der ID: 1–10 Staat, 11–30 Gang,
- *   31–40 Waffen-Gang). Es wird die kleinste freie ID des Bereichs vergeben – archivierte zählen als belegt.
+ *   31–50 Waffen-Gang). Es wird die kleinste freie ID des Bereichs vergeben – archivierte zählen als belegt.
  * - Bearbeiten: Name (eindeutig, auch gegenüber archivierten) und Farbe (Blip + Discord-Rollenfarbe, shared/fraction-colors).
  * - „Löschen“ = Archivieren: alle Mitglieder (online und offline) verlassen die Fraktion wie bei einer Kündigung
  *   (Dienstidentität frei, Waffen weg), Gebiete/Schutzgeld-Läden/Händler werden neutral. Geld, Lager, Fahrzeuge, Logs

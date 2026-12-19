@@ -1,5 +1,12 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Spezialdienst-Haken, Gangwar bis Fraktion 50, Dealer getrennt
+
+- Neu: Ausrüstungsschrank der Staatsfraktionen: Haken „Nur im Spezialdienst“. In /settings heißt er je Fraktion „Nur im SWAT-Dienst“ (SAPD), „Nur im HRT-Dienst“ (FIB), „Nur im Secret Service-Dienst“ (GOV) oder „Nur im Special Forces-Dienst“ (Army). Ein Eintrag mit Haken ist nur im Spezialdienst sichtbar und ausrüstbar, z. B. Carbine ab Rang 0 nur für SWAT.
+- Geändert: Gangwar, Gebiete, Schutzgeld, Dealer-Kämpfe und Heat gelten für alle Fraktionen 11–50 (bisher 11–40).
+- Geändert: Bad-Fraktionen (11–30) kämpfen nur um Drogen-Dealer, Waffenfraktionen (31–50) nur um den Waffendealer. Vorher konnten Bad-Fraktionen auch den Waffendealer angreifen.
+- Geändert: Die Fraktionsverwaltung vergibt Waffen-Gang-IDs von 31 bis 50. Die Drogenverarbeitung der Gangs und die Saison-Belohnung für Waffenfraktionen gelten ebenfalls bis 50.
+
 ## 19.12.2026 – Waffenaufsätze
 
 - Neu: Aufsätze als Items: Schalldämpfer, Waffen-Taschenlampe, Zielfernrohr, Griff und erweitertes Magazin, jeweils auch als Beamtenversion mit Siegel.

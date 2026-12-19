@@ -160,6 +160,9 @@ describe('Zugang (E am Händler)', () => {
     expect(D.canUseDealer(civ, d5)).toBe(true);
     expect(D.canUseDealer(civ, d1)).toBe(false);
     expect(D.canUseDealer(fib, d1)).toBe(false);
+    // 19.12.2026: Waffenfraktionen bis 50 am Waffendealer, 51 gar nicht
+    expect([D.canUseDealer({ fractionId: 45 } as Ch, d6), D.canUseDealer({ fractionId: 45 } as Ch, d1), D.canUseDealer({ fractionId: 51 } as Ch, d6)]).toEqual([true, false, false]);
+    expect([D.dealerServes(d6, 30), D.dealerServes(d1, 30), D.dealerServes(d6, 50), D.dealerServes(d1, 5)]).toEqual([false, true, true, false]);
   });
   it('Menü mit aktuellem Preis und Funktion (BUG-88)', () => {
     const m = D.dealerMenu(D.dealerById(5)!, { fractionId: 0, characterId: 1 }, EVENING);

@@ -14,7 +14,7 @@ const POLICE = [Fraction.SAPD, Fraction.FIB];
 
 /* ---------- Kriminalität ---------- */
 
-/** gangwar.ts pressF10Dealer – Gangs (11–40) ab Rang 10 */
+/** gangwar.ts pressF10Dealer – Gangs (11–50) ab Rang 10 */
 export const R_GANG_DEALER = defineFractionRight({
   key: 'gangDealerExtort',
   label: 'Dealer erpressen/angreifen (F10)',
@@ -22,7 +22,7 @@ export const R_GANG_DEALER = defineFractionRight({
   fractions: isGang,
   minRank: 10,
 });
-/** gangwar.ts pressF10Shop – Gangs (11–40) ab Rang 10 */
+/** gangwar.ts pressF10Shop – Gangs (11–50) ab Rang 10 */
 export const R_GANG_SHOP = defineFractionRight({
   key: 'gangShopProtection',
   label: 'Schutzgeld von Läden fordern (F10)',

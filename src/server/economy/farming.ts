@@ -19,7 +19,7 @@ import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { registerItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
 import { roundMoney, distance3 as dist } from '../../shared/math';
-import { Fraction } from '../../shared/fractions';
+import { Fraction, isGang } from '../../shared/fractions';
 import { MINUTES_MS, quickOverride, scaledSetting } from '../core/tuning';
 import { defineSetting } from '../core/server-settings';
 import { clearFarmingBlips, onFieldPresence, registerFarmingWorld, setFieldAreas, setupFarmingWorld, type FieldCluster } from './farming-routes';
@@ -46,7 +46,7 @@ import { countHarvest, registerFarmingSkill, skillAmount } from './farming-skill
  *   (Zeitstempel statt Sekundenzähler), Start und Ende der Animation werden weich überblendet.
  * - Verarbeiter (farming_processor): E in 5 m öffnet das Inventar; Platz 9 nimmt nur den Rohstoff des Verarbeiters,
  *   höchstens 400 kg. Alle 5 s wird je Charakter (online) `Amount` Rohstoff nach `time` s in `outgoingAmount` Produkt
- *   umgewandelt (doppelt mit Item 372). fractionID 1 = Staat (1–10), 2 = Gangs (Zugang 11–30, Verarbeitung 11–40).
+ *   umgewandelt (doppelt mit Item 372). fractionID 1 = Staat (1–10), 2 = Gangs (Zugang 11–30, Verarbeitung 11–50, bis 19.12.2026 11–40).
  *   13.12.2026 (BALANCING.md V5): je Charakter laufen höchstens `farming.maxParallelProcessors` (Standard 2)
  *   Verarbeiter gleichzeitig; ein weiterer lässt sich nicht befüllen (Meldung), Altbestände warten ohne Verlust.
  *   V6: Gold beim Eisenabbau über Einstellungen (Tasche 3/99 × 1, Rucksack 1/249).
@@ -457,7 +457,7 @@ export function tickFarming(random: () => number = Math.random, now = Date.now()
 /* ---------- Verarbeiter ---------- */
 
 const fractionMayOpen = (pr: Processor, fid: number) => (pr.fractionId === Fraction.SAMD ? fid >= 1 && fid <= 10 : pr.fractionId === Fraction.SAPD ? fid >= 11 && fid <= 30 : true);
-const fractionMayProcess = (pr: Processor, fid: number) => (pr.fractionId === Fraction.SAMD ? fid >= 1 && fid <= 10 : pr.fractionId === Fraction.SAPD ? fid >= 11 && fid <= 40 : pr.fractionId === 0);
+const fractionMayProcess = (pr: Processor, fid: number) => (pr.fractionId === Fraction.SAMD ? fid >= 1 && fid <= 10 : pr.fractionId === Fraction.SAPD ? isGang(fid) : pr.fractionId === 0);
 
 export function processBag(c: Character, processorId: number): PersistentBag | undefined {
   return processBags.get(c.characterId)?.get(processorId);

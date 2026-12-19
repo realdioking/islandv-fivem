@@ -7645,6 +7645,56 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "121. Spezialdienst-Haken, Gangwar 11–50, Dealer getrennt (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1ai98af",
+       "text": "/settings → Ausrüstungsschrank → SAPD: Feld heißt „Nur im SWAT-Dienst“ (FIB „Nur im HRT-Dienst“)",
+       "done": false
+      },
+      {
+       "id": "tzt16i",
+       "text": "SAPD: Carbine R0 mit Haken → im normalen Dienst nicht im Schrank, im SWAT-Dienst sichtbar und ausrüstbar",
+       "done": false
+      },
+      {
+       "id": "1wztfv",
+       "text": "FIB: Special Carbine R0 mit Haken → nur im HRT-Dienst",
+       "done": false
+      },
+      {
+       "id": "1j8styr",
+       "text": "Haken über „Spezialdienst an/aus“ in der Liste umschalten → sofort wirksam",
+       "done": false
+      },
+      {
+       "id": "1vpng7b",
+       "text": "Fraktion mit ID 41–50 (Waffenfraktion): Gangwar um Gebiet/Laden möglich, Waffendealer angreifen/handeln möglich",
+       "done": false
+      },
+      {
+       "id": "x86q0x",
+       "text": "Waffenfraktion an einem Drogen-Dealer → F10: „Um diesen Dealer kämpft ihr nicht …“",
+       "done": false
+      },
+      {
+       "id": "qnqctm",
+       "text": "Bad-Fraktion (11–30) am Waffendealer → F10: dieselbe Meldung, kein Kampf",
+       "done": false
+      },
+      {
+       "id": "enrf03",
+       "text": "Fraktionsverwaltung: neue Waffen-Gang bekommt eine ID bis 50",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

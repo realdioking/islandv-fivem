@@ -1,6 +1,6 @@
 /**
  * Phase 1c – Fraktions-IDs mit Namen statt nackter Zahlen (Tabelle `fraction`, IDs fest seit dem Bestand).
- * 11–30 Gangs, 31–40 Waffen-Gangs. LSC ist seit dem Umbau ein Business, keine Fraktion.
+ * 11–30 Gangs (Bad-Fraktionen), 31–50 Waffenfraktionen (bis 19.12.2026 31–40). LSC ist seit dem Umbau ein Business, keine Fraktion.
  */
 export const Fraction = {
   SAMD: 1,
@@ -25,7 +25,14 @@ export const BAD_FRACTION_MIN = 11;
 /** Bad-Fraktion (Gang/Darknet): alles ab ID 11; IDs 1–10 sind Staats-/Dienstfraktionen */
 export const isBadFraction = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN;
 
-export const isGang =(fractionId: number): boolean => fractionId >= 11 && fractionId <= 40;
+/**
+ * Gang im Sinne von Gangwar, Gebieten, Dealern, Schutzgeld, Heat: Bad- und Waffenfraktionen 11–50
+ * (Betreiber 19.12.2026: „die fraktionen 11 bis 50 können Gangwar gegeneinander machen“; vorher 11–40)
+ */
+export const GANG_MAX = 50;
+export const isGang = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN && fractionId <= GANG_MAX;
+/** Staats-/Dienstfraktion (ID 1–10) */
+export const isServiceFraction = (fractionId: number): boolean => fractionId >= 1 && fractionId < BAD_FRACTION_MIN;
 
 /**
  * WAFFEN2 19.12.2026 (Betreiber: „Staatsfraktionen sind von ID 1 bis 10, bis 30 sind es badfraktionen und bis 50 sind es

@@ -162,6 +162,20 @@ beforeEach(() => {
 });
 
 describe('Dealer-Erpressung', () => {
+  // 19.12.2026 (Betreiber): Gangwar 11–50; Bad-Fraktionen um Drogen-Dealer, Waffenfraktionen nur um den Waffendealer
+  it('Waffenfraktion (auch ID 41–50) greift keinen Drogen-Dealer an', () => {
+    at(4, 0, 1, 0);
+    a1.fractionId = 45;
+    try {
+      expect(G.pressF10Dealer(a1.player, a1, AFTERNOON)).toBe(true);
+      expect(notes(4).at(-1)).toBe('Um diesen Dealer kämpft ihr nicht – Bad-Fraktionen um Drogen-Dealer, Waffenfraktionen um den Waffendealer.');
+      expect(G.dealerFights.size).toBe(0);
+      a1.fractionId = 51;
+      expect(G.pressF10Dealer(a1.player, a1, AFTERNOON)).toBe(false);
+    } finally {
+      a1.fractionId = 13;
+    }
+  });
   it('Prüfungen in Bestandsreihenfolge', () => {
     at(4, 0, 1, 0);
     a1.fracRank = 9;

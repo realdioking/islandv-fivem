@@ -1585,3 +1585,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Werkbank (Waffenfraktion, auch ID 41–50): Herstellung → „Aufsätze herstellen“ → Auftrag mit 2x Eisen + 1x Stahl, Abholung gibt den Aufsatz
 - [ ] /settings → Waffenherstellung: „Aufsatz …: Preis/Dauer“ und „Aufsätze je abgeholtem Auftrag“ wirken
 - [ ] Ausrüstungsschrank: Aufsatz per /settings hinzufügen → eigene Kategorie „Aufsätze“ im Schrank
+
+## 121. Spezialdienst-Haken, Gangwar 11–50, Dealer getrennt (19.12.2026)
+
+- [ ] /settings → Ausrüstungsschrank → SAPD: Feld heißt „Nur im SWAT-Dienst“ (FIB „Nur im HRT-Dienst“)
+- [ ] SAPD: Carbine R0 mit Haken → im normalen Dienst nicht im Schrank, im SWAT-Dienst sichtbar und ausrüstbar
+- [ ] FIB: Special Carbine R0 mit Haken → nur im HRT-Dienst
+- [ ] Haken über „Spezialdienst an/aus“ in der Liste umschalten → sofort wirksam
+- [ ] Fraktion mit ID 41–50 (Waffenfraktion): Gangwar um Gebiet/Laden möglich, Waffendealer angreifen/handeln möglich
+- [ ] Waffenfraktion an einem Drogen-Dealer → F10: „Um diesen Dealer kämpft ihr nicht …“
+- [ ] Bad-Fraktion (11–30) am Waffendealer → F10: dieselbe Meldung, kein Kampf
+- [ ] Fraktionsverwaltung: neue Waffen-Gang bekommt eine ID bis 50

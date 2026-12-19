@@ -372,7 +372,7 @@ export function registerTerritories(): void {
     const id = tryInt(check[2]);
     const fid = tryInt(check[3]);
     const t = id === null ? undefined : territoryById(id);
-    if (!t || fid === null || (fid !== 0 && (!isGang(fid) || !fractionById(fid)))) return notify(p, 'red', 'Gebiet', 'Ungültiges Gebiet oder keine Gang (Fraktion 11–40, 0 = neutral).');
+    if (!t || fid === null || (fid !== 0 && (!isGang(fid) || !fractionById(fid)))) return notify(p, 'red', 'Gebiet', 'Ungültiges Gebiet oder keine Gang (Fraktion 11–50, 0 = neutral).');
     const before = territoryOwner(t.id);
     if (!(await setTerritoryOwner(t.id, fid))) return notify(p, 'yellow', 'Gebiet', 'Keine Änderung.');
     logAdmin(p, 'Gebiet', `Gebiet ${t.id} (${t.name}) Besitzer gesetzt`, true, { before, after: fid });

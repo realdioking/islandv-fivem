@@ -18,6 +18,7 @@ import { fractionById, fractionTransaction } from './core';
 import { round2, roundMoney } from '../../shared/math';
 import { payDirtyMoney } from '../economy/laundering';
 import { alertState, isStateAlertRecipient } from './state-alerts';
+import { isGang, isWeaponFraction } from '../../shared/fractions';
 
 /**
  * FRA-02 Paket a – Drogen-/Schwarzmarkthändler:
@@ -165,9 +166,17 @@ export async function setLastAttack(d: Dealer, now = new Date()): Promise<void> 
   await db().execute('UPDATE `dealer` SET `owningFractionID` = ?, `lastFight` = ? WHERE `id` = ?', [d.owningFractionId, toDbDateTime(now).slice(0, 10), d.id]);
 }
 
-/** Zugang wie PressEEvent: Fraktion 11–30 an allen außer 6, ab 31 nur an 6; Zivilisten nur an Händler 5 */
+/** Waffendealer (Bestand: Händler 6) – nur für Waffenfraktionen; alle übrigen Dealer nur für Bad-Fraktionen */
+export const WEAPON_DEALER_ID = 6;
+/**
+ * Gehört der Dealer zur Gruppe dieser Fraktion? Bad-Fraktionen (11–30) ↔ Drogen-Dealer, Waffenfraktionen (31–50) ↔
+ * Waffendealer (Betreiber 19.12.2026). Gilt für Handel, Erpressung und Kampf um den Dealer.
+ */
+export const dealerServes = (d: Pick<Dealer, 'id'>, fractionId: number): boolean => isGang(fractionId) && (d.id === WEAPON_DEALER_ID) === isWeaponFraction(fractionId);
+
+/** Zugang wie PressEEvent: Fraktion 11–30 an allen außer 6, ab 31 (bis 50, vorher 40) nur an 6; Zivilisten nur an Händler 5 */
 export function canUseDealer(c: Character, d: Dealer): boolean {
-  if (c.fractionId >= 11 && c.fractionId <= 40) return d.id === 6 ? c.fractionId >= 31 : c.fractionId <= 30;
+  if (isGang(c.fractionId)) return dealerServes(d, c.fractionId);
   return c.fractionId === 0 && d.id === 5;
 }
 
@@ -200,8 +209,8 @@ function pressEDealer(p: IvPlayer, c: Character): boolean {
       p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
       p.triggerEvent('chat_disable');
     }
-    // Bestand: Fraktion 11–40 beendet die E-Kette am Händler; Zivilisten/Staat laufen weiter
-    return c.fractionId >= 11 && c.fractionId <= 40;
+    // Bestand: Gangs beenden die E-Kette am Händler; Zivilisten/Staat laufen weiter (seit 19.12.2026 Gangs 11–50)
+    return isGang(c.fractionId);
   }
   return false;
 }
@@ -364,8 +373,7 @@ const SALES: [event: string, itemId: number, hint: string][] = [
   ['nativeUI_sellPapers', 72, 'illegalen Papierhandel'],
 ];
 
-/** NativeUIItemSellWeaponEvent: Waffenankauf bei Dealer 6 (94 % an den Verkäufer, 5 % Besitzerfraktion, 1 % eigene Fraktion) */
-export const WEAPON_DEALER_ID = 6;
+/** NativeUIItemSellWeaponEvent: Waffenankauf bei Dealer 6 (WEAPON_DEALER_ID; 94 % an den Verkäufer, 5 % Besitzerfraktion, 1 % eigene Fraktion) */
 const WEAPON_SALES: [event: string, itemId: number][] = [
   ['nativeUI_sell_assualtRifle', 11], ['nativeUI_sell_pumpshotgun', 32], ['nativeUI_sell_advancedRifle', 33], ['nativeUI_sell_combatPDW', 34],
   ['nativeUI_sell_gusenberg', 35], ['nativeUI_sell_revolver', 193], ['nativeUI_sell_miniSMG', 194], ['nativeUI_sell_sniper', 195],

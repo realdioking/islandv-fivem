@@ -1,6 +1,6 @@
 /**
  * FRAKVERW 17.12.2026: reine Regeln der Fraktionsverwaltung (fraction/manage.ts, später ACP) – ohne Server-Abhängigkeiten.
- * Das Verhalten vieler Systeme hängt an der Fraktions-ID (1–10 Staat, 11–30 Gang, 31–40 Waffen-Gang), daher wählt der
+ * Das Verhalten vieler Systeme hängt an der Fraktions-ID (1–10 Staat, 11–30 Gang, 31–50 Waffen-Gang; bis 19.12.2026 31–40), daher wählt der
  * Typ den ID-Bereich.
  */
 export interface FractionType {
@@ -12,7 +12,7 @@ export interface FractionType {
 export const FRACTION_TYPES: readonly FractionType[] = [
   { key: 'staat', label: 'Staatsfraktion (ID 1–10)', min: 1, max: 10 },
   { key: 'gang', label: 'Gang (ID 11–30)', min: 11, max: 30 },
-  { key: 'waffengang', label: 'Waffen-Gang (ID 31–40)', min: 31, max: 40 },
+  { key: 'waffengang', label: 'Waffen-Gang (ID 31–50)', min: 31, max: 50 },
 ];
 /** Grundfraktionen mit fest verdrahtetem Verhalten (SAMD, SAPD, FIB, DMV, NEWS, GOV, ARMY) – nicht archivierbar */
 export const PROTECTED_FRACTION_MAX = 7;

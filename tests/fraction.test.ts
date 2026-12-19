@@ -286,6 +286,22 @@ describe('Ausrüstung', () => {
     expect(notes(2).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
     R.setWeaponFractionMembers(0);
   });
+  it('19.12.2026: Staats-Haken – Eintrag nur im Spezialdienst (z. B. Carbine R0 für SWAT)', async () => {
+    const ws = F.fractionById(2)!.weapons;
+    ws.push({ id: 92, title: 'Carbine', function: '', description: '', rank: 0, isgtf: false, isfmedic: false, type: 1, itemID: 14, price: 0, wfCheck: true });
+    try {
+      Object.assign(a, { duty: true, specialduty: false });
+      await pressE(1);
+      expect(F.equipmentMenu(a.player, a, 1)!.options.map((o) => o.title)).toEqual(['Exit', 'Keine Waffen verfügbar']);
+      await call('fraction_buy_item', 1, '92');
+      expect(notes(1).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
+      a.specialduty = true;
+      expect(F.equipmentMenu(a.player, a, 1)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Gewehr']);
+    } finally {
+      ws.pop();
+      a.specialduty = false;
+    }
+  });
   it('WAFFEN2: Kategorie kommt aus dem ItemType', async () => {
     const R = await import('../src/server/fraction/locker-rules');
     expect([R.lockerCategory(13), R.lockerCategory(14), R.lockerCategory(31), R.lockerCategory(32), R.lockerCategory(999)]).toEqual([0, 1, 2, 3, null]);
@@ -652,9 +668,11 @@ describe('WAFFEN2 Ausrüstungsschrank-Editor', () => {
     expect([added.rank, added.price]).toEqual([2, 9]);
     expect((await cmd(8, '/schrank haken 77 nein')).ok).toBe(true);
     expect(added.wfCheck).toBe(false);
-    expect((await cmd(8, '/schrank haken 1 ja')).text).toBe('Die Waffenfraktions-Prüfung gilt nur für Bad-Fraktionen (ID 11–30).');
-    expect((await cmd(8, '/schrank add 2 13 0 0 gtf ja')).ok).toBe(true);
-    expect(F.fractionById(2)!.weapons.at(-1)!).toMatchObject({ isgtf: true, wfCheck: false }); // Haken bei Staat ignoriert
+    // 19.12.2026: Haken bei Staatsfraktionen = nur im Spezialdienst (SWAT/HRT …)
+    expect((await cmd(8, '/schrank haken 1 ja')).text).toBe('SAPD: „Nur im SWAT-Dienst“ für #1 an.');
+    expect((await cmd(8, '/schrank haken 1 nein')).ok).toBe(true);
+    expect((await cmd(8, '/schrank add 2 13 0 0 alle ja')).ok).toBe(true);
+    expect(F.fractionById(2)!.weapons.at(-1)!).toMatchObject({ isgtf: false, wfCheck: true });
     F.fractionById(2)!.weapons.pop();
     expect((await cmd(8, '/schrank remove 77')).ok).toBe(true);
     expect(ws.length).toBe(before);
@@ -668,7 +686,7 @@ describe('WAFFEN2 Ausrüstungsschrank-Editor', () => {
     const tools = (T.toolsByCategory().get('Ausrüstungsschrank') ?? []) as { key: string; label: string; actions: { fields: { name: string }[] }[]; rows: { label: string }[] }[];
     expect(tools.map((t) => t.key)).toEqual(['locker.2', 'locker.12']);
     expect(tools[0]!.rows.map((r) => r.label)).toContain('#2 alt, ohne Item: Pistole (wird nicht angezeigt)');
-    expect(tools[0]!.actions[0]!.fields.map((f) => f.name)).toEqual(['item', 'rang', 'preis', 'spezial']);
+    expect(tools[0]!.actions[0]!.fields.map((f) => [f.name, (f as unknown as { label: string }).label]).at(-1)).toEqual(['haken', 'Nur im SWAT-Dienst']);
     expect(tools[1]!.actions[0]!.fields.map((f) => f.name)).toEqual(['item', 'rang', 'preis', 'spezial', 'haken']);
     expect(T.buildToolCommand('locker.12', 'add', { item: '14', rang: '1', preis: '100', spezial: 'alle', haken: 'ja' })).toEqual({ command: '/schrank add 12 14 1 100 alle ja' });
     expect(T.buildToolCommand('locker.12', 'add', { item: '1; drop', rang: '1', preis: '100', spezial: 'alle', haken: 'ja' })).toHaveProperty('error');

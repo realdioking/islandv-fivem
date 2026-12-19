@@ -1,4 +1,5 @@
 import { isEaster } from './holidays';
+import { isWeaponFraction } from '../../shared/fractions';
 import { characterOf, type Character } from '../character/character';
 import { db } from '../core/db';
 import { hooks } from '../core/hooks';
@@ -231,7 +232,7 @@ export function presentLoot(c: Character, egg: boolean, r: number, r2: number): 
   else if (r >= 40 && r < 46) {
     if (f === 0 || (f >= 10 && f <= 30)) add(c, 27, m(15, 3));
     else if (f >= 1 && f <= 10) add(c, 10, 3);
-    else if (f >= 31 && f <= 40) add(c, 192, m(20, 2));
+    else if (isWeaponFraction(f)) add(c, 192, m(20, 2)); // Waffenfraktionen 31–50 (bis 19.12.2026 31–40)
   } else if (r === 46) {
     if (egg) {
       if (r2 === 18) add(c, 116);

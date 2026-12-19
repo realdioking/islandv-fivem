@@ -15,7 +15,7 @@ import { rankName, resetCivildutyFake } from '../interaction/documents';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
-import { blockedByWeaponFractions, CATEGORY_LABELS, lockerCategory, refreshWeaponFractionMembers, type LockerCategoryId } from './locker-rules';
+import { lockerCheckBlocks, CATEGORY_LABELS, lockerCategory, refreshWeaponFractionMembers, type LockerCategoryId } from './locker-rules';
 import { defineSetting } from '../core/server-settings';
 import { removeMemberFromAll } from './streifen';
 import { syncDutyTime } from './duty-time';
@@ -349,10 +349,11 @@ export const equipmentRank = (fracRank: number) => Math.max(1, fracRank);
 const allowed = (c: Character, w: FractionWeapon) => w.rank <= equipmentRank(c.fracRank) && ((!w.isgtf && !w.isfmedic) || (w.isgtf && c.gtf && c.specialduty) || (w.isfmedic && c.fmedic));
 
 /**
- * WAFFEN2 19.12.2026: Eintrag für diesen Charakter sichtbar? Item vorhanden, Rang/Spezialisierung, Waffenfraktions-Prüfung.
+ * WAFFEN2 19.12.2026: Eintrag für diesen Charakter sichtbar? Item vorhanden, Rang/Spezialisierung, Haken (Waffenfraktions-
+ * Prüfung bei Bad-Fraktionen, nur Spezialdienst bei Staatsfraktionen – locker-rules.ts lockerCheckBlocks).
  * Alte Funktions-Einträge ohne Item (Bestand nativeUI_gun_* …) werden nicht mehr angezeigt (Editor: „alt, ohne Item“).
  */
-const visible = (c: Character, w: FractionWeapon) => w.itemID >= 0 && !!itemDef(w.itemID) && allowed(c, w) && !blockedByWeaponFractions(c.fractionId, w.wfCheck);
+const visible = (c: Character, w: FractionWeapon) => w.itemID >= 0 && !!itemDef(w.itemID) && allowed(c, w) && !lockerCheckBlocks(c, w.wfCheck);
 
 /** nativeUI_equipment / _weapons / _ammo / _attachments – Kategorie aus dem ItemType (locker-rules.ts) */
 export function equipmentMenu(p: IvPlayer, c: Character, type: LockerCategoryId) {

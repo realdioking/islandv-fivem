@@ -14,10 +14,10 @@ import { spawnType } from '../vehicles/model-type';
 import { weaponHash } from '../weapons/hashes';
 import { allowTemporaryWeapon, gangwar as weaponGangwar } from '../weapons/index';
 import { firstInteractionOf, fractionById, isInGangwar, memberAmount, setEnterGangwarAction } from './core';
-import { allDealers, dealerById, dealerCountOf, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
+import { allDealers, dealerById, dealerCountOf, dealerServes, neutralizeDealer, setLastAttack, takeOverDealer, type Dealer } from './drug-dealer';
 import { isClosed } from './dealer-closure';
 import { logService } from './service-log';
-import { Fraction } from '../../shared/fractions';
+import { Fraction, isGang } from '../../shared/fractions';
 import { effectiveMinRank, memberRight } from './member-rights';
 import { R_GANG_DEALER, R_GANG_SHOP, R_RAID } from './gameplay-rights';
 import { distance3 as d3 } from '../../shared/math';
@@ -30,7 +30,7 @@ import { MINUTES_MS, MINUTES_S, quickTest, scaledSetting, tune, tunedSetting } f
  * Handler/Shop/ShopFightLocationHandler.cs, Load/LoadShop.loadShopFightLoctaion, Load/SaveThreads.startFractionFight/
  * startDealerFight, NativeUIGeneralEvent.nativeUI_enterGangwar). Spezifikation: docs/specs/FRA-02d-gangwar.md.
  *
- * - F10 als Gangmitglied (Fraktion 11–40) ab Rang 10 an einem fremden Dealer bzw. Laden mit Schutzgeld-Fraktion.
+ * - F10 als Gangmitglied (Fraktion 11–50, bis 19.12.2026 11–40) ab Rang 10 an einem fremden Dealer bzw. Laden mit Schutzgeld-Fraktion.
  * - Dealer: 26 min, davon 6 min Vorbereitung; ab 2 Anwesenden in 50 m +1 Punkt/s. Kein Beitritt, keine Dimension.
  * - Schutzgeld: Kampf an einem zufälligen Gangwar-Ort in eigener Dimension, 25 min, davon 5 min Vorbereitung
  *   (12.12.2026: bevorzugt Orte, deren Gebiet neutral ist oder einer Kampfpartei gehört – pickFightLocation).
@@ -239,7 +239,7 @@ export function dealerAllowFight(d: Dealer, now = Date.now()): boolean {
 
 export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boolean {
   // FRAKRECHTE 16.12.2026: Rang 10 → Recht „Dealer erpressen/angreifen“ (Vorgabe Rang 10)
-  if (c.fractionId < 11 || c.fractionId > 40 || !memberRight(c, R_GANG_DEALER)) return false;
+  if (!isGang(c.fractionId) || !memberRight(c, R_GANG_DEALER)) return false;
   for (const d of allDealers()) {
     if (d.owningFractionId === -1) continue;
     if (d3(p.position, d.pos) >= START_RANGE) continue;
@@ -248,7 +248,12 @@ export function pressF10Dealer(p: IvPlayer, c: Character, now = new Date()): boo
       extortNeutral(c, d, now);
       return true;
     }
-    if (c.fractionId >= 31 && d.id !== 6) return true;
+    // 19.12.2026 (Betreiber): Bad-Fraktionen (11–30) kämpfen nur um Drogen-Dealer, Waffenfraktionen (31–50) nur um den
+    // Waffendealer – vorher konnten Bad-Fraktionen auch den Waffendealer angreifen
+    if (!dealerServes(d, c.fractionId)) {
+      red('Um diesen Dealer kämpft ihr nicht – Bad-Fraktionen um Drogen-Dealer, Waffenfraktionen um den Waffendealer.');
+      return true;
+    }
     if (dealerCountOf(c.fractionId) >= S.maxDealers.get()) red('Du kannst nicht mehr besitzen!');
     else if (lunchLock(now)) red('Der Dealer kann derzeit nicht erpresst werden!');
     else if (d.owningFractionId === c.fractionId) red('Der Dealer gehört euch bereits!');
@@ -271,7 +276,7 @@ export function extortNeutral(c: Character, d: Dealer, now = new Date()): boolea
   };
   if (d.owningFractionId !== 0) return red('Der Dealer gehört schon jemandem!');
   // gleiche Gruppen wie beim Zugang: Waffenhändler nur Fraktionen ab 31, alle anderen nur 11–30
-  if ((d.id === 6) !== (c.fractionId >= 31)) return red('Mit euch macht dieser Dealer keine Geschäfte!');
+  if (!dealerServes(d, c.fractionId)) return red('Mit euch macht dieser Dealer keine Geschäfte!');
   if (isClosed(d.id, now.getTime())) return red('Der Dealer hat nach einer Razzia dicht gemacht!');
   if (dealerCountOf(c.fractionId) >= S.maxDealers.get()) return red('Du kannst nicht mehr besitzen!');
   if (lunchLock(now)) return red('Der Dealer kann derzeit nicht erpresst werden!');
@@ -341,7 +346,7 @@ function startDealerFight(c: Character, d: Dealer, now: Date): void {
 
 export async function pressF10Shop(p: IvPlayer, c: Character, now = new Date(), random: () => number = Math.random, delayMs = 1000): Promise<boolean> {
   // FRAKRECHTE 16.12.2026: Rang 10 → Recht „Schutzgeld von Läden fordern“ (Vorgabe Rang 10)
-  if (c.fractionId < 11 || c.fractionId > 40 || !memberRight(c, R_GANG_SHOP)) return false;
+  if (!isGang(c.fractionId) || !memberRight(c, R_GANG_SHOP)) return false;
   for (const s of allShops()) {
     if (s.owningFrac === 0) continue;
     if (d3(p.position, s) >= START_RANGE) continue;

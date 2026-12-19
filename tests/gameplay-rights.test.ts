@@ -106,7 +106,8 @@ describe('Vorgaben = bisherige Rangschwellen', () => {
   it('Rechte gelten nur in ihren Fraktionen (wie die bisherigen Fraktionsprüfungen)', () => {
     const top = (fid: number) => ({ characterId: 1, fractionId: fid, fracRank: 12 });
     expect(MR.memberRight(top(2), GR.R_GANG_DEALER)).toBe(false);
-    expect(MR.memberRight(top(41), GR.R_GANG_DEALER)).toBe(false);
+    expect(MR.memberRight(top(51), GR.R_GANG_DEALER)).toBe(false); // 19.12.2026: Gangs 11–50
+    expect(MR.memberRight(top(45), GR.R_GANG_DEALER)).toBe(true);
     expect(MR.memberRight(top(30), GR.R_WEAPON_CRAFT)).toBe(false);
     expect(MR.memberRight(top(6), GR.R_RAID)).toBe(false);
     expect(MR.memberRight(top(4), GR.R_ALCOHOL_TEST)).toBe(false);

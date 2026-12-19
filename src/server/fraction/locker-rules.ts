@@ -2,7 +2,7 @@ import { characters } from '../character/character';
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { ItemType, itemDef } from '../inventory/catalog';
-import { isCheckedBadFraction, isWeaponFraction, WEAPON_FRACTION_MAX, WEAPON_FRACTION_MIN } from '../../shared/fractions';
+import { isCheckedBadFraction, isServiceFraction, isWeaponFraction, WEAPON_FRACTION_MAX, WEAPON_FRACTION_MIN } from '../../shared/fractions';
 
 /**
  * WAFFEN2 19.12.2026 – Regeln des Ausrüstungsschranks (ohne Abhängigkeit zu fraction/core.ts).
@@ -62,3 +62,16 @@ export function setWeaponFractionMembers(n: number): void {
 
 /** Eintrag mit Haken für diese Fraktion gerade gesperrt? */
 export const blockedByWeaponFractions = (fractionId: number, wfCheck: boolean): boolean => wfCheck && isCheckedBadFraction(fractionId) && weaponFractionHasMembers();
+
+/**
+ * Haken je nach Fraktion (Spalte wf_check):
+ * - Bad-Fraktion (11–30): Waffenfraktions-Prüfung (oben).
+ * - Staatsfraktion (1–10, Betreiber 19.12.2026: „wenn haken drin ist ist diese Waffe im special Duty kaufbar“):
+ *   nur im Spezialdienst sichtbar/kaufbar.
+ * - Waffenfraktionen (31–50): kein Haken.
+ */
+export const lockerCheckBlocks = (c: { fractionId: number; specialduty: boolean }, wfCheck: boolean): boolean =>
+  wfCheck && (isServiceFraction(c.fractionId) ? !c.specialduty : blockedByWeaponFractions(c.fractionId, true));
+/** Bedeutung des Hakens für diese Fraktion (null = kein Haken möglich) */
+export const lockerCheckLabel = (fractionId: number): string | null =>
+  isServiceFraction(fractionId) ? 'Nur im Spezialdienst' : isCheckedBadFraction(fractionId) ? 'Waffenfrak-Prüfung' : null;
