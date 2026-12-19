@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Blaulicht und Sirene auf E
+
+- Neu: Als Fahrer eines Einsatzfahrzeugs schaltet kurzes Tippen auf E der Reihe nach: Blaulicht + Sirene → nur Blaulicht → aus. E gedrückt halten hupt weiter.
+- Der Sirenenton (stumm/laut) ist für alle Mitspieler gleich. J schaltet den Ton wie bisher zusätzlich um.
+- Hinweis: Das Fahrzeug-Pack onx-evp-b-lightbars (Q/ALT) nimmt der Betreiber vom Server.
+
 ## 19.12.2026 – Ausrüstungslager-Meldungen, Munitionsmenge, Blitzer in Dimensionen
 
 - Neu: Wer etwas aus dem Ausrüstungslager holt, bekommt immer eine Meldung mit Menge und Itemname, z. B. „Du hast 1x OBD Scanner aus dem Ausrüstungslager genommen.“ Kostet es Geld, steht der Preis dabei: „Du hast 10x Pistolenmunition für 50 $ gekauft.“

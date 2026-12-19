@@ -23,7 +23,7 @@ Object.assign(g, {
   GetEntityCoords: (ped: number) => pos.get(ped) ?? [0, 0, 0],
   GetEntityHealth: () => 200,
   GetVehiclePedIsIn: (ped: number) => vehOf.get(ped) ?? 0,
-  GetPedInVehicleSeat: () => 0,
+  GetPedInVehicleSeat: (veh: number) => seatDriver.get(veh) ?? 0,
   Entity: () => ({
     state: new Proxy({} as Record<string, unknown>, {
       get: (_t, k: string) => (k === 'set' ? (key: string, v: unknown) => vehState.set(key, v) : vehState.get(k)),
@@ -274,7 +274,20 @@ describe('Ja/Nein-Schalter (SEC-95)', () => {
   });
 });
 
+const seatDriver = new Map<number, number>();
 describe('Sirene und Wegpunkt', () => {
+  it('SIRENE-E: Ton stumm/laut setzt nur der Fahrer', () => {
+    vehOf.set(1, 77);
+    expect(V.setSirenMuted(me.player, true)).toBe(false);
+    seatDriver.set(77, me.player.ped);
+    expect(V.setSirenMuted(me.player, true)).toBe(true);
+    expect(vehState.get('sirenMuted')).toBe(true);
+    expect(V.setSirenMuted(me.player, false)).toBe(true);
+    expect(vehState.get('sirenMuted')).toBe(false);
+    seatDriver.clear();
+    vehOf.delete(1);
+    vehState.clear();
+  });
   it('toggleSiren nur im Fahrzeug, wechselt den State Bag', () => {
     expect(V.toggleSiren(me.player)).toBeUndefined();
     vehOf.set(1, 77);

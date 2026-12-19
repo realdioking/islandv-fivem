@@ -1508,3 +1508,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ungültige Menge (0, Buchstaben, über dem Maximum) → Hinweis, nichts abgebucht
 - [ ] Mengenfenster mit X schließen → nichts passiert
 - [ ] /settings → Fraktionen: Höchstmenge ändern wirkt sofort
+
+## 115. Blaulicht und Sirene auf E (19.12.2026)
+
+- [ ] Einsatzfahrzeug als Fahrer: E tippen → Blaulicht + Sirene
+- [ ] Nochmal E → Sirene aus, Blaulicht bleibt
+- [ ] Nochmal E → alles aus
+- [ ] E gedrückt halten → Hupe, Blaulicht ändert sich nicht
+- [ ] Mitspieler hört bei „nur Blaulicht“ keine Sirene
+- [ ] Normales Auto: E verhält sich wie bisher
+- [ ] Q und ALT tun nichts mehr (onx-evp-b-lightbars entfernt)

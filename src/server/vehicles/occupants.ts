@@ -22,6 +22,14 @@ export function toggleSiren(p: IvPlayer): boolean | undefined {
   return muted;
 }
 
+/** SIRENE-E 19.12.2026: E-Stufe „nur Blaulicht“ – nur der Fahrer setzt den Sirenenton seines Fahrzeugs */
+export function setSirenMuted(p: IvPlayer, muted: boolean): boolean {
+  const veh = vehicleOf(p);
+  if (!veh || GetPedInVehicleSeat(veh, -1) !== p.ped) return false;
+  Entity(veh).state.set('sirenMuted', muted, true);
+  return true;
+}
+
 export function shareWaypoint(p: IvPlayer, x: number, y: number): number {
   const veh = vehicleOf(p);
   if (!veh) return 0;
@@ -37,6 +45,9 @@ export function shareWaypoint(p: IvPlayer, x: number, y: number): number {
 export function registerVehicleOccupants(): void {
   onClient('toggleSiren', [], (p) => {
     toggleSiren(p);
+  });
+  onClient('siren_setMuted', [arg.bool()] as const, (p, muted) => {
+    setSirenMuted(p, muted);
   });
   onClient('playerCreateWaypointForVehicle', [arg.int(-20000, 20000), arg.int(-20000, 20000)] as const, (p, x, y) => {
     shareWaypoint(p, x, y);

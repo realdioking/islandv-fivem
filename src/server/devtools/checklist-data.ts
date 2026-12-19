@@ -7285,6 +7285,51 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "115. Blaulicht und Sirene auf E (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "14mqla5",
+       "text": "Einsatzfahrzeug als Fahrer: E tippen → Blaulicht + Sirene",
+       "done": false
+      },
+      {
+       "id": "11q811h",
+       "text": "Nochmal E → Sirene aus, Blaulicht bleibt",
+       "done": false
+      },
+      {
+       "id": "1m6t8js",
+       "text": "Nochmal E → alles aus",
+       "done": false
+      },
+      {
+       "id": "wzl3di",
+       "text": "E gedrückt halten → Hupe, Blaulicht ändert sich nicht",
+       "done": false
+      },
+      {
+       "id": "zhd5c6",
+       "text": "Mitspieler hört bei „nur Blaulicht“ keine Sirene",
+       "done": false
+      },
+      {
+       "id": "1ypcu02",
+       "text": "Normales Auto: E verhält sich wie bisher",
+       "done": false
+      },
+      {
+       "id": "1govb0",
+       "text": "Q und ALT tun nichts mehr (onx-evp-b-lightbars entfernt)",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

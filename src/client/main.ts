@@ -65,6 +65,7 @@ import { initCpjail } from './modules/cpjail';
 import { initWorld } from './modules/world';
 import { initWorldRules } from './modules/world-rules';
 import { initVehicleOccupants } from './modules/vehicle-occupants';
+import { initSirenControl } from './modules/siren-control'; // SIRENE-E 19.12.2026
 import { initVehicleLockFeedback } from './modules/vehicle-lock-feedback';
 import { initSpikeStrips } from './modules/spike-strips';
 import { localPlayer } from './core/player-state';
@@ -93,6 +94,7 @@ initCpjail();
 initWorld();
 initWorldRules();
 initVehicleOccupants();
+initSirenControl();
 initVehicleLockFeedback();
 initSpikeStrips();
 initBootstrap();
