@@ -1448,3 +1448,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Essen oder Trinken fällt unter 10 % → Meldung, Stand −10
 - [ ] Stand 100: Sprint wie normal; 125: deutlich schneller; 90: spürbar langsamer beim Laufen und Sprinten, im Fahrzeug normal
 - [ ] /settings → Charakter: Training-Werte ändern wirkt sofort
+
+## 109. Kamera drehen in Tuning- und Kleidungsmenüs (19.12.2026)
+
+- [ ] Tuning (F10) offen: rechte Maustaste neben dem Fenster gedrückt halten und Maus bewegen → Kamera dreht ums Fahrzeug; loslassen → Maus bedient wieder das Fenster
+- [ ] Rechtsklick auf das Fenster selbst → Kamera bleibt stehen
+- [ ] Kleidungsladen, Umziehen, Kleidung an/aus, Friseur, Tattoostudio: gleiches Verhalten
+- [ ] Lackierung, Neon, Scheinwerferfarbe, Kennzeichen: gleiches Verhalten
+- [ ] Beim Drehen: kein Zielen, kein Laufen, Fahrzeug fährt nicht los
+- [ ] Rechte Taste gehalten, Fenster schließt (ESC) → danach normale Steuerung, keine hängende Kamera
+- [ ] Beide Designs (Alt/Neu) prüfen

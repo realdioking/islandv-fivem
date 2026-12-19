@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Kamera drehen in Tuning- und Kleidungsmenüs
+
+- Neu: In Tuning (auch Lackierung, Neon, Scheinwerferfarbe, Kennzeichen), Kleidungsladen, Umziehen, Kleidung an/aus, Friseur und Tattoostudio dreht man mit gedrückter rechter Maustaste neben dem Fenster die Kamera. Auf dem Fenster selbst passiert dabei nichts. Gilt für beide Designs.
+- Während des Drehens ist nur die Kamera frei: Man zielt nicht, läuft nicht und lenkt nicht.
+
 ## 19.12.2026 – Schließsignal am Fahrzeug
 
 - Behoben: Fahrzeug aufschließen: 2× Hupe und Lichter an, abschließen: 1× Hupe und kurzes Licht. Vorher war es genau umgekehrt.

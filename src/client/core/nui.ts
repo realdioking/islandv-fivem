@@ -1,5 +1,6 @@
 import { NUI_TRIGGER_CALLBACK, type NuiMessage, type NuiTriggerPayload } from '../../shared/nui-protocol';
 import { WALK_WINDOW_NAMES } from '../../shared/walk-windows.js';
+import { CAM_DRAG_WINDOW_NAMES } from '../../shared/cam-drag-windows.js';
 import { callLocal, onEvent } from './events';
 
 /**
@@ -39,13 +40,52 @@ export const WALK_BLOCKED_CONTROLS = [1, 2, 24, 25, 37, 140, 141, 142, 257, 263,
 /** Kommen Tasten trotz NUI-Fokus im Spiel an? (dann löst die F6-Tastenbelegung selbst aus) */
 export const gameReceivesKeys = (): boolean => keepInput || !cursorVisible;
 
+/**
+ * CAMDRAG 19.12.2026: Rechte Maustaste auf freier Fläche gedrückt halten dreht in diesen Fenstern die Spielkamera.
+ * Die Oberfläche meldet Beginn/Ende (ui_camDrag, window/Window.vue). Solange gezogen wird, bekommt das Spiel die Maus
+ * (SetNuiFocusKeepInput), aber nur die Blicksteuerung (LookLeftRight 1, LookUpDown 2) – alles andere bleibt gesperrt
+ * (kein Zielen mit Rechtsklick, kein Laufen, keine Fahrzeugsteuerung). Der Tick läuft nur während des Ziehens.
+ */
+export const CAM_DRAG_WINDOWS: ReadonlySet<string> = new Set(CAM_DRAG_WINDOW_NAMES);
+/** Blicksteuerung, die beim Kamera-Ziehen frei bleibt */
+export const CAM_DRAG_LOOK_CONTROLS = [1, 2];
+/** Zielen zu Fuß (25) / im Fahrzeug (68) = rechte Maustaste – Rückfall, falls das Loslassen die Oberfläche nicht erreicht */
+const RIGHT_MOUSE_CONTROLS = [25, 68];
+let camDrag = false;
+let camDragTick: number | null = null;
+/** true, sobald das Spiel die gedrückte rechte Maustaste gesehen hat (erst dann gilt „nicht mehr gedrückt“ als Ende) */
+let camDragSeen = false;
+export const camDragging = (): boolean => camDrag;
+export function setCamDrag(on: boolean): void {
+  const want = on && cursorVisible && CAM_DRAG_WINDOWS.has(windows.window);
+  if (want === camDrag) return;
+  camDrag = want;
+  camDragSeen = false;
+  if (want) {
+    SetNuiFocusKeepInput(true);
+    camDragTick = setTick(() => {
+      if (!cursorVisible || !CAM_DRAG_WINDOWS.has(windows.window)) return setCamDrag(false);
+      const held = RIGHT_MOUSE_CONTROLS.some((c) => IsDisabledControlPressed(0, c));
+      if (held) camDragSeen = true;
+      else if (camDragSeen) return setCamDrag(false);
+      DisableAllControlActions(0);
+      for (const c of CAM_DRAG_LOOK_CONTROLS) EnableControlAction(0, c, true);
+    });
+  } else {
+    if (camDragTick !== null) clearTick(camDragTick);
+    camDragTick = null;
+    applyFocus();
+  }
+}
+
 export function walkInputAllowed(window: string, cursor: boolean, typing: boolean): boolean {
   return cursor && !typing && WALK_WINDOWS.has(window);
 }
 function applyFocus(): void {
   SetNuiFocus(cursorVisible, cursorVisible);
   keepInput = walkInputAllowed(windows.window, cursorVisible, textFocus);
-  SetNuiFocusKeepInput(keepInput);
+  // CAMDRAG: während des Kamera-Ziehens bekommt das Spiel die Maus, auch wenn das Fenster kein Laufen erlaubt
+  SetNuiFocusKeepInput(keepInput || camDrag);
 }
 /** Gesamtprüfung 13.12.2026: tatsächlicher Mauszustand (F6 las vorher windows.mouse, das nur F6 selbst pflegte) */
 export const cursorShown = (): boolean => cursorVisible;
@@ -196,10 +236,15 @@ class WindowManager {
         applyFocus();
         return;
       }
-      for (const c of WALK_BLOCKED_CONTROLS) DisableControlAction(0, c, true);
+      for (const c of WALK_BLOCKED_CONTROLS) {
+        if (camDrag && CAM_DRAG_LOOK_CONTROLS.includes(c)) continue; // CAMDRAG: Blick beim Ziehen frei
+        DisableControlAction(0, c, true);
+      }
     });
     // Server schickt mouse_disable nach Creator, Studio, Tod und Spawn – hatte im Bestand keinen Empfänger
     onEvent('mouse_disable', () => setCursor(false));
+    // CAMDRAG: Oberfläche meldet Rechtsklick gedrückt/losgelassen auf freier Fläche
+    onEvent('ui_camDrag', (value: unknown) => setCamDrag(value === true));
     onEvent('radar_set', (value: boolean) => DisplayRadar(!!value));
     // BUG-09: radar_enable/disable (Login, Creator, Friseur) hatten im Bestand keinen Empfänger
     onEvent('radar_enable', () => DisplayRadar(true));

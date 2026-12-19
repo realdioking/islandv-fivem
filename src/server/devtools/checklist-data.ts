@@ -7015,6 +7015,51 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "109. Kamera drehen in Tuning- und Kleidungsmenüs (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "18x6xz1",
+       "text": "Tuning (F10) offen: rechte Maustaste neben dem Fenster gedrückt halten und Maus bewegen → Kamera dreht ums Fahrzeug; loslassen → Maus bedient wieder das Fenster",
+       "done": false
+      },
+      {
+       "id": "kqlkua",
+       "text": "Rechtsklick auf das Fenster selbst → Kamera bleibt stehen",
+       "done": false
+      },
+      {
+       "id": "ua0dli",
+       "text": "Kleidungsladen, Umziehen, Kleidung an/aus, Friseur, Tattoostudio: gleiches Verhalten",
+       "done": false
+      },
+      {
+       "id": "nvrs9w",
+       "text": "Lackierung, Neon, Scheinwerferfarbe, Kennzeichen: gleiches Verhalten",
+       "done": false
+      },
+      {
+       "id": "4x1jhu",
+       "text": "Beim Drehen: kein Zielen, kein Laufen, Fahrzeug fährt nicht los",
+       "done": false
+      },
+      {
+       "id": "140oq4s",
+       "text": "Rechte Taste gehalten, Fenster schließt (ESC) → danach normale Steuerung, keine hängende Kamera",
+       "done": false
+      },
+      {
+       "id": "1avqifr",
+       "text": "Beide Designs (Alt/Neu) prüfen",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

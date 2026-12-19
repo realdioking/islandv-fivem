@@ -63,6 +63,7 @@
     import CommandHelp from "./CommandHelp"
     import Trade from "./Trade"
     import { WALK_WINDOW_NAMES } from "../../../../src/shared/walk-windows.js"
+    import { CAM_DRAG_WINDOW_NAMES } from "../../../../src/shared/cam-drag-windows.js"
 
     /*
      * Schließen per Tastatur (Port-Ergänzung): ESC, Backspace (nicht beim Tippen) und die Taste, mit der das Fenster
@@ -99,6 +100,35 @@
         return !!(pi && pi.peek)
     }
 
+    /*
+     * CAMDRAG 19.12.2026: Rechte Maustaste auf freier Fläche (nicht auf dem Fenster) gedrückt halten dreht die Kamera
+     * (Client core/nui.ts setCamDrag). „Fenster“ = ein Element mit sichtbarem Hintergrund, Rahmen, Bild, Bedienelement
+     * oder eigenem Text auf dem Weg vom Klickziel bis zum Fenster-Wurzelelement – die Wurzel und ihre Hülle (Bootstrap-
+     * Zeilen/-Spalten, Positionierungs-Container) sind durchsichtig und zählen als freie Fläche.
+     */
+    const UI_TAGS = ["button", "input", "select", "textarea", "a", "img", "svg", "label", "video", "canvas", "i"]
+    function isVisibleBox(el) {
+        const st = window.getComputedStyle(el)
+        if (st.backgroundImage && st.backgroundImage !== "none") return true
+        const m = /rgba?\(([^)]+)\)/.exec(st.backgroundColor || "")
+        if (m) {
+            const parts = m[1].split(",")
+            if (parts.length < 4 || parseFloat(parts[3]) > 0) return true
+        }
+        return ["Top", "Right", "Bottom", "Left"].some((side) => parseFloat(st["border" + side + "Width"]) > 0 && st["border" + side + "Style"] !== "none")
+    }
+    function hasOwnText(el) {
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim() !== "") return true
+        return false
+    }
+    function hitsWindow(target) {
+        for (let el = target; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+            if (el.id === "app") return false
+            if (UI_TAGS.includes((el.tagName || "").toLowerCase()) || hasOwnText(el) || isVisibleBox(el)) return true
+        }
+        return false
+    }
+
     function isTyping(target) {
         if (!target) return false
         const tag = (target.tagName || "").toLowerCase()
@@ -110,7 +140,8 @@
         data: function () {
             return {
                 window: "",
-                data: {}
+                data: {},
+                camDrag: false
             }
         },
         methods: {
@@ -127,6 +158,7 @@
                 setTimeout(done, LEAVE_MS)
             },
             show: function (window, data = null) {
+                this.stopCamDrag()
                 this.data = data
                 this.window = window
                 // Handy, Tablet, Funk, Animationen, Kleidung: Spieler darf damit laufen (Client modules/controls.ts) – nicht festsetzen
@@ -151,6 +183,23 @@
                 }
                 return false
             },
+            stopCamDrag: function () {
+                if (!this.camDrag) return
+                this.camDrag = false
+                mp.trigger("ui_camDrag", false)
+            },
+            onMouseDown: function (event) {
+                if (event.button !== 2 || !CAM_DRAG_WINDOW_NAMES.includes(this.window) || hitsWindow(event.target)) return
+                event.preventDefault()
+                this.camDrag = true
+                mp.trigger("ui_camDrag", true)
+            },
+            onMouseUp: function (event) {
+                if (event.button === 2) this.stopCamDrag()
+            },
+            onContextMenu: function (event) {
+                if (CAM_DRAG_WINDOW_NAMES.includes(this.window)) event.preventDefault()
+            },
             onKeyDown: function (event) {
                 if (!this.window || event.repeat) return
                 const key = event.key
@@ -165,9 +214,17 @@
         },
         mounted: function () {
             window.addEventListener("keydown", this.onKeyDown)
+            window.addEventListener("mousedown", this.onMouseDown)
+            window.addEventListener("mouseup", this.onMouseUp)
+            window.addEventListener("contextmenu", this.onContextMenu)
+            window.addEventListener("blur", this.stopCamDrag)
         },
         destroyed: function () {
             window.removeEventListener("keydown", this.onKeyDown)
+            window.removeEventListener("mousedown", this.onMouseDown)
+            window.removeEventListener("mouseup", this.onMouseUp)
+            window.removeEventListener("contextmenu", this.onContextMenu)
+            window.removeEventListener("blur", this.stopCamDrag)
         },
         components: {
             Animation,
