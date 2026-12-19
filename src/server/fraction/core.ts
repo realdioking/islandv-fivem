@@ -362,6 +362,49 @@ export function equipmentMenu(p: IvPlayer, c: Character, type: 0 | 1 | 2) {
   return { windowTitle: f.name, options };
 }
 
+/**
+ * EQUIPNOTE 19.12.2026 (Betreiber): „wenn man etwas aus dem Ausrüstungslager holt soll man immer eine notify bekommen was
+ * man rausgeholt hat und wenn es geld gekostet hat auch für wie viel, beim kaufen von munition soll man die menge
+ * eintippen können“. Meldung nennt Menge, Itemname und ggf. Gesamtpreis; Munition (Typ 2) fragt die Menge im
+ * Mengenfenster (Amount) ab – Preis aus der Datenbank je Stück, Menge 1 bis fraction.ammoMaxAmount.
+ */
+const AMMO_MAX = defineSetting({ key: 'fraction.ammoMaxAmount', label: 'Ausrüstungslager: höchste Munitionsmenge je Entnahme', category: 'Fraktionen', type: 'int', default: 250, min: 1, max: 10_000 });
+const AMMO_TTL = 2 * 60_000;
+/** offene Mengenabfrage je Charakter: gewählter Munitionseintrag */
+const pendingAmmo = new Map<number, { itemId: number; price: number; until: number }>();
+const euro = (n: number) => `${(Math.round(n * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} $`;
+
+/** Eintrag des Ausrüstungslagers prüfen (Berechtigung, Dienst, Item) – Fehlertext oder Eintrag */
+function equipmentEntry(c: Character, itemId: number, price: number): { w: FractionWeapon; name: string } | string {
+  const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
+  if (!f) return 'Item nicht gefunden oder nicht berechtigt!';
+  const w = f.weapons.find((x) => x.itemID === itemId && x.price === price && allowed(c, x));
+  if (!w) return 'Item nicht gefunden oder nicht berechtigt!';
+  if (c.fractionId >= 1 && c.fractionId <= 10 && !c.duty) return 'Du bist nicht im Dienst!';
+  const item = itemDef(itemId);
+  if (!item) return 'Item existiert nicht!';
+  return { w, name: item.name };
+}
+
+/** Menge ausgeben, ggf. von der Bank bezahlen, immer mit Meldung (Menge, Name, Preis) */
+export function giveEquipment(p: IvPlayer, c: Character, w: FractionWeapon, name: string, amount: number): boolean {
+  if (!c.inv.canAddItem(w.itemID, amount)) {
+    notify(p, 'red', 'Ausrüstung', 'Du hast zu viel bei dir!');
+    return false;
+  }
+  const total = Math.round(w.price * amount * 100) / 100;
+  if (total > 0) {
+    if (c.moneyBank < total) {
+      notify(p, 'red', 'Ausrüstung', `Du hast nicht genug Geld auf der Bank! (${euro(total)})`);
+      return false;
+    }
+    c.bankTransaction(`Ausrüstung: ${amount}x ${name}`, -total);
+  }
+  c.inv.addItem(w.itemID, amount);
+  notify(p, 'green', 'Ausrüstung', total > 0 ? `Du hast ${amount}x ${name} für ${euro(total)} gekauft.` : `Du hast ${amount}x ${name} aus dem Ausrüstungslager genommen.`);
+  return true;
+}
+
 /** fraction_buy_item: "itemID|price|title|description" – Eintrag und Preis aus der Datenbank */
 export function buyItem(p: IvPlayer, c: Character, data: string): void {
   const parts = data.split('|');
@@ -369,20 +412,32 @@ export function buyItem(p: IvPlayer, c: Character, data: string): void {
   const itemId = Number.parseInt(parts[0]!, 10);
   const price = Number(parts[1]!.replace(',', '.'));
   if (!Number.isFinite(itemId) || !Number.isFinite(price)) return notify(p, 'red', 'Ausrüstung', 'Ungültige Daten.');
-  const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
-  if (!f) return;
-  const w = f.weapons.find((x) => x.itemID === itemId && x.price === price && allowed(c, x));
-  if (!w) return notify(p, 'red', 'Ausrüstung', 'Item nicht gefunden oder nicht berechtigt!');
-  if (c.fractionId >= 1 && c.fractionId <= 10 && !c.duty) return notify(p, 'red', 'Ausrüstung', 'Du bist nicht im Dienst!');
-  const item = itemDef(itemId);
-  if (!item) return notify(p, 'red', 'Ausrüstung', 'Item existiert nicht!');
-  if (!c.inv.canAddItem(itemId, 1)) return notify(p, 'red', 'Ausrüstung', 'Du hast zu viel bei dir!');
-  if (w.price > 0) {
-    if (c.moneyBank < w.price) return notify(p, 'red', 'Ausrüstung', 'Du hast nicht genug Geld auf der Bank!');
-    c.bankTransaction(`${w.title} - ${w.description}`, -w.price);
+  const e = equipmentEntry(c, itemId, price);
+  if (typeof e === 'string') return notify(p, 'red', 'Ausrüstung', e);
+  if (e.w.type === 2) {
+    // Munition: Menge abfragen (EQUIPNOTE)
+    pendingAmmo.set(c.characterId, { itemId, price, until: Date.now() + AMMO_TTL });
+    expectCallback(p, 'fraction_buy_ammo', AMMO_TTL);
+    expectCallback(p, 'fraction_buy_ammo_cancel', AMMO_TTL);
+    const each = price > 0 ? ` · je ${euro(price)}` : '';
+    p.triggerEvent('window_show', 'Amount', JSON.stringify({ text: `${e.name} – Menge (max. ${AMMO_MAX.get()})${each}`, accept: 'fraction_buy_ammo', deny: 'fraction_buy_ammo_cancel', icon: 'fa-box' }));
+    return;
   }
-  c.inv.addItem(itemId, 1);
-  notify(p, 'green', 'Ausrüstung', w.price > 0 ? `Du hast dir ${w.title} gekauft!` : `Du hast dir ${w.title} genommen!`);
+  giveEquipment(p, c, e.w, e.name, 1);
+}
+
+/** fraction_buy_ammo: Menge aus dem Mengenfenster (Text vom Client – nur ganze Zahl 1 … fraction.ammoMaxAmount) */
+export function buyAmmo(p: IvPlayer, c: Character, raw: string): void {
+  const pending = pendingAmmo.get(c.characterId);
+  pendingAmmo.delete(c.characterId);
+  if (!pending || pending.until < Date.now()) return notify(p, 'red', 'Ausrüstung', 'Die Auswahl ist abgelaufen – bitte erneut wählen.');
+  const text = String(raw ?? '').trim();
+  const amount = /^\d{1,6}$/.test(text) ? Number(text) : NaN;
+  const max = AMMO_MAX.get();
+  if (!Number.isInteger(amount) || amount < 1 || amount > max) return notify(p, 'red', 'Ausrüstung', `Bitte eine Menge von 1 bis ${max} eingeben.`);
+  const e = equipmentEntry(c, pending.itemId, pending.price);
+  if (typeof e === 'string') return notify(p, 'red', 'Ausrüstung', e);
+  giveEquipment(p, c, e.w, e.name, amount);
 }
 
 /* 13.12.2026: Lagerausbau live änderbar (/settings, Kategorie „Fraktionen“; Standard wie bisher). Die Steigerung je Stufe
@@ -863,6 +918,17 @@ export function registerFractionCore(): void {
     }),
     opts,
   );
+  // EQUIPNOTE 19.12.2026: Munitionsmenge aus dem Mengenfenster
+  onClient(
+    'fraction_buy_ammo',
+    [arg.str(16, 0)] as const,
+    withChar((p, c, amount: string) => {
+      if (nearOwnInteraction(p, c)) buyAmmo(p, c, amount);
+      else pendingAmmo.delete(c.characterId);
+    }),
+    opts,
+  );
+  onClient('fraction_buy_ammo_cancel', [arg.optional(arg.str(16, 0), '')] as const, withChar((_p, c) => void pendingAmmo.delete(c.characterId)), opts);
   const money = arg.money(0.01, 1_000_000_000);
   onClient('fractionbank_withdraw', [money] as const, withChar(bankWithdraw));
   onClient('fractionbank_deposit', [money] as const, withChar(bankDeposit));

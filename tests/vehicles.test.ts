@@ -23,6 +23,8 @@ let houseAccessRows: Row[] = [];
 let bikeEnt = -1;
 const owned = { veh: [] as Row[], storage: [] as Row[] };
 const buckets = new Map<number, number>();
+/** BLITZER2: Dimension je Spieler nur für die Blitzer-Tests (sonst 0 wie bisher) */
+const camDim = new Map<number, number>();
 const dq = { sold: 0, owned: [] as Row[], frac: [] as Row[], biz: [] as Row[], member: [] as Row[] };
 /** 12.12.2026: nächstes INSERT in character_vehicles scheitern lassen */
 let failVehicleInsert = false;
@@ -61,7 +63,7 @@ Object.assign(g, {
   GetEntityCoords: (e: number) => coords.get(e) ?? [0, 0, 0],
   SetEntityCoords: (e: number, x: number, y: number, z: number) => coords.set(e, [x, y, z]),
   GetEntityHeading: () => 90,
-  GetPlayerRoutingBucket: () => 0,
+  GetPlayerRoutingBucket: (src: string) => camDim.get(Number(src)) ?? 0,
   SetEntityRoutingBucket: () => undefined,
   DropPlayer: () => undefined,
   GetHashKey: hashOf,
@@ -1484,13 +1486,17 @@ describe('Blitzer (VEH-06)', () => {
     await call('speedCamera_sendShot', 2, 50, 120, false);
     expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);
   });
-  it('BLITZER2: Blaulicht befreit jeden, Admin im Dienst befreit, Beamte im Dienst ohne Blaulicht zahlen', async () => {
+  it('BLITZER2: Blaulicht befreit jeden, andere Dimension befreit, Admin im Dienst befreit, Beamte im Dienst ohne Blaulicht zahlen', async () => {
     const v = await spawn();
     seat(1, v.entity, -1);
     sirenOn.add(v.entity);
     await call('speedCamera_sendShot', 1, 50, 120, false); // Zivilist mit Blaulicht
     expect(to(1, 'speedCamera_setFlash')).toHaveLength(0);
     sirenOn.clear();
+    camDim.set(1, 5); // andere Dimension: kein Blitzer
+    await call('speedCamera_sendShot', 1, 50, 120, false);
+    expect(to(1, 'speedCamera_setFlash')).toHaveLength(0);
+    camDim.clear();
     a.aduty = true;
     await call('speedCamera_sendShot', 1, 50, 120, false);
     expect(executed.filter((e) => e.sql.includes('`character_crime`'))).toHaveLength(0);

@@ -18,7 +18,7 @@
                             <div class="d-flex p-0">
                                 <div class="col-md-12 p-0">
                                     <div class="give_money_div">
-                                        <span class="fa fa-money-bill"></span>
+                                        <span :class="['fa', amountData.icon || 'fa-money-bill']"></span>
                                         <input class="give_input" v-on:keyup.enter="accept()" v-on:blur="check()" v-on:change="check()" v-model="amount" type="text" id="text">
                                     </div>
                             <div class="col-md-11 give_money_btn_pre">
@@ -37,6 +37,7 @@
 </template>
 
 <script>
+    // EQUIPNOTE 19.12.2026: optionales Icon (amountData.icon), Menge immer als Text (auch leer) an den Server
     import Windows from "../windows.js"
 
     export default Windows.register({
@@ -56,14 +57,14 @@
                 this.dismiss()
             },
             exit: function() {
-                mp.trigger("amount_triggerEvent", this.amountData.deny, this.amount)
+                mp.trigger("amount_triggerEvent", this.amountData.deny, String(this.amount == null ? "" : this.amount))
                 this.close()
             },
             check: function () {
-                this.amount = this.amount.replace(",",".")
+                this.amount = String(this.amount == null ? "" : this.amount).replace(",",".")
             },
             accept: function () {
-                mp.trigger("amount_triggerEvent", this.amountData.accept, this.amount)
+                mp.trigger("amount_triggerEvent", this.amountData.accept, String(this.amount == null ? "" : this.amount))
                 this.close()
             }
         },

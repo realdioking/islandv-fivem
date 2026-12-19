@@ -7236,6 +7236,51 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "l4zatc",
        "text": "Admin im Admindienst → kein Blitz",
        "done": false
+      },
+      {
+       "id": "tftjcu",
+       "text": "In einer anderen Dimension zu schnell am Blitzer → kein Blitz",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "114. Ausrüstungslager: Meldungen und Munitionsmenge (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "tfki77",
+       "text": "Kostenloses Item holen → Meldung „Du hast 1x … aus dem Ausrüstungslager genommen.“",
+       "done": false
+      },
+      {
+       "id": "17wh44q",
+       "text": "Kostenpflichtiges Item (z. B. Gang) → Meldung mit Preis, Bank um den Preis weniger",
+       "done": false
+      },
+      {
+       "id": "10u26iu",
+       "text": "Munition wählen → Mengenfenster öffnet sich (beide Designs); 10 eintippen → 10 Stück, Preis × 10 abgebucht, Meldung mit Menge und Preis",
+       "done": false
+      },
+      {
+       "id": "946g66",
+       "text": "Ungültige Menge (0, Buchstaben, über dem Maximum) → Hinweis, nichts abgebucht",
+       "done": false
+      },
+      {
+       "id": "99yr5i",
+       "text": "Mengenfenster mit X schließen → nichts passiert",
+       "done": false
+      },
+      {
+       "id": "ynxt41",
+       "text": "/settings → Fraktionen: Höchstmenge ändern wirkt sofort",
+       "done": false
       }
      ]
     }

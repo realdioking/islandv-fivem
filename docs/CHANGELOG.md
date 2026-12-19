@@ -1,5 +1,11 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Ausrüstungslager-Meldungen, Munitionsmenge, Blitzer in Dimensionen
+
+- Neu: Wer etwas aus dem Ausrüstungslager holt, bekommt immer eine Meldung mit Menge und Itemname, z. B. „Du hast 1x OBD Scanner aus dem Ausrüstungslager genommen.“ Kostet es Geld, steht der Preis dabei: „Du hast 10x Pistolenmunition für 50 $ gekauft.“
+- Neu: Bei Munition aus dem Ausrüstungslager tippt man die Menge ein (1 bis 250, einstellbar unter /settings → Fraktionen). Der Preis gilt je Stück und wird von der Bank abgebucht.
+- Geändert: In anderen Dimensionen wird niemand mehr geblitzt.
+
 ## 19.12.2026 – Blitzer: nur Blaulicht befreit
 
 - Geändert: Blitzer lösen nicht aus, solange am Fahrzeug das Blaulicht an ist – mit oder ohne Sirene, egal wer fährt.

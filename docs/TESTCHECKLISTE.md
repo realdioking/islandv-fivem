@@ -1498,3 +1498,13 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Beamter im Dienst ohne Blaulicht zu schnell → geblitzt, Akte und Mail; keine „hätte geblitzt“-Meldung
 - [ ] Zivilist in einem Fahrzeug mit Blaulicht → kein Blitz
 - [ ] Admin im Admindienst → kein Blitz
+- [ ] In einer anderen Dimension zu schnell am Blitzer → kein Blitz
+
+## 114. Ausrüstungslager: Meldungen und Munitionsmenge (19.12.2026)
+
+- [ ] Kostenloses Item holen → Meldung „Du hast 1x … aus dem Ausrüstungslager genommen.“
+- [ ] Kostenpflichtiges Item (z. B. Gang) → Meldung mit Preis, Bank um den Preis weniger
+- [ ] Munition wählen → Mengenfenster öffnet sich (beide Designs); 10 eintippen → 10 Stück, Preis × 10 abgebucht, Meldung mit Menge und Preis
+- [ ] Ungültige Menge (0, Buchstaben, über dem Maximum) → Hinweis, nichts abgebucht
+- [ ] Mengenfenster mit X schließen → nichts passiert
+- [ ] /settings → Fraktionen: Höchstmenge ändern wirkt sofort

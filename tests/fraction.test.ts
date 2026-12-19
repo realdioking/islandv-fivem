@@ -91,6 +91,7 @@ beforeAll(async () => {
     { itemID: 29, name: 'Eisen', weight: 0 },
     { itemID: 222, name: 'Planken', weight: 0 },
     { itemID: 224, name: 'Zement', weight: 0 },
+    { itemID: 31, name: 'Pistolenmunition', weight: 0 },
   ]);
   F = await import('../src/server/fraction/core');
   ST = await import('../src/server/fraction/streifen');
@@ -228,6 +229,41 @@ describe('Ausrüstung', () => {
     await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug');
     expect(g2.inv.getItemAmount(13)).toBe(1);
     expect(g2.moneyBank).toBe(750);
+  });
+  it('EQUIPNOTE: Meldung mit Menge, Name und Preis; Munition mit Mengeneingabe', async () => {
+    g2.moneyBank = 1000;
+    g2.inv.removeItems();
+    await pressE(2);
+    await call('nativeUI_equipment', 2);
+    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug');
+    expect(notes(2).at(-1)).toMatch(/^Du hast 1x .+ für 250 \$ gekauft\.$/);
+    const ws = F.fractionById(12)!.weapons;
+    ws.push({ title: 'Munition', function: '', description: 'Magazin', rank: 0, isgtf: false, isfmedic: false, type: 2, itemID: 31, price: 5 });
+    try {
+      await call('nativeUI_ammo', 2);
+      await call('fraction_buy_item', 2, '31|5|Munition|Magazin');
+      const shown = to(2, 'window_show').at(-1)!;
+      expect(shown.args[0]).toBe('Amount');
+      expect(JSON.parse(String(shown.args[1])).accept).toBe('fraction_buy_ammo');
+      await call('fraction_buy_ammo', 2, 'abc');
+      expect(notes(2).at(-1)).toMatch(/Menge von 1 bis 250/);
+      await call('fraction_buy_item', 2, '31|5|Munition|Magazin');
+      await call('fraction_buy_ammo', 2, '10');
+      expect(g2.inv.getItemAmount(31)).toBe(10);
+      expect(g2.moneyBank).toBe(700);
+      expect(notes(2).at(-1)).toMatch(/^Du hast 10x .+ für 50 \$ gekauft\.$/);
+      await call('fraction_buy_ammo', 2, '5'); // ohne neue Auswahl
+      expect(g2.inv.getItemAmount(31)).toBe(10);
+    } finally {
+      ws.pop();
+    }
+  });
+  it('EQUIPNOTE: kostenlose Entnahme meldet das Item', async () => {
+    a.duty = true;
+    await pressE(1);
+    await call('nativeUI_equipment', 1);
+    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    expect(notes(1).at(-1)).toMatch(/^Du hast 1x .+ aus dem Ausrüstungslager genommen\.$/);
   });
   it('Lagerausbau: Kosten steigen je Ausbaustufe', async () => {
     const { fractionStorage } = await import('../src/server/fraction/storage');

@@ -61,6 +61,7 @@ export function fineFor(over: number): { paragraph: number; fine: number } | nul
 const cooldown = new Set<number>();
 export async function speedShot(p: IvPlayer, c: Character, reported: number): Promise<void> {
   if (world.minigame) return;
+  if (p.dimension !== 0) return; // BLITZER2 19.12.2026: in anderen Dimensionen kein Blitzer
   const veh = GetVehiclePedIsIn(p.ped, false);
   if (!veh || GetPedInVehicleSeat(veh, -1) !== p.ped) return;
   // Audit 12.12.2026: nicht allein der Client-Angabe trauen – Server-Geschwindigkeit (OneSync) zählt, wenn sie höher ist
