@@ -12,6 +12,7 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { dbNum as n } from '../core/db-values';
 import { logDoorAccess } from './door-access-log';
 import { mayUseFractionLock } from '../../shared/fractions';
+import { isLeader, lockRankOk } from '../fraction/access-rights';
 
 /**
  * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
@@ -92,7 +93,7 @@ export function newJumpPoint(r: Row): JumpPoint {
 /** ELEVATOR 19.12.2026: Ist der Jumppoint mit mindestens einem anderen gekoppelt? Dann übernimmt world/elevator.ts. */
 export const isCoupled = (j: JumpPoint): boolean => j.elevator !== null && jumpPoints.some((o) => o !== j && o.elevator === j.elevator);
 /** LOCKACCESS 19.12.2026: Darf der Charakter diesen Jumppoint auf-/abschließen? (BUG-68: nie fremde Gangs) */
-export const mayLockJump = (c: Character, j: JumpPoint): boolean => j.fractionId !== -1 && mayUseFractionLock(j.fractionId, c.fractionId);
+export const mayLockJump = (c: Character, j: JumpPoint): boolean => j.fractionId !== -1 && mayUseFractionLock(j.fractionId, c.fractionId, isLeader(c)) && lockRankOk(c);
 
 /** Map-Objekt-Hash aus bigint (Bestand: uint) als vorzeichenbehaftete 32-Bit-Zahl */
 export const toHash = (v: number) => v | 0;

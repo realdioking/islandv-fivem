@@ -6780,8 +6780,23 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "sbslfc",
-       "text": "SAPD: FIB, Army, GOV ja · Army: GOV, FIB ja, SAPD nein · GOV: FIB ja · FIB-Türen: FIB, GOV",
+       "id": "7an10m",
+       "text": "SAPD: FIB, Army, GOV ja · Army: GOV, FIB, SAPD ja · GOV: FIB, SAPD, Army ja · DMV: FIB ja",
+       "done": false
+      },
+      {
+       "id": "1ilkwdt",
+       "text": "FIB-Tür: FIB ja; SAPD/GOV/Army nur Rang 10+, darunter nein",
+       "done": false
+      },
+      {
+       "id": "1hlt2qn",
+       "text": "Staatsfraktion Rang 0: keine Tür, kein Jumppoint, keine Fraktionsgarage; Leitung stellt im Laptop „Rangrechte“ → „Zugang“ auf Rang 0 → geht sofort",
+       "done": false
+      },
+      {
+       "id": "ytgo87",
+       "text": "Gang Rang 0: eigene Türen/Garage weiterhin wie bisher",
        "done": false
       },
       {

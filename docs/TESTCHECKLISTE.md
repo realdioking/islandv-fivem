@@ -1402,7 +1402,10 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Doppeltür (zwei Flügel nebeneinander): L schließt beide gemeinsam auf/ab; Aufbrechen öffnet beide
 - [ ] Tür und Jumppoint aufschließen (auch eine aufgebrochene Tür), Server neu starten → weiterhin offen
 - [ ] SAMD-Tür/Jumppoint: SAPD, FIB, GOV, Army können mit L auf-/abschließen; Zivilist nicht
-- [ ] SAPD: FIB, Army, GOV ja · Army: GOV, FIB ja, SAPD nein · GOV: FIB ja · FIB-Türen: FIB, GOV
+- [ ] SAPD: FIB, Army, GOV ja · Army: GOV, FIB, SAPD ja · GOV: FIB, SAPD, Army ja · DMV: FIB ja
+- [ ] FIB-Tür: FIB ja; SAPD/GOV/Army nur Rang 10+, darunter nein
+- [ ] Staatsfraktion Rang 0: keine Tür, kein Jumppoint, keine Fraktionsgarage; Leitung stellt im Laptop „Rangrechte“ → „Zugang“ auf Rang 0 → geht sofort
+- [ ] Gang Rang 0: eigene Türen/Garage weiterhin wie bisher
 - [ ] Türlog (/tuerlog) zeigt Aufzug-Schließungen der eigenen Fraktion
 
 ## Bereits ingame getestet

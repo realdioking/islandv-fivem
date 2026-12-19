@@ -29,18 +29,28 @@ export const isGang =(fractionId: number): boolean => fractionId >= 11 && fracti
 export const isWeaponGang = (fractionId: number): boolean => fractionId >= 31 && fractionId <= 40;
 
 /**
- * LOCKACCESS 19.12.2026 (Betreiber: „für MD türen und jumppoints sollen PD, FIB, GOV und Army zugriff haben, für PD soll
- * FIB, Army und Gov zugriff haben, für army soll GOV und FIB zugriff haben und FIB soll für alle staatsfrak zugriff
- * haben also zum auf und abschließen“): Wer neben der eigenen Fraktion Türen/Jumppoints einer Fraktion auf- und
- * abschließen darf. FIB steht bei jeder Staatsfraktion und SAMD drin. FIB-Türen: wie bisher FIB + GOV.
+ * LOCKACCESS 19.12.2026 – wer neben der eigenen Fraktion Türen/Jumppoints einer Fraktion auf- und abschließen darf.
+ * Betreiber 19.12.2026 (2. Fassung): „für MD türen und jumppoints sollen PD, FIB, GOV und Army zugriff haben, für PD soll
+ * FIB, Army und Gov zugriff haben, für army soll GOV und FIB zugriff haben“ + „das soll auch DMV umfassen da soll FIB auch
+ * zugriff haben, in FIB soll nur FIB zugriff haben, nur PD, GOV und Army leader sollen bei FIB zugriff haben, PD und Army
+ * sollen auch bei GOV zugriff haben, PD soll auch zugriff auf army haben“.
  */
 export const LOCK_ACCESS: Readonly<Record<number, readonly number[]>> = {
   [Fraction.SAMD]: [Fraction.SAPD, Fraction.FIB, Fraction.DOJ, Fraction.ARMY],
   [Fraction.SAPD]: [Fraction.FIB, Fraction.ARMY, Fraction.DOJ],
-  [Fraction.ARMY]: [Fraction.DOJ, Fraction.FIB],
-  [Fraction.DOJ]: [Fraction.FIB],
-  [Fraction.FIB]: [Fraction.DOJ],
+  [Fraction.ARMY]: [Fraction.DOJ, Fraction.FIB, Fraction.SAPD],
+  [Fraction.DOJ]: [Fraction.FIB, Fraction.SAPD, Fraction.ARMY],
+  [Fraction.DMV]: [Fraction.FIB],
+  [Fraction.FIB]: [],
 };
-/** Darf ein Mitglied von `memberFraction` Schlösser von `ownerFraction` (Tür/Jumppoint) bedienen? */
-export const mayUseFractionLock = (ownerFraction: number, memberFraction: number): boolean =>
-  ownerFraction > 0 && memberFraction > 0 && (ownerFraction === memberFraction || (LOCK_ACCESS[ownerFraction] ?? []).includes(memberFraction));
+/** Zusätzlich nur für die Leitung (Rang ≥ 10) dieser Fraktionen */
+export const LOCK_LEADER_ACCESS: Readonly<Record<number, readonly number[]>> = {
+  [Fraction.FIB]: [Fraction.SAPD, Fraction.DOJ, Fraction.ARMY],
+};
+/** Darf ein Mitglied von `memberFraction` Schlösser von `ownerFraction` (Tür/Jumppoint) bedienen? (ohne Rangschwelle) */
+export const mayUseFractionLock = (ownerFraction: number, memberFraction: number, memberIsLeader = false): boolean =>
+  ownerFraction > 0 &&
+  memberFraction > 0 &&
+  (ownerFraction === memberFraction ||
+    (LOCK_ACCESS[ownerFraction] ?? []).includes(memberFraction) ||
+    (memberIsLeader && (LOCK_LEADER_ACCESS[ownerFraction] ?? []).includes(memberFraction)));

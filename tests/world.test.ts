@@ -122,6 +122,7 @@ beforeEach(() => {
   coords.set(2, [50, 50, 10]);
   for (const c of [a, o]) {
     c.fractionId = 0;
+    c.fracRank = 1; // RANKACCESS: öffentlicher Dienst erst ab Rang 1
     c.aduty = false;
     c.itemUse = false;
     c.policeCuffed = false;
@@ -150,7 +151,11 @@ describe('Türen', () => {
     const d = (over: Row) => D.newDoor(doorRow(over));
     a.fractionId = 6;
     expect(D.canInteract(a, a.player, d({ fraction_id: 2 }))).toBe(true);
+    // 19.12.2026: FIB-Türen nur FIB, von GOV/PD/Army nur die Leitung
+    expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(false);
+    a.fracRank = 10;
     expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(true);
+    a.fracRank = 1;
     a.fractionId = 2;
     expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(false);
     a.fractionId = 12;
@@ -271,22 +276,36 @@ describe('Jumppoints', () => {
 describe('LOCKACCESS / DOUBLEDOOR / DOORSTATE (19.12.2026)', () => {
   it('Staatsfraktionen: Zugriff laut Betreiber-Matrix', async () => {
     const { mayUseFractionLock } = await import('../src/shared/fractions');
-    const may = (owner: number, member: number) => mayUseFractionLock(owner, member);
+    const may = (owner: number, member: number, leader = false) => mayUseFractionLock(owner, member, leader);
     // SAMD-Türen: PD, FIB, GOV, Army
     expect([2, 3, 6, 7, 1, 4, 12].map((m) => may(1, m))).toEqual([true, true, true, true, true, false, false]);
     // SAPD: FIB, Army, GOV
     expect([3, 7, 6, 1].map((m) => may(2, m))).toEqual([true, true, true, false]);
-    // Army: GOV, FIB
-    expect([6, 3, 2, 1].map((m) => may(7, m))).toEqual([true, true, false, false]);
-    // FIB darf bei allen Staatsfraktionen; FIB-Türen wie bisher FIB + GOV
-    expect([1, 2, 6, 7].map((o) => may(o, 3))).toEqual([true, true, true, true]);
-    expect([2, 7, 6].map((m) => may(3, m))).toEqual([false, false, true]);
+    // Army: GOV, FIB, PD
+    expect([6, 3, 2, 1].map((m) => may(7, m))).toEqual([true, true, true, false]);
+    // GOV: FIB, PD, Army
+    expect([3, 2, 7, 1].map((m) => may(6, m))).toEqual([true, true, true, false]);
+    // DMV: FIB
+    expect([3, 2, 4].map((m) => may(4, m))).toEqual([true, false, true]);
+    // FIB: nur FIB; PD, GOV, Army nur als Leitung
+    expect([2, 6, 7, 1].map((m) => may(3, m))).toEqual([false, false, false, false]);
+    expect([2, 6, 7, 1].map((m) => may(3, m, true))).toEqual([true, true, true, false]);
     expect(may(0, 2)).toBe(false);
     const d = (over: Row) => D.newDoor(doorRow(over));
     a.fractionId = 7;
     expect(D.canInteract(a, a.player, d({ fraction_id: 2 }))).toBe(true);
     expect(D.canInteract(a, a.player, d({ fraction_id: 1 }))).toBe(true);
     expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(false);
+    // RANKACCESS: R0 kein Zugriff; Leitung stellt „ab Rang 0“ ein → Zugriff
+    a.fracRank = 0;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 7 }))).toBe(false);
+    const MR = await import('../src/server/fraction/member-rights');
+    await MR.setRankRight(7, 'locks', 0, 1);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 7 }))).toBe(true);
+    MR.resetRankRights();
+    // Gangs: keine Rangschwelle
+    a.fractionId = 12;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 12 }))).toBe(true);
   });
   it('Doppeltür: beide Flügel gemeinsam (auch Flügel ohne Fraktion), nie die Tür einer fremden Fraktion', async () => {
     D.setDoors([D.newDoor(doorRow({ fraction_id: 2 })), D.newDoor(doorRow({ id: 2, x: 11.5, fraction_id: 0 })), D.newDoor(doorRow({ id: 3, x: 14, fraction_id: 0 })), D.newDoor(doorRow({ id: 4, y: 11, fraction_id: 5 }))]);

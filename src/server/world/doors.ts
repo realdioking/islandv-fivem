@@ -18,6 +18,7 @@ import { Fraction, mayUseFractionLock, STATE_FRACTIONS } from '../../shared/frac
 import { logDoorAccess, registerDoorAccessLog, type DoorAccessAction } from './door-access-log';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
+import { isLeader, lockRankOk } from '../fraction/access-rights';
 
 const R = defineRights('Türen', {
   fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (SAPD/FIB immer, übrige im Admindienst)', minRank: 5 },
@@ -168,8 +169,10 @@ export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
   }
   if (d.fractionId === 99) return c.inv.hasItem(321) && c.fractionId === 12;
   // LOCKACCESS 19.12.2026: gegenseitiger Zugriff der Staatsfraktionen und auf SAMD-Türen (shared/fractions.ts LOCK_ACCESS)
-  if (d.fractionId === Fraction.SAPD || d.fractionId === Fraction.FIB) return mayUseFractionLock(d.fractionId, c.fractionId) || admin;
-  if (d.fractionId !== 0) return mayUseFractionLock(d.fractionId, c.fractionId) || (admin && c.aduty);
+  // RANKACCESS 19.12.2026: im öffentlichen Dienst erst ab der Rangschwelle der eigenen Fraktion (Vorgabe Rang 1)
+  const member = mayUseFractionLock(d.fractionId, c.fractionId, isLeader(c)) && lockRankOk(c);
+  if (d.fractionId === Fraction.SAPD || d.fractionId === Fraction.FIB) return member || admin;
+  if (d.fractionId !== 0) return member || (admin && c.aduty);
   return false;
 }
 

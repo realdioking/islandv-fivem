@@ -14,6 +14,7 @@ import { world } from '../core/world';
 import { fractionBankTransaction } from '../fraction/bank';
 import { memberRight } from '../fraction/member-rights';
 import { RIGHT_LEADER_GARAGE, RIGHT_TOW_SERVICE } from '../fraction/economy-rights';
+import { garageRankOk } from '../fraction/access-rights';
 import { onPressE } from '../keypress/press-e';
 import { canLockOutside, hasBusinessKey, rentalLookup, rentedToOther } from './access';
 import { spawnVehicleFromDb } from './loading';
@@ -171,6 +172,8 @@ const SPECIAL_NAMES = ['swat', 'hrt', 'special forces', 'secret service'];
 export function canOpenGarage(c: Character, g: Garage): boolean {
   const name = g.name.toLowerCase();
   const special = SPECIAL_NAMES.some((n) => name.includes(n));
+  // RANKACCESS 19.12.2026: Fraktionsgaragen im öffentlichen Dienst erst ab der Rangschwelle (Vorgabe Rang 1, Leitung änderbar)
+  if (g.fractionGarage && !garageRankOk(c)) return false;
   if (g.fractionGarage && c.fractionId !== g.fractionId) {
     const unitGarage = STATE_FRACTIONS.includes(g.fractionId);
     // FRAKRECHTE 16.12.2026: bisher Rang 10+ → Recht leaderGarage der eigenen Fraktion (Vorgabe 10)

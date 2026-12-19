@@ -656,12 +656,16 @@ describe('Garagen (VEH-02)', () => {
     a.fracRank = 10;
     expect(G.canOpenGarage(a, leader)).toBe(true);
     const swat = G.garageById(10)!;
-    a.fracRank = 0;
+    a.fracRank = 1;
     a.specialduty = false;
     expect(G.canOpenGarage(a, swat)).toBe(false);
     a.specialduty = true;
     a.gtf = true;
     expect(G.canOpenGarage(a, swat)).toBe(true);
+    // RANKACCESS 19.12.2026: R0 im öffentlichen Dienst keine Fraktionsgarage (Vorgabe ab Rang 1)
+    a.fracRank = 0;
+    expect(G.canOpenGarage(a, swat)).toBe(false);
+    a.fracRank = 1;
     a.fractionId = 0;
     expect(G.canOpenGarage(a, swat)).toBe(false);
     expect(G.canOpenGarage(a, G.garageById(5)!)).toBe(true);

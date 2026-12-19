@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Schlüsselzugriff angepasst, Rangschwelle für Türen und Garagen
+
+- Geändert: Zugriff auf Türen und Jumppoints: SAMD → SAPD, FIB, GOV, Army · SAPD → FIB, Army, GOV · Army → GOV, FIB, SAPD · GOV → FIB, SAPD, Army · DMV → FIB · FIB → nur FIB, von SAPD, GOV und Army nur die Leitung (Rang 10+).
+- Neu: Im öffentlichen Dienst (SAMD, SAPD, FIB, DMV, GOV, Army) haben Rang 0 standardmäßig keinen Zugriff mehr auf Türen, Jumppoints und Fraktionsgaragen. Die Leitung stellt im Fraktions-Laptop unter „Rangrechte“ → „Zugang“ ein, ab welchem Rang (z. B. ab Rang 0 oder ab Rang 1); Einzelrechte gehen auch.
+
 ## 19.12.2026 – Aufzüge, Doppeltüren, Türzustand, Staatszugriff
 
 - Neu: Aufzüge – gekoppelte Jumppoints öffnen mit E ein Menü mit allen Stockwerken. Einzelne Jumppoints springen weiter direkt. Team-Befehl /aufzug (nah, koppeln, loesen, name, liste).
