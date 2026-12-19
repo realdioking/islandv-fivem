@@ -1,5 +1,14 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Admin-Waffen
+
+- Neu: /adminwaffe <Waffe> <Munition> [Vorname Nachname | Accountname | alle] gibt dir, einem Spieler oder allen eine Waffe.
+- Neu: /adminwaffeweg <Waffe | alle> [Spieler | alle] nimmt genau die Admin-Waffen wieder ab, der vorherige Stand kommt zurück. Beispiel: Advanced mit 100 Schuss, Admin gibt 1000, Abnehmen → wieder 100.
+- Admin-Waffen werden nie gespeichert und sind beim Verlassen des Servers weg, auch nach einem Absturz.
+- Admin-Waffen kann man nicht zerlegen und keine Munition darauf laden. Fallenlassen nimmt sie ab, eine Beschlagnahme erzeugt kein Lager-Item.
+- Der Anti-Cheat ignoriert Admin-Waffen, auch verbotene wie RPG oder Minigun.
+- Neu: Rechte-Gruppe „Admin-Waffen“: geben und abnehmen ab Rang 5, an alle ab Rang 6.
+
 ## 19.12.2026 – Waffenbilder aus dem Spiel, Siegel unten links
 
 - Neu: Waffen zeigen im Inventar und in Shops das Bild aus deinem eigenen GTA. Es wird nichts heruntergeladen oder verteilt.

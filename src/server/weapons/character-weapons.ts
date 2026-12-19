@@ -37,7 +37,51 @@ export class CharacterWeapons {
   /** Gesamtprüfung 13.12.2026: DB enthält Zeilen, die der Abgleich nicht abbilden kann → einmal komplett neu schreiben */
   private fullRewrite = false;
 
+  /**
+   * WAFFEN2 19.12.2026: per /adminwaffe ausgegebene Waffen. Waffe → Satz und Stand VOR der Ausgabe (null = vorher nicht
+   * vorhanden). Gespeichert wird immer dieser alte Stand – Admin-Waffen erreichen die Datenbank nie und sind beim
+   * Verlassen (auch nach Absturz) weg; /adminwaffeweg stellt den alten Stand wieder her.
+   */
+  readonly admin = new Map<string, { kind: WeaponSetKind; prev: number | null }>();
+
   constructor(private readonly c: Character) {}
+
+  isAdminWeapon(name: string): boolean {
+    return this.admin.has(name);
+  }
+
+  /** Admin-Waffe ausgeben (Munition wird gesetzt, nicht addiert); alter Stand bleibt bei mehrfacher Ausgabe der erste */
+  giveAdmin(name: string, ammo: number): void {
+    if (!this.admin.has(name)) this.admin.set(name, { kind: this.currentKind(), prev: this.active.has(name) ? this.ammo(name) : null });
+    this.giveGun(name, ammo, false);
+  }
+
+  /** Admin-Waffe abnehmen → alter Stand (Waffe weg, wenn sie vorher nicht da war). false = keine Admin-Waffe */
+  takeAdmin(name: string): boolean {
+    const o = this.admin.get(name);
+    if (!o) return false;
+    this.admin.delete(name);
+    const live = o.kind === this.currentKind();
+    const set = live ? this.active : this.sets[o.kind];
+    if (o.prev === null) {
+      set.delete(name);
+      if (live) {
+        this.sets[o.kind].delete(name);
+        RemoveWeaponFromPed(this.ped, weaponHash(name));
+        this.syncTypeAmmo(name);
+      }
+    } else {
+      const w = set.get(name);
+      if (w) w.ammo = o.prev;
+      else set.set(name, { ammo: o.prev });
+      if (live) {
+        if (!w) GiveWeaponToPed(this.ped, weaponHash(name), o.prev, false, false);
+        this.syncTypeAmmo(name);
+      }
+    }
+    this.dirty = true;
+    return true;
+  }
 
   private get ped(): number {
     return this.c.player.ped;
@@ -139,6 +183,7 @@ export class CharacterWeapons {
    * der anderen Sätze (Dienst/Zivil) wieder dazu – wirksam entfernt wurde nur die aktive Waffe. Genau das hier, sofort.
    */
   async remove(q: Queryable, name: string, instantRemove = true): Promise<void> {
+    if (this.admin.get(name)?.kind === this.currentKind()) this.admin.delete(name); // WAFFEN2: Waffe samt altem Stand weg
     this.active.delete(name);
     this.sets[this.currentKind()].delete(name);
     if (instantRemove) RemoveWeaponFromPed(this.ped, weaponHash(name));
@@ -152,6 +197,7 @@ export class CharacterWeapons {
 
   /** removeWeapons: aktiver Satz leer (wie remove: die anderen Sätze blieben im Bestand über saveStats erhalten) */
   async removeAll(q: Queryable): Promise<void> {
+    for (const [n, a] of [...this.admin]) if (a.kind === this.currentKind()) this.admin.delete(n); // WAFFEN2
     this.active = new Map();
     this.sets[this.currentKind()] = new Map();
     RemoveAllPedWeapons(this.ped, true);
@@ -221,7 +267,14 @@ export class CharacterWeapons {
     this.dirty = false;
     const id = this.c.characterId;
     const current = new Map<string, number>();
-    for (const kind of Object.keys(KIND_FLAGS) as WeaponSetKind[]) for (const [name, w] of this.sets[kind]) current.set(rowKey(kind, name), w.ammo);
+    for (const kind of Object.keys(KIND_FLAGS) as WeaponSetKind[]) {
+      for (const [name, w] of this.sets[kind]) {
+        const a = this.admin.get(name);
+        if (a && a.kind === kind) {
+          if (a.prev !== null) current.set(rowKey(kind, name), a.prev); // WAFFEN2: Admin-Waffe nie speichern
+        } else current.set(rowKey(kind, name), w.ammo);
+      }
+    }
     const full = this.fullRewrite;
     const upserts: [WeaponSetKind, string, number][] = [];
     for (const [key, ammo] of current) if (full || this.persisted.get(key) !== ammo) upserts.push([...splitKey(key), ammo]);

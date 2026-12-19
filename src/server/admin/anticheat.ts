@@ -1,4 +1,5 @@
 import { arg } from '../../shared/validation';
+import { weaponName } from '../weapons/hashes';
 import { admitClientReport, detect } from '../anticheat/strikes';
 import { anticheatLog } from '../anticheat/report';
 import { characterOf, type Character } from '../character/character';
@@ -37,6 +38,11 @@ export async function anticheatReport(p: IvPlayer, c: Character, reason: string,
   if (r === UNALLOWED_WEAPON) {
     // Bestand: Team ab Level 5 ausgenommen; Paintball vergibt die Waffen selbst (EVT-01 P-02)
     if (can(p, R.weaponExempt) || c.inPaintball) return;
+    // WAFFEN2 19.12.2026: Admin-Waffe in der Hand (/adminwaffe) – vom Anti-Cheat ausgenommen
+    if (c.weapons.admin.size > 0) {
+      const held = weaponName(GetSelectedPedWeapon(p.ped));
+      if (held && c.weapons.isAdminWeapon(held)) return;
+    }
     // Waffenentzug bleibt bei jeder Meldung (Schutzmaßnahme, kein DB-/Team-Aufwand)
     RemoveAllPedWeapons(p.ped, true);
     c.weapons.selectUnarmed();

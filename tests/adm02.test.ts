@@ -131,6 +131,22 @@ describe('anticheat_send (Phase 1b: Stufenmodell statt Kick/Bann)', () => {
     expect(kicked).toHaveLength(0);
   });
 
+  // WAFFEN2 19.12.2026: Schuss mit einer per /adminwaffe ausgegebenen Waffe → keine Erkennung, kein Entzug
+  it('Admin-Waffe in der Hand: keine Erkennung', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const H = (await import('../src/server/weapons/hashes')).weaponHash;
+    g.GetSelectedPedWeapon = () => H('Rpg');
+    a.weapons.admin.set('Rpg', { kind: 'normal', prev: null });
+    try {
+      await fire('anticheat_send', 1, 'Unallowed Weapon');
+      expect(acDetections()).toEqual([]);
+      expect(a.cpjail).toBe(false);
+    } finally {
+      a.weapons.admin.clear();
+      delete g.GetSelectedPedWeapon;
+    }
+  });
+
   it('Gesamtprüfung 13.12.2026: Meldungs-Spam wird gedrosselt, keine zweite Sanktion während laufender', async () => {
     for (let i = 0; i < 20; i++) await fire('anticheat_send', 1, 'Unallowed Weapon');
     expect(acDetections()).toEqual(['weapon']);

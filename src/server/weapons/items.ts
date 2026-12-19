@@ -90,6 +90,11 @@ export function useAmmoItem(c: Character, item: ItemDef): void {
     notify(p, 'red', 'Inventar', 'Du hast die Waffe nicht!');
     return;
   }
+  // WAFFEN2 19.12.2026: Munition ginge beim Abnehmen der Admin-Waffe verloren
+  if (c.weapons.isAdminWeapon(weapon)) {
+    notify(p, 'red', 'Inventar', 'Auf Admin-Waffen kann keine Munition geladen werden!');
+    return;
+  }
   // Ganzer Stapel auf einmal, 1 s je Packung (Bestand)
   const packs = c.inv.getItemAmount(item.itemID);
   startTimedUse(c, item.itemID, {

@@ -1541,3 +1541,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Beamtensiegel unten links auch auf Spielbildern sichtbar
 - [ ] Munition behält das Munitions-Icon
 - [ ] Shop/Ausrüstungslager: Waffen zeigen ebenfalls das Spielbild
+
+## 118. Admin-Waffen (19.12.2026)
+
+- [ ] /adminwaffe Advancedrifle 1000 → Waffe mit 1000 Schuss, kein Anti-Cheat beim Schießen
+- [ ] Vorher Advanced mit 100 Schuss, /adminwaffe Advancedrifle 1000, schießen, /adminwaffeweg Advancedrifle → wieder 100 Schuss
+- [ ] /adminwaffe Pistol 250 Vorname Nachname → Spieler bekommt sie, mit Meldung
+- [ ] /adminwaffe Carbinerifle 300 alle → alle bekommen sie, Ankündigung (nur mit Recht „alle“)
+- [ ] /adminwaffeweg alle alle → alle Admin-Waffen weg, eigene Waffen bleiben
+- [ ] Verbotene Waffe (z. B. /adminwaffe Rpg 5) → schießen ohne Bann und ohne Waffenentzug
+- [ ] Admin-Waffe zerlegen → „Admin-Waffen können nicht zerlegt werden!“
+- [ ] Munitions-Item auf Admin-Waffe → gesperrt
+- [ ] Ausloggen/Reconnect → Admin-Waffe weg, vorheriger Stand wieder da
+- [ ] Polizei beschlagnahmt Admin-Waffe → kein Lager-Item daraus
+- [ ] Rechte im Rechte-Panel unter „Admin-Waffen“ einstellbar

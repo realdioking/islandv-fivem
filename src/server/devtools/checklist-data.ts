@@ -7440,6 +7440,71 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "118. Admin-Waffen (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1m0towu",
+       "text": "/adminwaffe Advancedrifle 1000 → Waffe mit 1000 Schuss, kein Anti-Cheat beim Schießen",
+       "done": false
+      },
+      {
+       "id": "e0hqa9",
+       "text": "Vorher Advanced mit 100 Schuss, /adminwaffe Advancedrifle 1000, schießen, /adminwaffeweg Advancedrifle → wieder 100 Schuss",
+       "done": false
+      },
+      {
+       "id": "120ucjx",
+       "text": "/adminwaffe Pistol 250 Vorname Nachname → Spieler bekommt sie, mit Meldung",
+       "done": false
+      },
+      {
+       "id": "1bpqfko",
+       "text": "/adminwaffe Carbinerifle 300 alle → alle bekommen sie, Ankündigung (nur mit Recht „alle“)",
+       "done": false
+      },
+      {
+       "id": "ku7r2w",
+       "text": "/adminwaffeweg alle alle → alle Admin-Waffen weg, eigene Waffen bleiben",
+       "done": false
+      },
+      {
+       "id": "1cslxs8",
+       "text": "Verbotene Waffe (z. B. /adminwaffe Rpg 5) → schießen ohne Bann und ohne Waffenentzug",
+       "done": false
+      },
+      {
+       "id": "xmh920",
+       "text": "Admin-Waffe zerlegen → „Admin-Waffen können nicht zerlegt werden!“",
+       "done": false
+      },
+      {
+       "id": "1wjs3lm",
+       "text": "Munitions-Item auf Admin-Waffe → gesperrt",
+       "done": false
+      },
+      {
+       "id": "elxl18",
+       "text": "Ausloggen/Reconnect → Admin-Waffe weg, vorheriger Stand wieder da",
+       "done": false
+      },
+      {
+       "id": "o7u3tx",
+       "text": "Polizei beschlagnahmt Admin-Waffe → kein Lager-Item daraus",
+       "done": false
+      },
+      {
+       "id": "x0na8k",
+       "text": "Rechte im Rechte-Panel unter „Admin-Waffen“ einstellbar",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

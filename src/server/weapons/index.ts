@@ -30,6 +30,7 @@ export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean
 }
 export const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
+import { registerAdminWeapons, syncAdminWeapons, takeAdminWeapons } from './admin-weapons';
 import { can, defineRights } from '../core/rights';
 import { command } from '../chat/registry';
 import { STATE_FRACTIONS } from '../../shared/fractions';
@@ -141,7 +142,9 @@ export async function dropGun(c: Character): Promise<void> {
   if (c.dead || c.dropGun || c.itemUse) return;
   const name = currentWeapon(c);
   if (!name || name === 'Unarmed') return;
-  await c.weapons.remove(db(), name);
+  // WAFFEN2 19.12.2026: Admin-Waffe fallen lassen = abnehmen, der vorherige Stand bleibt
+  if (c.weapons.isAdminWeapon(name)) takeAdminWeapons(c, name);
+  else await c.weapons.remove(db(), name);
   c.dropGun = true;
   setTimeout(() => (c.dropGun = false), 2000);
   playAnimation(c, 'anim@mp_snowball', 'pickup_snowball', { flag: 15, duration: 2000, freeze: true });
@@ -171,6 +174,11 @@ export async function packGun(c: Character): Promise<boolean> {
   }
   const name = currentWeapon(c);
   if (!name || !c.weapons.has(name)) return false;
+  // WAFFEN2 19.12.2026: Admin-Waffen lassen sich nicht zerlegen (kein Item aus einer ausgegebenen Waffe)
+  if (c.weapons.isAdminWeapon(name)) {
+    notify(p, 'red', 'Inventar', 'Admin-Waffen können nicht zerlegt werden!');
+    return false;
+  }
   logPackgun(c.characterId, name);
   const entry = packEntry(c, name);
   if (!entry) return false; // Waffe ohne Item im Bestand (z. B. Combat Pistol außerhalb Fraktion 0): bleibt
@@ -219,6 +227,8 @@ export async function removeGuns(c: Character, target: Character, random: () => 
     if (!memberRight(c, R_SEIZE_WEAPONS)) return;
     // Audit 12.12.2026: erst Liste bilden und Waffen entfernen, dann ins Lager – sonst könnten parallele
     // Aufrufe während der awaits dieselben Waffen mehrfach einlagern
+    // WAFFEN2 19.12.2026: Admin-Waffen werden vorher abgenommen (alter Stand) – sie dürfen kein Lager-Item erzeugen
+    takeAdminWeapons(target, null);
     const seized = CONFISCATE.filter(([weapon, , below30]) => target.weapons.has(weapon) && !(below30 && target.fractionId >= 30));
     await target.weapons.removeAll(db());
     for (const [, item] of seized) {
@@ -252,6 +262,12 @@ export async function checkWeapons(): Promise<void> {
 export function registerWeapons(): void {
   registerWeaponItems();
   // WAFFEN2 19.12.2026: Ergebnis der Waffenbild-Erkennung des eigenen Clients (client/modules/game-icons.ts)
+  registerAdminWeapons();
+  allowTemporaryWeapon((c, name) => c.weapons.isAdminWeapon(name));
+  hooks.characterLoaded.add('adminWeapons', (p) => {
+    const c = characterOf(p);
+    if (c) syncAdminWeapons(c);
+  });
   command('/waffenicons', ({ p }) => {
     if (!can(p, R.iconCheck)) return;
     p.triggerEvent('weapons_gameIconReport');

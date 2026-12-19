@@ -654,3 +654,75 @@ describe('Beweismittel Munition (373/374/375)', () => {
     expect(notes(2).at(-1)!.text).toBe('Es wurden deine Fingerabdrücke genommen.');
   });
 });
+
+/** WAFFEN2 19.12.2026: Admin-Waffen – nie in der DB, alter Stand beim Abnehmen, nicht zerlegbar, Anti-Cheat ausgenommen */
+describe('WAFFEN2 Admin-Waffen', () => {
+  const cmd = async (c: Ch, message: string) => {
+    const reg = await import('../src/server/chat/registry');
+    const words = message.split(' ');
+    await reg.commandHandler(words[0]!)!({ p: c.player, c, message, words, check: message.toLowerCase().split(' ') });
+  };
+  const savedRows = async (c: Ch) => {
+    executed.length = 0;
+    c.weapons.commitActive();
+    c.weapons.markDirty();
+    await c.weapons.save(fakeDb);
+    const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_weapons`'));
+    const rows: [string, number][] = [];
+    if (ins) for (let i = 0; i < ins.params.length; i += 5) rows.push([String(ins.params[i + 1]), Number(ins.params[i + 2])]);
+    return rows;
+  };
+  beforeEach(() => {
+    for (const c of [a, b]) c.weapons.admin.clear();
+    a.player.data.set('adminlevel', 8);
+  });
+
+  it('vorhandene Advanced 100 → Admin 1000 → abnehmen → wieder 100; gespeichert wird immer 100', async () => {
+    a.weapons.giveGun('Advancedrifle', 100, false);
+    await cmd(a, '/adminwaffe Advancedrifle 1000');
+    expect(a.weapons.ammo('Advancedrifle')).toBe(1000);
+    expect(await savedRows(a)).toEqual([['Advancedrifle', 100]]);
+    a.weapons.reportAmmo('Advancedrifle', 900);
+    await cmd(a, '/adminwaffeweg Advancedrifle');
+    expect([a.weapons.has('Advancedrifle'), a.weapons.ammo('Advancedrifle'), a.weapons.isAdminWeapon('Advancedrifle')]).toEqual([true, 100, false]);
+  });
+
+  it('neue Admin-Waffe: nie gespeichert, Abnehmen entfernt sie ganz', async () => {
+    await cmd(a, '/adminwaffe rpg 5');
+    expect(a.weapons.has('Rpg')).toBe(true);
+    const rows = await savedRows(a);
+    expect(rows.some(([n]) => n === 'Rpg')).toBe(false);
+    expect(W.isTemporaryWeapon(a, 'Rpg')).toBe(true);
+    await cmd(a, '/adminwaffeweg alle');
+    expect([a.weapons.has('Rpg'), W.isTemporaryWeapon(a, 'Rpg')]).toEqual([false, false]);
+  });
+
+  it('an anderen Spieler und an alle; Abnehmen nur Admin-Waffen', async () => {
+    b.weapons.giveGun('Pistol', 24, false);
+    await cmd(a, '/adminwaffe Pistol 250 Ben Test');
+    expect([b.weapons.ammo('Pistol'), a.weapons.has('Pistol')]).toEqual([250, false]);
+    await cmd(a, '/adminwaffe Carbinerifle 300 alle');
+    expect([a.weapons.has('Carbinerifle'), b.weapons.has('Carbinerifle')]).toEqual([true, true]);
+    await cmd(a, '/adminwaffeweg alle alle');
+    expect([b.weapons.ammo('Pistol'), b.weapons.has('Carbinerifle'), a.weapons.has('Carbinerifle')]).toEqual([24, false, false]);
+    expect(notes(1).at(-1)!.text).toContain('wiederhergestellt');
+  });
+
+  it('nicht zerlegbar, keine Munition laden, Fallenlassen stellt alten Stand her', async () => {
+    await cmd(a, '/adminwaffe Pistol 50');
+    hold(a, 'PISTOL');
+    expect(await W.packGun(a)).toBe(false);
+    expect(notes(1).at(-1)!.text).toBe('Admin-Waffen können nicht zerlegt werden!');
+    a.inv.addItem(21, 1);
+    await fire(1, 'inventory_useItem', 21);
+    expect(notes(1).at(-1)!.text).toBe('Auf Admin-Waffen kann keine Munition geladen werden!');
+    await W.dropGun(a);
+    expect([a.weapons.has('Pistol'), a.weapons.isAdminWeapon('Pistol')]).toEqual([false, false]);
+  });
+
+  it('ohne Recht passiert nichts', async () => {
+    b.player.data.set('adminlevel', 0);
+    await cmd(b, '/adminwaffe Pistol 50');
+    expect(b.weapons.has('Pistol')).toBe(false);
+  });
+});
