@@ -10,8 +10,16 @@
 
 <script>
 
-document.onselectstart = function () {
-    return false;
+/*
+ * Kein Markieren von Oberflächentext – CHATKEYS 19.12.2026: außer in Eingabefeldern, sonst gingen dort Strg+A und damit
+ * Strg+C nicht (Betreiber: „im chat … strg+a, strg+c und strg+v anwenden können“).
+ */
+document.onselectstart = function (event) {
+    const el = event && event.target
+    const node = el && el.nodeType === 3 ? el.parentElement : el
+    if (!node) return false
+    const tag = (node.tagName || '').toLowerCase()
+    return tag === 'input' || tag === 'textarea' || node.isContentEditable === true
 }
 
 import Vue from "vue"

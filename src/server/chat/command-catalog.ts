@@ -272,6 +272,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/hypotheken': { group: 'Team', usage: '/hypotheken [Kredit-ID]', right: 'kredite.hypotheken' },
   '/hypothekverlaengern': { group: 'Team', usage: '/hypothekverlaengern <Kredit-ID> <Tage> <Grund>', right: 'kredite.hypothekverlaengern' },
   '/hehleradmin': { group: 'Team', usage: '/hehleradmin punkt add <Name> | …', right: 'fence.manage' },
+  '/chiphaendler': { group: 'Team', usage: '/chiphaendler punkt add <Name> | punkt remove <ID> | punkt list', right: 'chiptuning.manage' }, // CHIPTUNE 19.12.2026
   '/adminrang': {
     group: 'Team',
     usage: '/adminrang liste | anlegen <Stufe 1–7> <Farbe> <Name> | umbenennen <ID> <Name> | farbe <ID> <Farbe> | archivieren|wiederherstellen <ID>',

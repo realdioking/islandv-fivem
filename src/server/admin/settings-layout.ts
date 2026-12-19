@@ -26,7 +26,7 @@ export const SETTINGS_AREAS: readonly SettingsArea[] = [
   {
     name: 'Kriminalität',
     icon: 'fa-user-secret',
-    categories: ['Kriminalität', 'Absturz', 'Auftragsbrett', 'Dealer', 'Fahrzeugdiebstahl', 'Gebiete', 'Geldwäsche', 'Hauseinbruch', 'Heat', 'Hehler', 'Schmuggel', 'Szenarien', 'Türen', 'Waffen & Beweise', 'Waffenherstellung', 'Aktivität & Protokoll (Gangs/Unternehmen)'],
+    categories: ['Kriminalität', 'Absturz', 'Auftragsbrett', 'Chip-Tuning', 'Dealer', 'Fahrzeugdiebstahl', 'Gebiete', 'Geldwäsche', 'Hauseinbruch', 'Heat', 'Hehler', 'Schmuggel', 'Szenarien', 'Türen', 'Waffen & Beweise', 'Waffenherstellung', 'Aktivität & Protokoll (Gangs/Unternehmen)'],
   },
   {
     name: 'Wirtschaft & Jobs',

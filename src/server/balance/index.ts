@@ -22,6 +22,9 @@ import { WEAPON_NAMES } from '../weapons/hashes';
  *   Modells sofort. LSC-Tuning wirkt wie bisher obendrauf.
  * - Jede Änderung steht mit Vorher/Nachher in `balance_history` und im Admin-Log; /balanceundo nimmt die letzte
  *   Änderung zurück.
+ * - HANDLING2 19.12.2026: Werte in handling.meta-Einheiten; der Client rechnet in Spieleinheiten um
+ *   (shared/handling-units.ts) und überschreibt damit die handling.meta des Modells. Das Panel bekommt alle Modelle
+ *   aus der Tabelle `vehicles` für die Suche (`models`).
  */
 const log = createLogger('balance');
 
@@ -41,8 +44,11 @@ export const WEAPON_FACTOR_RANGE = { min: 0, max: 3 } as const;
 
 /** Erlaubte Handling-Felder mit sinnvollen Grenzen (GTA-Einheiten) */
 export const HANDLING_FIELDS: Record<string, { label: string; min: number; max: number }> = {
+  // HANDLING2 19.12.2026: kein handling.meta-Feld, sondern der Speedcap (km/h wie Tacho, vehicles/loading.ts). Ersetzt den
+  // Speedcap des Modells aus `vehicles`; der Motor wird bei Bedarf so weit angehoben, dass er den Wert erreicht.
+  speedCap: { label: 'Höchstgeschwindigkeit (km/h, Speedcap)', min: 10, max: 500 },
   fInitialDriveForce: { label: 'Beschleunigung (Antriebskraft)', min: 0.01, max: 2 },
-  fInitialDriveMaxFlatVel: { label: 'Höchstgeschwindigkeit (km/h-Basis)', min: 10, max: 500 },
+  fInitialDriveMaxFlatVel: { label: 'Motor-Endgeschwindigkeit (handling.meta)', min: 10, max: 500 },
   fDriveInertia: { label: 'Drehfreude des Motors', min: 0.01, max: 2 },
   fBrakeForce: { label: 'Bremskraft', min: 0.01, max: 5 },
   fHandBrakeForce: { label: 'Handbremse', min: 0.01, max: 5 },
@@ -57,6 +63,8 @@ const weaponFactors = new Map<string, number>();
 /** Modell-Hash (unsigned) → Feld → Wert */
 const handling = new Map<number, Map<string, number>>();
 const modelNames = new Map<number, string>();
+/** HANDLING2: alle Fahrzeugmodelle des Servers (Tabelle vehicles) für die Suche im Panel, Name klein geschrieben */
+let knownModels: { name: string; hash: number }[] = [];
 
 const modelHash = (model: string) => GetHashKey(model) >>> 0;
 
@@ -66,9 +74,22 @@ export function weaponFactor(name: string | undefined): number {
   return f ?? DAMAGE_MULTIPLIER;
 }
 
+/** Werte für SetVehicleHandlingFloat (ohne Speedcap) */
 export function handlingFor(modelHashValue: number): Record<string, number> | null {
   const m = handling.get(modelHashValue >>> 0);
-  return m && m.size > 0 ? Object.fromEntries(m) : null;
+  const out = m ? Object.fromEntries([...m].filter(([k]) => k !== SPEED_CAP_FIELD)) : {};
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export const SPEED_CAP_FIELD = 'speedCap';
+/** HANDLING2: Speedcap aus dem Balancing (km/h) oder null = Speedcap aus `vehicles` */
+export function speedCapOverride(modelHashValue: number): number | null {
+  return handling.get(modelHashValue >>> 0)?.get(SPEED_CAP_FIELD) ?? null;
+}
+/** Schickt dem Fahrer den wirksamen Speedcap (gesetzt von vehicles/index.ts, vermeidet einen Importkreis) */
+let speedCapSender: ((p: IvPlayer, vehicleEntity: number) => void) | null = null;
+export function setSpeedCapSender(fn: (p: IvPlayer, vehicleEntity: number) => void): void {
+  speedCapSender = fn;
 }
 
 export async function loadBalance(q: Queryable): Promise<void> {
@@ -85,7 +106,18 @@ export async function loadBalance(q: Queryable): Promise<void> {
     if (!handling.has(h)) handling.set(h, new Map());
     handling.get(h)!.set(String(r.field), Number(r.value));
   }
-  log.info(`Balancing geladen (${weaponFactors.size} Waffen, ${handling.size} Fahrzeugmodelle)`);
+  const names = new Set<string>();
+  try {
+    for (const r of await q.query<{ name: string }>('SELECT DISTINCT LOWER(`vehicleName`) AS `name` FROM `vehicles` WHERE `vehicleName` IS NOT NULL')) {
+      const n = String(r.name ?? '').trim();
+      if (/^[a-z0-9_]{1,32}$/.test(n)) names.add(n);
+    }
+  } catch (e) {
+    log.warn(`Fahrzeugliste für die Handling-Suche nicht lesbar: ${String(e)}`);
+  }
+  for (const n of modelNames.values()) names.add(n);
+  knownModels = [...names].sort().map((name) => ({ name, hash: modelHash(name) }));
+  log.info(`Balancing geladen (${weaponFactors.size} Waffen, ${handling.size} Fahrzeugmodelle angepasst, ${knownModels.length} Modelle durchsuchbar)`);
 }
 
 /* ---------- Ändern ---------- */
@@ -145,6 +177,7 @@ export async function setHandling(who: IvPlayer | AdminActor, model: string, fie
     if (!handling.has(h)) handling.set(h, new Map());
     handling.get(h)!.set(field, value);
     modelNames.set(h, name);
+    if (!knownModels.some((m) => m.name === name)) knownModels = [...knownModels, { name, hash: h }].sort((a, b) => a.name.localeCompare(b.name));
   }
   if (record) await history(p, 'vehicle', name, field, before, value);
   logActor(p, 'Balancing', `${actorLabel(p)} hat bei ${name} „${def.label}“ (${field}) von ${before ?? 'Standard'} auf ${value ?? 'Standard'} gesetzt.`, true, { before, after: value });
@@ -159,7 +192,8 @@ function pushToDrivers(h: number, field: string, value: number | null): void {
     const ped = c.player.ped;
     const veh = GetVehiclePedIsIn(ped, false);
     if (!veh || GetPedInVehicleSeat(veh, -1) !== ped || GetEntityModel(veh) >>> 0 !== h) continue;
-    c.player.triggerEvent('iv:handling:apply', JSON.stringify({ [field]: value }));
+    if (field === SPEED_CAP_FIELD) speedCapSender?.(c.player, veh);
+    else c.player.triggerEvent('iv:handling:apply', JSON.stringify({ [field]: value }));
   }
 }
 
@@ -196,7 +230,8 @@ export function panelData(): string {
     factorRange: WEAPON_FACTOR_RANGE,
     weapons: WEAPON_NAMES.filter((w) => w !== 'Unarmed' && w !== 'Parachute').map((w) => ({ name: w, factor: weaponFactors.get(w) ?? null })),
     fields: Object.entries(HANDLING_FIELDS).map(([key, d]) => ({ key, ...d })),
-    vehicles: [...handling].map(([h, m]) => ({ model: modelNames.get(h) ?? String(h), values: Object.fromEntries(m) })).sort((a, b) => a.model.localeCompare(b.model)),
+    vehicles: [...handling].filter(([, m]) => m.size > 0).map(([h, m]) => ({ model: modelNames.get(h) ?? String(h), values: Object.fromEntries(m) })).sort((a, b) => a.model.localeCompare(b.model)),
+    models: knownModels,
   });
 }
 

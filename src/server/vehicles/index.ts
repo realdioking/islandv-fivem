@@ -13,7 +13,8 @@ import { runLimited, ShutdownGuard } from '../core/concurrency';
 import { world } from '../core/world';
 import { onPressL, pressL } from '../keypress/press-l';
 import { canLockOutside, canStartEngine, canUseInside } from './access';
-import { applyHandlingOnEnter } from '../balance';
+import { applyHandlingOnEnter, setSpeedCapSender, speedCapOverride } from '../balance';
+import { chipBonusFor, setChipSpeedCapRefresh } from './chiptuning';
 import { registerDealers } from './dealer';
 import { registerTuning } from './tuning';
 import { registerKeys } from './keys';
@@ -74,10 +75,11 @@ function hudData(v: IvVehicle | undefined, ent: number): string {
 export function onEnter(c: Character, ent: number, driver: boolean): void {
   const p = c.player;
   const v = vehicleByEntity(ent);
-  // SpeedCapScript: nur Fahrer, für jedes Fahrzeug nach Modell
-  if (driver) p.triggerEvent('setVehicleSpeedCap', speedCapFor(GetEntityModel(ent)));
-  // Phase 2b: Handling-Werte aus dem Balancing an den Fahrer (er simuliert das Fahrzeug)
+  // Phase 2b: Handling-Werte aus dem Balancing an den Fahrer (er simuliert das Fahrzeug) – vor dem Speedcap, weil der
+  // Client für den Speedcap die Motor-Endgeschwindigkeit nach dem Handling liest (HANDLING2)
   if (driver) applyHandlingOnEnter(p, ent);
+  // SpeedCapScript: nur Fahrer, für jedes Fahrzeug nach Modell
+  if (driver) sendSpeedCap(p, ent);
   if (world.eventName === 'halloween' && !c.aduty) {
     v?.setEngine(false, false);
     p.position = p.position;
@@ -229,7 +231,19 @@ export function engineKey(p: IvPlayer, c: Character): void {
 }
 
 /* ---------- Registrierung ---------- */
+/**
+ * HANDLING2 19.12.2026: wirksamer Speedcap an den Fahrer. Ein Speedcap aus dem Balancing (/balance, ACP) ersetzt den
+ * aus `vehicles`; nur dann hebt der Client den Motor an, falls er den Wert sonst nicht erreicht (reach = true).
+ */
+export function sendSpeedCap(p: IvPlayer, ent: number): void {
+  const model = GetEntityModel(ent);
+  const override = speedCapOverride(model);
+  p.triggerEvent('setVehicleSpeedCap', override ?? speedCapFor(model), override !== null, chipBonusFor(ent)); // CHIPTUNE: +bonus
+}
+
 export function registerVehicles(): void {
+  setSpeedCapSender(sendSpeedCap);
+  setChipSpeedCapRefresh(sendSpeedCap); // CHIPTUNE 19.12.2026
   registerVehicleStorage();
   registerVehicleMenu();
   registerGarages();

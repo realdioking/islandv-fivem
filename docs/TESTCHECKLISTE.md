@@ -1458,3 +1458,35 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Beim Drehen: kein Zielen, kein Laufen, Fahrzeug fährt nicht los
 - [ ] Rechte Taste gehalten, Fenster schließt (ESC) → danach normale Steuerung, keine hängende Kamera
 - [ ] Beide Designs (Alt/Neu) prüfen
+
+## 110. Fahrzeug-Handling: Suche, handling.meta, Höchstgeschwindigkeit (19.12.2026)
+
+- [ ] /balance → Fahrzeug-Handling: Suche „sul“ zeigt alle passenden Modelle, Klick übernimmt das Modell
+- [ ] Im Fahrzeug sitzend /balance öffnen: „Dein Fahrzeug“ zeigt die handling.meta-Werte und den wirksamen Speedcap
+- [ ] Höchstgeschwindigkeit 280 für das eigene Modell setzen → sofort, ohne Aussteigen: Tacho erreicht ~280, nicht mehr
+- [ ] Höchstgeschwindigkeit unter dem bisherigen Speedcap (z. B. 120) → Fahrzeug fährt nur noch 120
+- [ ] Wert leeren (Standard) → wieder alter Speedcap aus der Fahrzeugliste
+- [ ] Motor-Endgeschwindigkeit (handling.meta, km/h) und Lenkwinkel (Grad) ändern → wirkt live und plausibel (Einheiten prüfen!)
+- [ ] ACP → Balancing: Suchfeld und Modell-Vorschläge funktionieren
+- [ ] Beide Designs (Alt/Neu) prüfen
+
+## 111. Chip Tuning und OBD Scanner (19.12.2026)
+
+- [ ] Nach dem Start: Migration V129 im Log (Items 740/741, OBD Scanner bei 4 Staatsfraktionen)
+- [ ] /chiphaendler punkt add Test → NPC erscheint; /settings → Chip-Tuning zeigt den Standort
+- [ ] Am Händler E: Menü mit Preis in Schwarzgeld; mit zu wenig Schwarzgeld (Bargeld reicht nicht) → Ablehnung
+- [ ] Mit genug Schwarzgeld kaufen → Item Chip Tuning, Schwarzgeld abgezogen
+- [ ] Beamter im Dienst am Händler → abgewiesen
+- [ ] Nicht-Mechaniker benutzt Chip im Fahrzeug → „Nur ein Mechaniker…“
+- [ ] Mechaniker im Fahrzeug benutzt Chip → Fortschritt 45 s, danach eingebaut; Fahrer bekommt sofort +5 km/h Speedcap
+- [ ] Nach Neustart/Ausparken: Chip noch verbaut (+5 bleibt)
+- [ ] Zweiter Chip in dasselbe Fahrzeug → „bereits verbaut“
+- [ ] Beamter (SAPD/FIB/GOV/Army) holt OBD Scanner im Ausrüstungslager, benutzt ihn am Fahrzeug → richtige Meldung mit Kennzeichen; Scanner bleibt
+- [ ] OBD Scanner außer Dienst bzw. als Zivilist → abgelehnt
+- [ ] Item-Icons Chip Tuning und OBD Scanner in beiden Designs
+
+## 112. Chat-Tasten (19.12.2026)
+
+- [ ] T öffnen, Text tippen, Strg+A markiert alles, Strg+C kopiert, Strg+V fügt ein
+- [ ] Drei Befehle senden, dann Pfeil hoch ×3 → neuester bis ältester; Pfeil runter → zurück bis zur leeren Eingabe
+- [ ] Außerhalb von Eingabefeldern lässt sich weiterhin kein Oberflächentext markieren

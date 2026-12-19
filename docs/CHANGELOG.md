@@ -1,5 +1,17 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Handling-Suche, Höchstgeschwindigkeit, Chip Tuning, OBD Scanner, Chat-Tasten
+
+- Neu: Das Fahrzeug-Handling (/balance und ACP) hat eine Suchleiste über alle Fahrzeugmodelle. Ein Klick auf ein Modell übernimmt es ins Eingabefeld.
+- Neu: Ingame zeigt das Panel die handling.meta-Werte deines aktuellen Fahrzeugs und den wirksamen Speedcap.
+- Neu: Feld „Höchstgeschwindigkeit (km/h, Speedcap)“ im Handling. Ein eingetragener Wert (z. B. 280) ersetzt den Speedcap des Modells für alle Fahrer sofort. Das Fahrzeug fährt dann genau so schnell; reicht der Motor nicht, wird er so weit angehoben.
+- Geändert: Handling-Werte werden in handling.meta-Einheiten eingegeben und überschreiben die handling.meta des Modells live (Endgeschwindigkeit in km/h, Lenkwinkel in Grad).
+- Neu: Item „Chip Tuning“ (illegal). Es gibt ihn nur beim Chip-Tuning-Händler und nur gegen Schwarzgeld (Standard 25.000 $, /settings → Chip-Tuning). Händler-Standorte setzt das Team mit /chiphaendler oder in /settings; ohne Kartenpunkt.
+- Neu: Nur ein Mechaniker kann den Chip im Fahrzeug sitzend einbauen (45 s). Danach liegt der Speedcap des Fahrzeugs 5 km/h höher (einstellbar). Der Chip bleibt dauerhaft im Fahrzeug.
+- Neu: Item „OBD Scanner“ für SAPD, FIB, GOV und Army (Ausrüstungslager, kostenlos). Im Dienst am Fahrzeug benutzen → Meldung mit Kennzeichen, ob ein Chip-Tuning verbaut ist.
+- Behoben: Im Chat (T) funktionieren Strg+A, Strg+C und Strg+V wieder; Markieren war in der ganzen Oberfläche gesperrt.
+- Behoben: Pfeil runter im Chat-Verlauf übersprang einen Eintrag. Jetzt geht Pfeil hoch zu älteren Befehlen und Pfeil runter Schritt für Schritt zurück bis zur leeren Eingabe.
+
 ## 19.12.2026 – Kamera drehen in Tuning- und Kleidungsmenüs
 
 - Neu: In Tuning (auch Lackierung, Neon, Scheinwerferfarbe, Kennzeichen), Kleidungsladen, Umziehen, Kleidung an/aus, Friseur und Tattoostudio dreht man mit gedrückter rechter Maustaste neben dem Fenster die Kamera. Auf dem Fenster selbst passiert dabei nichts. Gilt für beide Designs.

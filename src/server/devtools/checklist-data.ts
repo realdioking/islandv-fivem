@@ -7060,6 +7060,151 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "110. Fahrzeug-Handling: Suche, handling.meta, Höchstgeschwindigkeit (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "psu43j",
+       "text": "/balance → Fahrzeug-Handling: Suche „sul“ zeigt alle passenden Modelle, Klick übernimmt das Modell",
+       "done": false
+      },
+      {
+       "id": "1ty6ukf",
+       "text": "Im Fahrzeug sitzend /balance öffnen: „Dein Fahrzeug“ zeigt die handling.meta-Werte und den wirksamen Speedcap",
+       "done": false
+      },
+      {
+       "id": "1s70np3",
+       "text": "Höchstgeschwindigkeit 280 für das eigene Modell setzen → sofort, ohne Aussteigen: Tacho erreicht ~280, nicht mehr",
+       "done": false
+      },
+      {
+       "id": "zuo795",
+       "text": "Höchstgeschwindigkeit unter dem bisherigen Speedcap (z. B. 120) → Fahrzeug fährt nur noch 120",
+       "done": false
+      },
+      {
+       "id": "waxxm",
+       "text": "Wert leeren (Standard) → wieder alter Speedcap aus der Fahrzeugliste",
+       "done": false
+      },
+      {
+       "id": "1yv82vz",
+       "text": "Motor-Endgeschwindigkeit (handling.meta, km/h) und Lenkwinkel (Grad) ändern → wirkt live und plausibel (Einheiten prüfen!)",
+       "done": false
+      },
+      {
+       "id": "zl6gj1",
+       "text": "ACP → Balancing: Suchfeld und Modell-Vorschläge funktionieren",
+       "done": false
+      },
+      {
+       "id": "1avqifr-2",
+       "text": "Beide Designs (Alt/Neu) prüfen",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "111. Chip Tuning und OBD Scanner (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "19n5tdg",
+       "text": "Nach dem Start: Migration V129 im Log (Items 740/741, OBD Scanner bei 4 Staatsfraktionen)",
+       "done": false
+      },
+      {
+       "id": "11de0p0",
+       "text": "/chiphaendler punkt add Test → NPC erscheint; /settings → Chip-Tuning zeigt den Standort",
+       "done": false
+      },
+      {
+       "id": "18kmzxs",
+       "text": "Am Händler E: Menü mit Preis in Schwarzgeld; mit zu wenig Schwarzgeld (Bargeld reicht nicht) → Ablehnung",
+       "done": false
+      },
+      {
+       "id": "1j0nfyx",
+       "text": "Mit genug Schwarzgeld kaufen → Item Chip Tuning, Schwarzgeld abgezogen",
+       "done": false
+      },
+      {
+       "id": "1pe5nvn",
+       "text": "Beamter im Dienst am Händler → abgewiesen",
+       "done": false
+      },
+      {
+       "id": "1jsitvn",
+       "text": "Nicht-Mechaniker benutzt Chip im Fahrzeug → „Nur ein Mechaniker…“",
+       "done": false
+      },
+      {
+       "id": "jgt46s",
+       "text": "Mechaniker im Fahrzeug benutzt Chip → Fortschritt 45 s, danach eingebaut; Fahrer bekommt sofort +5 km/h Speedcap",
+       "done": false
+      },
+      {
+       "id": "1yo080e",
+       "text": "Nach Neustart/Ausparken: Chip noch verbaut (+5 bleibt)",
+       "done": false
+      },
+      {
+       "id": "1g79bxy",
+       "text": "Zweiter Chip in dasselbe Fahrzeug → „bereits verbaut“",
+       "done": false
+      },
+      {
+       "id": "113o5b4",
+       "text": "Beamter (SAPD/FIB/GOV/Army) holt OBD Scanner im Ausrüstungslager, benutzt ihn am Fahrzeug → richtige Meldung mit Kennzeichen; Scanner bleibt",
+       "done": false
+      },
+      {
+       "id": "wphaes",
+       "text": "OBD Scanner außer Dienst bzw. als Zivilist → abgelehnt",
+       "done": false
+      },
+      {
+       "id": "77ogf3",
+       "text": "Item-Icons Chip Tuning und OBD Scanner in beiden Designs",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "112. Chat-Tasten (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1do6p4z",
+       "text": "T öffnen, Text tippen, Strg+A markiert alles, Strg+C kopiert, Strg+V fügt ein",
+       "done": false
+      },
+      {
+       "id": "1lostmz",
+       "text": "Drei Befehle senden, dann Pfeil hoch ×3 → neuester bis ältester; Pfeil runter → zurück bis zur leeren Eingabe",
+       "done": false
+      },
+      {
+       "id": "1xzb3so",
+       "text": "Außerhalb von Eingabefeldern lässt sich weiterhin kein Oberflächentext markieren",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

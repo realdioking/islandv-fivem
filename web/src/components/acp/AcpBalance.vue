@@ -35,10 +35,14 @@
     </section>
 
     <section class="acp-panel">
-      <header><h3>Fahrzeug-Handling</h3></header>
+      <header>
+        <h3>Fahrzeug-Handling</h3>
+        <input v-model.trim="vfilter" class="acp-input" type="search" placeholder="Fahrzeug suchen …" aria-label="Fahrzeug suchen" />
+      </header>
       <div class="acp-body">
         <form v-if="data.can.vehicles" class="acp-row" @submit.prevent="setHandling(model, field, value)">
-          <label class="acp-field">Modell<input v-model.trim="model" class="acp-input" placeholder="z. B. sultan" pattern="[A-Za-z0-9_]{1,32}" required /></label>
+          <label class="acp-field">Modell<input v-model.trim="model" class="acp-input" placeholder="z. B. sultan" pattern="[A-Za-z0-9_]{1,32}" list="acp-handling-models" required /></label>
+          <datalist id="acp-handling-models"><option v-for="m in data.models || []" :key="m.name" :value="m.name" /></datalist>
           <label class="acp-field">Wert
             <select v-model="field" class="acp-select" required>
               <option v-for="f in data.fields" :key="f.key" :value="f.key">{{ f.label }} ({{ f.min }}–{{ f.max }})</option>
@@ -49,14 +53,16 @@
         </form>
         <p v-else class="acp-muted">Ansehen erlaubt, Ändern nicht.</p>
       </div>
-      <div class="acp-body flush">
+      <div class="acp-body acp-muted">Werte in handling.meta-Einheiten; sie überschreiben die handling.meta des Modells und wirken sofort für alle Fahrer.</div>
+      <div class="acp-body flush acp-scroll">
         <table class="acp-table">
           <thead><tr><th>Modell</th><th>Angepasste Werte</th></tr></thead>
           <tbody>
-            <tr v-if="!data.vehicles.length"><td colspan="2" class="acp-muted">Noch keine Fahrzeuge angepasst.</td></tr>
-            <tr v-for="v in data.vehicles" :key="v.model">
-              <td class="nowrap">{{ v.model }}</td>
+            <tr v-if="!vehicles.length"><td colspan="2" class="acp-muted">{{ vfilter ? 'Kein Fahrzeug gefunden.' : 'Noch keine Fahrzeuge angepasst.' }}</td></tr>
+            <tr v-for="v in vehicles" :key="v.model">
+              <td class="nowrap"><button class="acp-chip clickable" :disabled="!data.can.vehicles" title="Zum Bearbeiten übernehmen" @click="model = v.model">{{ v.model }}</button></td>
               <td class="chips">
+                <span v-if="!Object.keys(v.values).length" class="acp-muted">handling.meta</span>
                 <button v-for="(val, k) in v.values" :key="k" class="acp-chip on clickable" :title="data.can.vehicles ? 'Zum Bearbeiten übernehmen' : ''" @click="pick(v.model, k, val)">{{ fieldLabel(k) }}: {{ val }}</button>
               </td>
             </tr>
@@ -76,6 +82,7 @@ const emit = defineEmits(['error']);
 const data = ref(null);
 const wdraft = reactive({});
 const wfilter = ref('');
+const vfilter = ref('');
 const model = ref('');
 const field = ref('');
 const value = ref('');
@@ -85,6 +92,15 @@ const msg = ref(null);
 const weapons = computed(() => {
   const q = wfilter.value.toLowerCase();
   return (data.value?.weapons ?? []).filter((w) => !q || w.name.toLowerCase().includes(q));
+});
+// HANDLING2 19.12.2026: ohne Suche die angepassten Fahrzeuge, mit Suche alle passenden Modelle (höchstens 80)
+const vehicles = computed(() => {
+  const adjusted = data.value?.vehicles ?? [];
+  const q = vfilter.value.toLowerCase();
+  if (!q) return adjusted;
+  const values = Object.fromEntries(adjusted.map((v) => [v.model, v.values]));
+  const names = new Set([...(data.value?.models ?? []).map((m) => m.name), ...adjusted.map((v) => v.model)]);
+  return [...names].filter((n) => n.includes(q)).sort().slice(0, 80).map((n) => ({ model: n, values: values[n] ?? {} }));
 });
 const fieldLabel = (k) => data.value?.fields.find((f) => f.key === k)?.label ?? k;
 function pick(m, k, v) {

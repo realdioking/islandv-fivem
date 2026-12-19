@@ -25,7 +25,7 @@ const TUNING_SECONDARY = 67;
 export const VEHICLE_SELECT =
   'SELECT cv.`note`, cv.`nontradeable`, cv.`colorHeadlights`, cv.`sender`, cv.`businessID`, cv.`neonBlue`, cv.`neonGreen`, cv.`neonRed`, cv.`hasNeon`, ' +
   'v.`id` AS typeId, v.`price`, v.`engineMultiplier`, v.`fuelKm`, v.`vehiclePayment`, v.`vehicleType`, v.`maxWeight`, v.`fuelType`, v.`fuelMax`, v.`alternative`, v.`deactivated`, ' +
-  'cv.`fractionID`, cv.`gps`, cv.`alarm`, cv.`km`, cv.`fuel`, cv.`ownerCharacterID`, cv.`primaryColor`, cv.`secondaryColor`, cv.`numberPlate`, cv.`x`, cv.`y`, cv.`z`, cv.`r`, ' +
+  'cv.`fractionID`, cv.`gps`, cv.`alarm`, cv.`chip_tuning`, cv.`km`, cv.`fuel`, cv.`ownerCharacterID`, cv.`primaryColor`, cv.`secondaryColor`, cv.`numberPlate`, cv.`x`, cv.`y`, cv.`z`, cv.`r`, ' +
   'v.`displayName`, v.`vehicleName`, cv.`id` ' +
   'FROM `character_vehicles` cv INNER JOIN `vehicles` v ON cv.`vehicleID` = v.`id`';
 
@@ -59,6 +59,8 @@ export class IvVehicle {
   gps: boolean;
   alarm: boolean;
   sender: boolean;
+  /** CHIPTUNE 19.12.2026: Chip Tuning verbaut (character_vehicles.chip_tuning) – Speedcap + chiptuning.bonusKmh */
+  chipTuning: boolean;
   nontradeable: boolean;
   hasNeon: boolean;
   hasNeonActive = false;
@@ -114,6 +116,7 @@ export class IvVehicle {
     this.price = num(row.price);
     this.gps = bool(row.gps);
     this.alarm = bool(row.alarm);
+    this.chipTuning = bool(row.chip_tuning); // CHIPTUNE V129
     this.sender = bool(row.sender);
     this.nontradeable = bool(row.nontradeable);
     this.hasNeon = bool(row.hasNeon);

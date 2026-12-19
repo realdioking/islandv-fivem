@@ -27,6 +27,16 @@
 
             <div v-else class="bp-body">
                 <div class="bp-tools">
+                    <input v-model="vsearch" class="bp-search" type="text" placeholder="Fahrzeug suchen …">
+                    <span class="bp-hint">{{ vsearch.trim() ? vehicleRows.length + " Treffer" : "Angepasste Fahrzeuge" }} · {{ (panel.models || []).length }} Modelle</span>
+                </div>
+                <div v-if="current" class="bp-vehicle bp-current">
+                    <div class="bp-name"><i class="fas fa-car"></i> Dein Fahrzeug: {{ current.name }}</div>
+                    <span v-for="f in currentChips" :key="f.key" class="bp-chip bp-chip-meta" :title="'handling.meta: ' + f.meta + ' · wirksam: ' + f.now" @click="pick(current.name, f.key, f.now)">
+                        {{ f.label }}: {{ f.meta }}<template v-if="f.now !== f.meta"> → {{ f.now }}</template>
+                    </span>
+                </div>
+                <div class="bp-tools">
                     <input v-model="model" type="text" placeholder="Modellname, z. B. sultan">
                     <select v-model="field">
                         <option v-for="f in panel.fields" :key="f.key" :value="f.key">{{ f.label }} ({{ f.min }}–{{ f.max }})</option>
@@ -34,11 +44,11 @@
                     <input v-model="value" type="text" placeholder="Wert (leer = Standard)" @keyup.enter="setHandling(model, field, value)">
                     <button class="bp-btn" :disabled="!model.trim()" @click="setHandling(model, field, value)"><i class="fas fa-check"></i> Setzen</button>
                 </div>
-                <div class="bp-hint bp-hint-block">Wirkt sofort für alle Fahrer dieses Modells. LSC-Tuning rechnet weiter obendrauf.</div>
+                <div class="bp-hint bp-hint-block">Werte in handling.meta-Einheiten; sie überschreiben die handling.meta des Modells und wirken sofort für alle Fahrer. LSC-Tuning rechnet weiter obendrauf.</div>
                 <div class="bp-list">
-                    <div v-if="!panel.vehicles.length" class="bp-empty">Noch keine Fahrzeuge angepasst.</div>
-                    <div v-for="v in panel.vehicles" :key="v.model" class="bp-vehicle">
-                        <div class="bp-name">{{ v.model }}</div>
+                    <div v-if="!vehicleRows.length" class="bp-empty">{{ vsearch.trim() ? "Kein Fahrzeug gefunden." : "Noch keine Fahrzeuge angepasst." }}</div>
+                    <div v-for="v in vehicleRows" :key="v.model" class="bp-vehicle">
+                        <div class="bp-name bp-pick" title="Zum Bearbeiten übernehmen" @click="pickModel(v.model)">{{ v.model }}<span v-if="!Object.keys(v.values).length" class="bp-hint"> · handling.meta</span></div>
                         <span v-for="(val, key) in v.values" :key="key" class="bp-chip" @click="pick(v.model, key, val)">
                             {{ fieldLabel(key) }}: {{ val }}
                             <i class="fas fa-times" title="Auf Standard zurück" @click.stop="setHandling(v.model, key, '')"></i>
@@ -64,12 +74,29 @@
                 panel: panel,
                 tab: "weapons",
                 search: "",
+                vsearch: "",
+                current: null,
                 model: "",
                 field: panel.fields.length ? panel.fields[0].key : "",
                 value: ""
             }
         },
         computed: {
+            currentChips: function () {
+                if (!this.current) return []
+                return (this.panel.fields || []).filter((f) => this.current.values[f.key]).map((f) => ({ key: f.key, label: f.label, meta: this.current.values[f.key].meta, now: this.current.values[f.key].now }))
+            },
+            /** HANDLING2: ohne Suche die angepassten Fahrzeuge, mit Suche alle passenden Modelle (höchstens 80) */
+            vehicleRows: function () {
+                const q = this.vsearch.trim().toLowerCase()
+                const adjusted = this.panel.vehicles || []
+                if (!q) return adjusted
+                const byModel = {}
+                for (const v of adjusted) byModel[v.model] = v.values
+                const names = (this.panel.models || []).map((m) => m.name)
+                for (const v of adjusted) if (!names.includes(v.model)) names.push(v.model)
+                return names.filter((n) => n.includes(q)).sort().slice(0, 80).map((n) => ({ model: n, values: byModel[n] || {} }))
+            },
             weapons: function () {
                 const q = this.search.trim().toLowerCase()
                 return this.panel.weapons.filter((w) => !q || w.name.toLowerCase().includes(q))
@@ -78,6 +105,23 @@
         methods: {
             setData: function (data) {
                 this.panel = JSON.parse(data)
+                this.requestCurrent()
+            },
+            /** HANDLING2: handling.meta-Werte des eigenen Fahrzeugs (Client liest sie lokal) */
+            requestCurrent: function () {
+                mp.trigger("balance_current", JSON.stringify((this.panel.fields || []).map((f) => f.key)))
+            },
+            setCurrent: function (json) {
+                if (!json) {
+                    this.current = null
+                    return
+                }
+                const c = JSON.parse(json)
+                const hit = (this.panel.models || []).find((m) => m.hash === c.model)
+                this.current = { name: hit ? hit.name : String(c.model), values: c.values || {} }
+            },
+            pickModel: function (model) {
+                this.model = model
             },
             percent: function (factor) {
                 const f = factor === null ? this.panel.defaultFactor : factor
@@ -112,6 +156,7 @@
         },
         mounted: function () {
             mp.trigger("mouse_set", true)
+            this.requestCurrent()
         }
     });
 </script>
@@ -143,6 +188,12 @@
     .bp-vehicle { grid-column: 1 / -1; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.03); }
     .bp-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(224, 180, 76, 0.15); color: #e0b44c; border-radius: 12px; padding: 2px 10px; margin: 4px 6px 0 0; cursor: pointer; font-size: 12px; }
     .bp-empty { color: #8a8a96; padding: 18px; }
+    .bp-search { flex: 1; }
+    .bp-current { margin-bottom: 10px; }
+    .bp-current .bp-name i { margin-right: 6px; }
+    .bp-chip-meta { background: rgba(110, 168, 255, 0.15); color: #9cc2ff; }
+    .bp-pick { cursor: pointer; }
+    .bp-pick:hover { text-decoration: underline; }
 </style>
 <!-- UI-ALT 15.12.2026: Design „Alt“ (nur body:not(.theme-new)), Stil der Bestandsfenster -->
 <style scoped src="../../style/theme/alt/admin-panels.css"></style>

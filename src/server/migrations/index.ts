@@ -82,6 +82,7 @@ import { PRIVACY_MIGRATIONS } from './v125-privacy';
 import { ELEVATOR_MIGRATIONS } from './v126-elevator';
 import { JUMPPOINT_VEHICLE_MIGRATIONS } from './v127-jumppoint-vehicle';
 import { TRAINING_MIGRATIONS } from './v128-training';
+import { CHIPTUNE_MIGRATIONS } from './v129-chiptuning';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1088,4 +1089,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   // V127 19.12.2026: Jumppoints mit Fahrzeug (jumppoint.vehicle, Ankunftsrichtung je Ende) und aufbrechbar (break_item, break_seconds)
   ...JUMPPOINT_VEHICLE_MIGRATIONS,
   ...TRAINING_MIGRATIONS,
+  // V129 19.12.2026: CHIPTUNE – Items Chip Tuning/OBD Scanner, character_vehicles.chip_tuning, Händler-Standorte
+  ...CHIPTUNE_MIGRATIONS,
 ];

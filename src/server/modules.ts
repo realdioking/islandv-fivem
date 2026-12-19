@@ -170,6 +170,7 @@ import { registerVehicleOccupants } from './vehicles/occupants';
 import { registerToolItems } from './inventory/use/tools';
 import { registerPlacedObjects } from './world/placed-objects';
 import { registerVehicleItems } from './vehicles/vehicle-items';
+import { loadChipPoints, registerChipTuning } from './vehicles/chiptuning'; // 19.12.2026 CHIPTUNE
 import { registerVehicleMaintenance } from './vehicles/maintenance';
 import { registerFieldItems } from './death/field-items';
 import { registerFractionStorageSlot } from './fraction/storage-slot';
@@ -263,6 +264,7 @@ export const LOAD_STEPS: readonly LoadStep[] = [
       log.info(`Schmuggel: ${s.routes} Routen, ${s.zones} Radarzonen geladen`);
     },
   },
+  { name: 'chiptuning', optional: true, failMessage: 'Chip-Tuning-Händler nicht geladen', load: async (db) => log.info(`Chip-Tuning: ${await loadChipPoints(db)} Händler geladen`) }, // 19.12.2026 CHIPTUNE
   { name: 'fence', optional: true, failMessage: 'Hehler-Standorte nicht geladen', load: async (db) => log.info(`Hehler: ${await loadFencePoints(db)} Standorte geladen`) },
   { name: 'rank-names', optional: true, failMessage: 'Eigene Rangbezeichnungen nicht geladen (eingebaute gelten)', load: async (db) => log.info(`Rangbezeichnungen: ${await loadRankNames(db)} eigene geladen`) }, // RANKNAMES 15.12.2026
   { name: 'evidence', optional: true, failMessage: 'Beweismittel-Bestand nicht geladen', load: async (db) => log.info(`Asservaten: ${await loadEvidence(db)} Beweismittelboxen unterwegs`) }, // CRASH 15.12.2026
@@ -507,6 +509,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'tool-items', register: () => registerToolItems() },
   { name: 'placed-objects', register: () => registerPlacedObjects() },
   { name: 'vehicle-items', register: () => registerVehicleItems() },
+  { name: 'chiptuning', register: () => registerChipTuning() }, // 19.12.2026 CHIPTUNE
   { name: 'vehicle-maintenance', register: () => registerVehicleMaintenance() }, // 13.12.2026 MAINT: Fahrzeugwartung (Ölwechsel/Reifen, X-Menü „Wartung“)
   { name: 'field-items', register: () => registerFieldItems() },
   { name: 'fraction-storage-slot', register: () => registerFractionStorageSlot() },

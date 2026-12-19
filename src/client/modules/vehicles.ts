@@ -4,6 +4,7 @@ import { callComponent, windows } from '../core/nui';
 import { localPlayer as player } from '../core/player-state';
 import { inCameraRange, nextCheckDelay, type V3 } from './speedcam-check';
 import { drownVehicle, isVehicleDrowned } from './vehicle-drown';
+import { applySpeedCap } from './balance';
 
 /**
  * VEH-01 Client: module/hud/vehicleGui (Tacho, Tempomat, Datenabfrage), module/vehicle/sync.js (Schäden,
@@ -299,9 +300,10 @@ export function initVehicles(): void {
   onEvent('vehicleGui_setMaxSpeed', (value: number) => (speedometer = Math.trunc(Number(value)) || 0));
 
   // speedcapclient.js: Höchstgeschwindigkeit je Modell (km/h laut Tacho-Faktor), 0 hebt auf
-  onEvent('setVehicleSpeedCap', (kmh: number) => {
+  // HANDLING2 19.12.2026: reach = Speedcap aus dem Balancing (Motor wird bei Bedarf angehoben), bonus = Chip-Tuning
+  onEvent('setVehicleSpeedCap', (kmh: number, reach?: boolean, bonus?: number) => {
     const veh = GetVehiclePedIsIn(PlayerPedId(), true); // auch nach dem Aussteigen (Aufheben)
-    if (veh) SetVehicleMaxSpeed(veh, Number(kmh) > 0 ? Number(kmh) / SPEED_FACTOR : 0);
+    if (veh) applySpeedCap(veh, Number(kmh), reach === true, Number(bonus) || 0, SPEED_FACTOR);
   });
   // Bestand veh.Repair(): Karosserie und Motor ganz instand, danach die Zustände aus den State Bags
   onEvent('veh_fix', (netId: number) => {

@@ -75,11 +75,13 @@ export function initChat(): void {
     }
   });
 
-  // Index 0 = leere Eingabe, 1 = neuester Befehl, …
+  // Index 0 = leere Eingabe, 1 = neuester Befehl, … (angezeigt wird chatHistory[Index − 1])
+  // CHATKEYS 19.12.2026: Pfeil runter zeigte chatHistory[Index] und übersprang so einen Eintrag (hoch, hoch, runter → nicht
+  // der neueste, sondern derselbe Eintrag wie zuvor)
   onEvent('chat_historyNext', () => {
     if (chatHistoryIndex > 0) {
       chatHistoryIndex--;
-      sendInputToCEF(chatHistoryIndex === 0 ? '' : chatHistory[chatHistoryIndex]!);
+      sendInputToCEF(chatHistoryIndex === 0 ? '' : chatHistory[chatHistoryIndex - 1]!);
     } else {
       sendInputToCEF('');
       chatHistoryIndex = 0;
