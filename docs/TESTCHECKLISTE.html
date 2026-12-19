@@ -1548,7 +1548,23 @@ body.open-only .item.on, body.open-only .item.fixed { display: none; }
 <label class="item" data-id="e5hbrk"><input type="checkbox"><span class="box"></span><span class="txt">Jeder MAZ-Ort hat genug freie Fläche (kein Wrack in Häusern, Bäumen, Straßen)</span></label>
 </div>
 </details>
-<details class="sec" open data-sec="106"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<details class="sec" open data-sec="106"><summary><span class="st">106. Aufzüge, Doppeltüren, Türzustand, Staatszugriff (19.12.2026)</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
+<div class="group">
+<label class="item" data-id="l297ez"><input type="checkbox"><span class="box"></span><span class="txt"><code>/aufzug nah</code> an einem Gebäude zeigt die Jumppoint-IDs in der Nähe</span></label>
+<label class="item" data-id="1lwxlma"><input type="checkbox"><span class="box"></span><span class="txt"><code>/aufzug koppeln &lt;ID&gt; &lt;ID&gt;</code> → E an einem Ende öffnet das NativeUI „Aufzug“ mit allen Stockwerken (oben zuerst, aktuelles „(hier)“)</span></label>
+<label class="item" data-id="4uqf5q"><input type="checkbox"><span class="box"></span><span class="txt">Stockwerk wählen → man landet dort; Exit schließt nur das Menü</span></label>
+<label class="item" data-id="18rjt5l"><input type="checkbox"><span class="box"></span><span class="txt"><code>/aufzug name Dach</code> am Stockwerk → Menü zeigt „Dach“</span></label>
+<label class="item" data-id="1xsyry9"><input type="checkbox"><span class="box"></span><span class="txt">Nicht gekoppelter Jumppoint springt weiter direkt, ohne Menü</span></label>
+<label class="item" data-id="uk3shz"><input type="checkbox"><span class="box"></span><span class="txt">L an einem Stockwerk schließt nur dieses Stockwerk ab; im Menü „– abgeschlossen“, nicht wählbar; dort E → „Der Aufzug ist hier abgeschlossen!“</span></label>
+<label class="item" data-id="9kyos9"><input type="checkbox"><span class="box"></span><span class="txt"><code>/aufzug loesen &lt;ID&gt;</code> → Jumppoint springt wieder direkt; <code>/aufzug liste</code> zeigt alle Aufzüge</span></label>
+<label class="item" data-id="1vyne8f"><input type="checkbox"><span class="box"></span><span class="txt">Doppeltür (zwei Flügel nebeneinander): L schließt beide gemeinsam auf/ab; Aufbrechen öffnet beide</span></label>
+<label class="item" data-id="1b0a8ho"><input type="checkbox"><span class="box"></span><span class="txt">Tür und Jumppoint aufschließen (auch eine aufgebrochene Tür), Server neu starten → weiterhin offen</span></label>
+<label class="item" data-id="za7er4"><input type="checkbox"><span class="box"></span><span class="txt">SAMD-Tür/Jumppoint: SAPD, FIB, GOV, Army können mit L auf-/abschließen; Zivilist nicht</span></label>
+<label class="item" data-id="sbslfc"><input type="checkbox"><span class="box"></span><span class="txt">SAPD: FIB, Army, GOV ja · Army: GOV, FIB ja, SAPD nein · GOV: FIB ja · FIB-Türen: FIB, GOV</span></label>
+<label class="item" data-id="orgup5"><input type="checkbox"><span class="box"></span><span class="txt">Türlog (/tuerlog) zeigt Aufzug-Schließungen der eigenen Fraktion</span></label>
+</div>
+</details>
+<details class="sec" open data-sec="107"><summary><span class="st">Bereits ingame getestet</span><span class="cnt"></span><span class="bar"><i></i></span></summary>
 <div class="group">
 <label class="item fixed" data-id="1rv2g2l"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; <code>/voicediag</code>: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)</span></label>
 <label class="item fixed" data-id="t2acbu"><input type="checkbox" checked disabled><span class="box"></span><span class="txt">Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)</span></label>

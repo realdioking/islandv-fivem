@@ -27,3 +27,20 @@ export const isBadFraction = (fractionId: number): boolean => fractionId >= BAD_
 
 export const isGang =(fractionId: number): boolean => fractionId >= 11 && fractionId <= 40;
 export const isWeaponGang = (fractionId: number): boolean => fractionId >= 31 && fractionId <= 40;
+
+/**
+ * LOCKACCESS 19.12.2026 (Betreiber: „für MD türen und jumppoints sollen PD, FIB, GOV und Army zugriff haben, für PD soll
+ * FIB, Army und Gov zugriff haben, für army soll GOV und FIB zugriff haben und FIB soll für alle staatsfrak zugriff
+ * haben also zum auf und abschließen“): Wer neben der eigenen Fraktion Türen/Jumppoints einer Fraktion auf- und
+ * abschließen darf. FIB steht bei jeder Staatsfraktion und SAMD drin. FIB-Türen: wie bisher FIB + GOV.
+ */
+export const LOCK_ACCESS: Readonly<Record<number, readonly number[]>> = {
+  [Fraction.SAMD]: [Fraction.SAPD, Fraction.FIB, Fraction.DOJ, Fraction.ARMY],
+  [Fraction.SAPD]: [Fraction.FIB, Fraction.ARMY, Fraction.DOJ],
+  [Fraction.ARMY]: [Fraction.DOJ, Fraction.FIB],
+  [Fraction.DOJ]: [Fraction.FIB],
+  [Fraction.FIB]: [Fraction.DOJ],
+};
+/** Darf ein Mitglied von `memberFraction` Schlösser von `ownerFraction` (Tür/Jumppoint) bedienen? */
+export const mayUseFractionLock = (ownerFraction: number, memberFraction: number): boolean =>
+  ownerFraction > 0 && memberFraction > 0 && (ownerFraction === memberFraction || (LOCK_ACCESS[ownerFraction] ?? []).includes(memberFraction));

@@ -57,6 +57,7 @@ let o: Ch; // Spieler 2, charId 200
 let D: typeof import('../src/server/world/doors');
 let P: typeof import('../src/server/world/places');
 let H: typeof import('../src/server/housing/houses');
+let E: typeof import('../src/server/world/elevator');
 let rdb: () => Queryable;
 let pressE: typeof import('../src/server/keypress/press-e').pressE;
 let pressL: typeof import('../src/server/keypress/press-l').pressL;
@@ -94,6 +95,8 @@ beforeAll(async () => {
   (await import('../src/server/inventory')).registerInventory();
   D.registerDoors();
   P.registerPlaces();
+  E = await import('../src/server/world/elevator');
+  E.registerElevators();
   const chars = await import('../src/server/character/character');
   const { players } = await import('../src/server/core/player');
   const mk = (src: number, first: string): Ch => {
@@ -262,6 +265,104 @@ describe('Jumppoints', () => {
   it('Laden (für die SQL-Prüfung), Objekt-Hash als 32 Bit', async () => {
     await P.loadPlaces(rdb(), false);
     expect(P.toHash(4294967295)).toBe(-1);
+  });
+});
+
+describe('LOCKACCESS / DOUBLEDOOR / DOORSTATE (19.12.2026)', () => {
+  it('Staatsfraktionen: Zugriff laut Betreiber-Matrix', async () => {
+    const { mayUseFractionLock } = await import('../src/shared/fractions');
+    const may = (owner: number, member: number) => mayUseFractionLock(owner, member);
+    // SAMD-Türen: PD, FIB, GOV, Army
+    expect([2, 3, 6, 7, 1, 4, 12].map((m) => may(1, m))).toEqual([true, true, true, true, true, false, false]);
+    // SAPD: FIB, Army, GOV
+    expect([3, 7, 6, 1].map((m) => may(2, m))).toEqual([true, true, true, false]);
+    // Army: GOV, FIB
+    expect([6, 3, 2, 1].map((m) => may(7, m))).toEqual([true, true, false, false]);
+    // FIB darf bei allen Staatsfraktionen; FIB-Türen wie bisher FIB + GOV
+    expect([1, 2, 6, 7].map((o) => may(o, 3))).toEqual([true, true, true, true]);
+    expect([2, 7, 6].map((m) => may(3, m))).toEqual([false, false, true]);
+    expect(may(0, 2)).toBe(false);
+    const d = (over: Row) => D.newDoor(doorRow(over));
+    a.fractionId = 7;
+    expect(D.canInteract(a, a.player, d({ fraction_id: 2 }))).toBe(true);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 1 }))).toBe(true);
+    expect(D.canInteract(a, a.player, d({ fraction_id: 3 }))).toBe(false);
+  });
+  it('Doppeltür: beide Flügel gemeinsam (auch Flügel ohne Fraktion), nie die Tür einer fremden Fraktion', async () => {
+    D.setDoors([D.newDoor(doorRow({ fraction_id: 2 })), D.newDoor(doorRow({ id: 2, x: 11.5, fraction_id: 0 })), D.newDoor(doorRow({ id: 3, x: 14, fraction_id: 0 })), D.newDoor(doorRow({ id: 4, y: 11, fraction_id: 5 }))]);
+    a.fractionId = 2;
+    await pressL(a.player, a);
+    expect([1, 2, 3, 4].map((i) => D.doorById(i)!.locked)).toEqual([false, false, true, true]);
+  });
+  it('Aufbrechen öffnet beide Flügel und speichert den Zustand (bleibt über Neustart)', async () => {
+    D.setDoors([D.newDoor(doorRow({ itemID: 66 })), D.newDoor(doorRow({ id: 2, x: 12 }))]);
+    a.inv.addItem(66, 1);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 66);
+    expect([1, 2].map((i) => D.doorById(i)!.locked)).toEqual([false, false]);
+    await new Promise((r) => realTimeout(r, 0));
+    expect(sqls('UPDATE `doors`').map((e) => e.params)).toEqual([[0, 1], [0, 2]]);
+  });
+});
+
+describe('ELEVATOR: gekoppelte Jumppoints', () => {
+  // Lobby (z 10) ↔ Dach (z 50) und Lobby ↔ Keller (z 0): drei Stockwerke
+  const jp = (over: Row) => P.newJumpPoint({ id: 1, x: 100, y: 100, z: 10, xx: 100, yy: 100, zz: 50, fractionID: 2, locked: 0, reset_locked_on_start: 1, elevator: 4, floor_a: '', floor_b: '', ...over });
+  beforeEach(() => {
+    P.setPlaces([jp({}), jp({ id: 2, x: 101, xx: 100, yy: 100, zz: 0, floor_b: 'Tiefgarage' }), P.newJumpPoint({ id: 3, x: 300, y: 300, z: 10, xx: 400, yy: 400, zz: 10, fractionID: 2, locked: 0, reset_locked_on_start: 1, elevator: null })]);
+  });
+  it('Stockwerke werden zusammengefasst, sortiert und benannt', () => {
+    expect(E.elevatorFloors(4).map((f) => f.name)).toEqual(['Tiefgarage', 'Ebene 2', 'Ebene 3']);
+    expect(P.isCoupled(P.jumpPointList()[2]!)).toBe(false);
+  });
+  it('E öffnet das Stockwerk-Menü (oben zuerst), Auswahl springt', async () => {
+    coords.set(1, [100, 100, 10]);
+    await pressE(a.player, a);
+    const menu = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as { options: { title: string; function: string }[] };
+    expect(menu.options.map((o) => o.title)).toEqual(['Exit', 'Ebene 3', 'Ebene 2 (hier)', 'Tiefgarage']);
+    expect(menu.options[3]!.function).toBe('elevator_floor_1');
+    expect(E.chooseFloor(a.player, a, 1)).toBe('');
+    expect(coords.get(1)).toEqual([100, 100, 0]);
+    // Angebot verbraucht: zweite Auswahl ohne Menü tut nichts
+    expect(E.chooseFloor(a.player, a, 0)).toBeNull();
+  });
+  it('einzelner Jumppoint springt ohne Menü direkt', async () => {
+    coords.set(1, [300, 300, 10]);
+    await pressE(a.player, a);
+    expect(coords.get(1)).toEqual([400, 400, 10]);
+    expect(to(1, 'window_show')).toHaveLength(0);
+  });
+  it('L am Dach schließt nur das Dach; abgeschlossen = nicht wählbar; fremde Fraktion darf nicht', async () => {
+    coords.set(1, [100, 100, 50]);
+    a.fractionId = 12;
+    await pressL(a.player, a);
+    expect(P.jumpPointList()[0]!.locked).toBe(false);
+    a.fractionId = 7; // Army darf SAPD-Schlösser
+    await pressL(a.player, a);
+    expect(P.jumpPointList().map((j) => j.locked)).toEqual([true, false, false]);
+    expect(sqls('UPDATE `jumppoint`')[0]!.params).toEqual([1, 1]);
+    await pressE(a.player, a);
+    expect(notes(1).at(-1)).toBe('Der Aufzug ist hier abgeschlossen!');
+    coords.set(1, [100, 100, 0]);
+    await pressE(a.player, a);
+    const menu = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as { options: { title: string; function: string }[] };
+    expect(menu.options[1]).toMatchObject({ title: 'Ebene 3 – abgeschlossen', function: 'nativeUI_close' });
+  });
+  it('Auswahl wird erneut geprüft: inzwischen abgeschlossen oder weggegangen', async () => {
+    coords.set(1, [100, 100, 10]);
+    await pressE(a.player, a);
+    P.jumpPointList()[1]!.locked = true;
+    expect(E.chooseFloor(a.player, a, 1)).toBe('Dieses Stockwerk ist abgeschlossen.');
+    P.jumpPointList()[1]!.locked = false;
+    await pressE(a.player, a);
+    coords.set(1, [120, 100, 10]);
+    expect(E.chooseFloor(a.player, a, 0)).toBe('Du stehst nicht mehr am Aufzug.');
+  });
+  it('koppeln: neuer Aufzug bzw. Zusammenlegen mit bestehendem', async () => {
+    const r = await E.couple([3, 1]);
+    expect(r).toEqual({ elevator: 4 });
+    expect(P.jumpPointList().map((j) => j.elevator)).toEqual([4, 4, 4]);
+    expect(await E.couple([3])).toHaveProperty('error');
   });
 });
 

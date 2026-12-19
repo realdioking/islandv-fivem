@@ -11,6 +11,7 @@ import { onPressE } from '../keypress/press-e';
 import { onPressL, PressLOrder } from '../keypress/press-l';
 import { dbNum as n } from '../core/db-values';
 import { logDoorAccess } from './door-access-log';
+import { mayUseFractionLock } from '../../shared/fractions';
 
 /**
  * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
@@ -38,6 +39,12 @@ export interface JumpPoint {
   fractionId: number;
   locked: boolean;
   resetLockedOnStart: boolean;
+  /** ELEVATOR 19.12.2026: Aufzugsnummer (gleich = gekoppelt), null = einzeln */
+  elevator: number | null;
+  /** Stockwerknamen der Enden A/B ('' = automatisch) */
+  floorA: string;
+  floorB: string;
+  description: string;
 }
 export interface IplJumpPoint {
   a: Vec3;
@@ -68,8 +75,24 @@ export function setPlaces(j: JumpPoint[], i: IplJumpPoint[] = [], p: WorldPed[] 
 }
 
 export function newJumpPoint(r: Row): JumpPoint {
-  return { id: n(r.id), a: v3(r.x, r.y, r.z), b: v3(r.xx, r.yy, r.zz), fractionId: n(r.fractionID), locked: Boolean(n(r.locked)), resetLockedOnStart: Boolean(n(r.reset_locked_on_start, 1)) };
+  return {
+    id: n(r.id),
+    a: v3(r.x, r.y, r.z),
+    b: v3(r.xx, r.yy, r.zz),
+    fractionId: n(r.fractionID),
+    locked: Boolean(n(r.locked)),
+    resetLockedOnStart: Boolean(n(r.reset_locked_on_start, 1)),
+    elevator: r.elevator === null || r.elevator === undefined ? null : n(r.elevator),
+    floorA: String(r.floor_a ?? ''),
+    floorB: String(r.floor_b ?? ''),
+    description: String(r.description ?? ''),
+  };
 }
+
+/** ELEVATOR 19.12.2026: Ist der Jumppoint mit mindestens einem anderen gekoppelt? Dann übernimmt world/elevator.ts. */
+export const isCoupled = (j: JumpPoint): boolean => j.elevator !== null && jumpPoints.some((o) => o !== j && o.elevator === j.elevator);
+/** LOCKACCESS 19.12.2026: Darf der Charakter diesen Jumppoint auf-/abschließen? (BUG-68: nie fremde Gangs) */
+export const mayLockJump = (c: Character, j: JumpPoint): boolean => j.fractionId !== -1 && mayUseFractionLock(j.fractionId, c.fractionId);
 
 /** Map-Objekt-Hash aus bigint (Bestand: uint) als vorzeichenbehaftete 32-Bit-Zahl */
 export const toHash = (v: number) => v | 0;
@@ -108,6 +131,7 @@ export async function reloadPeds(q: Queryable): Promise<void> {
 /* ---------- E ---------- */
 function pressEJump(p: IvPlayer, c: Character): boolean {
   for (const j of jumpPoints) {
+    if (isCoupled(j)) continue; // Aufzug: Stockwerk-Menü in elevator.ts
     const atA = p.distanceTo(j.a) <= JUMP_RANGE;
     if (!atA && p.distanceTo(j.b) > JUMP_RANGE) continue;
     if (j.locked) {
@@ -147,7 +171,7 @@ function pressEIpl(p: IvPlayer, c: Character): boolean {
 export async function pressLJump(p: IvPlayer, c: Character): Promise<boolean> {
   if (c.fractionId < 1) return false;
   for (const j of jumpPoints) {
-    if (j.fractionId === -1 || j.fractionId !== c.fractionId) continue; // BUG-68
+    if (isCoupled(j) || !mayLockJump(c, j)) continue; // BUG-68, LOCKACCESS; Aufzüge schließt elevator.ts
     if (p.distanceTo(j.a) > JUMP_LOCK_RANGE && p.distanceTo(j.b) > JUMP_LOCK_RANGE) continue;
     j.locked = !j.locked;
     notify(p, 'yellow', 'Tür', j.locked ? 'Die Tür wurde abgeschlossen!' : 'Die Tür wurde aufgeschlossen!');

@@ -1390,6 +1390,21 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ab welcher Entfernung ist das Wrack sichtbar (Modell-Sichtweite laut Daten nur ca. 100 m)?
 - [ ] Jeder MAZ-Ort hat genug freie Fläche (kein Wrack in Häusern, Bäumen, Straßen)
 
+## 106. Aufzüge, Doppeltüren, Türzustand, Staatszugriff (19.12.2026)
+
+- [ ] `/aufzug nah` an einem Gebäude zeigt die Jumppoint-IDs in der Nähe
+- [ ] `/aufzug koppeln <ID> <ID>` → E an einem Ende öffnet das NativeUI „Aufzug“ mit allen Stockwerken (oben zuerst, aktuelles „(hier)“)
+- [ ] Stockwerk wählen → man landet dort; Exit schließt nur das Menü
+- [ ] `/aufzug name Dach` am Stockwerk → Menü zeigt „Dach“
+- [ ] Nicht gekoppelter Jumppoint springt weiter direkt, ohne Menü
+- [ ] L an einem Stockwerk schließt nur dieses Stockwerk ab; im Menü „– abgeschlossen“, nicht wählbar; dort E → „Der Aufzug ist hier abgeschlossen!“
+- [ ] `/aufzug loesen <ID>` → Jumppoint springt wieder direkt; `/aufzug liste` zeigt alle Aufzüge
+- [ ] Doppeltür (zwei Flügel nebeneinander): L schließt beide gemeinsam auf/ab; Aufbrechen öffnet beide
+- [ ] Tür und Jumppoint aufschließen (auch eine aufgebrochene Tür), Server neu starten → weiterhin offen
+- [ ] SAMD-Tür/Jumppoint: SAPD, FIB, GOV, Army können mit L auf-/abschließen; Zivilist nicht
+- [ ] SAPD: FIB, Army, GOV ja · Army: GOV, FIB ja, SAPD nein · GOV: FIB ja · FIB-Türen: FIB, GOV
+- [ ] Türlog (/tuerlog) zeigt Aufzug-Schließungen der eigenen Fraktion
+
 ## Bereits ingame getestet
 - [x] Telefon und Funk übertragen Sprache (15.12.2026, nach pma-voice Patch 11; `/voicediag`: Soll = pma, Brücke event=0 bag=13 – nur der GlobalState-Weg kommt an)
 - [x] Login, Charakterauswahl, Spawn; Charakter-Erstellung (Mann und Frau: passende Kleidung/Frisuren)

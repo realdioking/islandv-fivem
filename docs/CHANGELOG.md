@@ -1,5 +1,13 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Aufzüge, Doppeltüren, Türzustand, Staatszugriff
+
+- Neu: Aufzüge – gekoppelte Jumppoints öffnen mit E ein Menü mit allen Stockwerken. Einzelne Jumppoints springen weiter direkt. Team-Befehl /aufzug (nah, koppeln, loesen, name, liste).
+- Neu: Abschließen je Stockwerk mit L; abgeschlossene Stockwerke sind im Menü nicht wählbar.
+- Neu: Doppeltüren – nebeneinanderliegende Türflügel (bis 3 m, gleiche Fraktion oder Flügel ohne Fraktion) werden immer gemeinsam auf- und abgeschlossen, auch beim Aufbrechen.
+- Geändert: Türen und Jumppoints behalten ihren Zustand über einen Neustart – jetzt auch aufgebrochene, wieder verschlossene und von der Asservatenkammer verschlossene Türen.
+- Geändert: Staatsfraktionen haben gegenseitigen Schlüsselzugriff: SAMD → SAPD, FIB, GOV, Army · SAPD → FIB, Army, GOV · Army → GOV, FIB · GOV → FIB · FIB-Türen wie bisher FIB und GOV. Gilt für Türen und Jumppoints.
+
 ## 18.12.2026 – MAZ: Wrack tiefer, Kiste in der Lücke
 
 - Geändert: Das MAZ-Frachtflugzeug sinkt 2 m tiefer in den Boden, damit auch die Bugräder aufliegen (einstellbar in /settings → Absturz, „MAZ: Wrack tiefer in den Boden setzen“).

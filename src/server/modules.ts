@@ -44,6 +44,7 @@ import { loadStorages, registerStorages } from './housing/storage';
 import { registerBroker } from './housing/broker';
 import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
+import { registerElevators } from './world/elevator';
 import { registerClock } from './world/clock';
 import { registerCityhall } from './world/cityhall';
 import { loadLottery, registerLottery } from './economy/lottery';
@@ -365,6 +366,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'broker', register: () => registerBroker() },
   { name: 'doors', register: () => registerDoors() },
   { name: 'places', register: () => registerPlaces() },
+  // ELEVATOR 19.12.2026: gekoppelte Jumppoints mit Stockwerk-Menü
+  { name: 'elevator', register: () => registerElevators() },
   { name: 'clock', register: () => registerClock() },
   { name: 'cityhall', register: () => registerCityhall() },
   { name: 'lottery', register: () => registerLottery() }, // Staatslotterie (13.12.2026)

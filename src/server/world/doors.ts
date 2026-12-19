@@ -14,7 +14,7 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { can, defineRights } from '../core/rights';
 import { distance3 as dist3 } from '../../shared/math';
 import { dbNum as n } from '../core/db-values';
-import { Fraction, STATE_FRACTIONS } from '../../shared/fractions';
+import { Fraction, mayUseFractionLock, STATE_FRACTIONS } from '../../shared/fractions';
 import { logDoorAccess, registerDoorAccessLog, type DoorAccessAction } from './door-access-log';
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
@@ -35,6 +35,14 @@ const R = defineRights('Türen', {
 const log = createLogger('doors');
 
 const GROUP_RADIUS = 5;
+/**
+ * DOUBLEDOOR 19.12.2026 (Betreiber: „doppel türen (also wenn türen nebeneinander sind) sollen die funktion haben das sie
+ * gemeinsam auf und abgeschlossen werden und nicht einzeln“): Türflügel, die höchstens so weit auseinander liegen
+ * (waagerecht, Höhenunterschied < 2 m), gehören zu einer Doppeltür und wechseln ihren Zustand immer gemeinsam –
+ * beim Auf-/Abschließen, Aufbrechen und Wiederverschließen. Nur Flügel derselben Fraktion bzw. desselben Hauses oder
+ * Flügel ohne Fraktion (0, sonst von niemandem bedienbar) – nie die Tür einer fremden Fraktion, die zufällig daneben liegt.
+ */
+const DOUBLE_DOOR_RADIUS = 3;
 const ITEM_LOCKPICK = 65;
 const ITEM_TORCH = 66;
 const LOCKPICK_RANGE = 1.5;
@@ -112,12 +120,34 @@ export function broadcastDoors(list: Door[]): void {
 async function saveState(d: Door): Promise<void> {
   await db().execute('UPDATE `doors` SET `locked` = ? WHERE `id` = ?', [d.locked ? 1 : 0, d.id]);
 }
+/**
+ * DOORSTATE 19.12.2026 (Betreiber: „wenn doors oder jumppoints offen sind sollen sie nach server restart offen bleiben“):
+ * Jeder Zustandswechsel wird gespeichert – bisher nur L, nicht Aufbrechen, Wiederverschließen und Asservatenkammer.
+ * Beim Start lädt loadDoors den gespeicherten Zustand.
+ */
+function setDoorsLocked(list: readonly Door[], locked: boolean): void {
+  for (const d of list) d.locked = locked;
+  broadcastDoors([...list]);
+  Promise.all(list.map(saveState)).catch((e) => log.error('Türzustand speichern', e));
+}
+
+/** Liegen zwei Türflügel als Doppeltür nebeneinander? Haustüren nur mit Flügeln desselben Hauses. */
+function isLeafPair(a: Door, o: Door): boolean {
+  if (a.id === o.id) return false;
+  if ((a.isHouseDoor || o.isHouseDoor) && (a.houseId !== o.houseId || a.isHouseDoor !== o.isHouseDoor)) return false;
+  if (a.fractionId !== o.fractionId && a.fractionId !== 0 && o.fractionId !== 0) return false;
+  return Math.hypot(a.x - o.x, a.y - o.y) <= DOUBLE_DOOR_RADIUS && Math.abs(a.z - o.z) < 2;
+}
+/** Tür(en) samt den Flügeln ihrer Doppeltüren (ohne Doppelte) */
+export function withDoubleLeaves(list: readonly Door[]): Door[] {
+  const out = new Map(list.map((d) => [d.id, d]));
+  for (const d of list) for (const o of doors.values()) if (isLeafPair(d, o)) out.set(o.id, o);
+  return [...out.values()];
+}
 
 /** Doors.change für alle Türen im Umkreis – nur im Speicher und an die Clients (Asservatenkammer, FRA-03) */
 export function lockDoorsNear(center: Vec3, radius: number): void {
-  const list = [...doors.values()].filter((d) => dist3(pos(d), center) <= radius);
-  for (const d of list) d.locked = true;
-  broadcastDoors(list);
+  setDoorsLocked(withDoubleLeaves([...doors.values()].filter((d) => dist3(pos(d), center) <= radius)), true);
 }
 
 /** Schweißbrenner ohne Tür: Szenario-Trigger (FRA-03, ItemTools-Reihenfolge Labor → Tür → Szenario) */
@@ -137,9 +167,9 @@ export function canInteract(c: Character, p: IvPlayer, d: Door): boolean {
     return h.ownerCharacterId === c.characterId || h.keys.has(c.characterId);
   }
   if (d.fractionId === 99) return c.inv.hasItem(321) && c.fractionId === 12;
-  if (d.fractionId === Fraction.SAPD) return c.fractionId === Fraction.SAPD || c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || admin;
-  if (d.fractionId === Fraction.FIB) return c.fractionId === Fraction.FIB || c.fractionId === Fraction.DOJ || admin;
-  if (d.fractionId !== 0) return c.fractionId === d.fractionId || (admin && c.aduty);
+  // LOCKACCESS 19.12.2026: gegenseitiger Zugriff der Staatsfraktionen und auf SAMD-Türen (shared/fractions.ts LOCK_ACCESS)
+  if (d.fractionId === Fraction.SAPD || d.fractionId === Fraction.FIB) return mayUseFractionLock(d.fractionId, c.fractionId) || admin;
+  if (d.fractionId !== 0) return mayUseFractionLock(d.fractionId, c.fractionId) || (admin && c.aduty);
   return false;
 }
 
@@ -156,7 +186,7 @@ function logDoors(c: Character, list: readonly Door[], action: DoorAccessAction)
 export async function pressLDoors(p: IvPlayer, c: Character): Promise<boolean> {
   for (const d of doors.values()) {
     if (p.distanceTo(pos(d)) > d.distance || !canInteract(c, p, d)) continue;
-    const group = [...doors.values()].filter((o) => dist3(pos(o), pos(d)) <= GROUP_RADIUS && canInteract(c, p, o));
+    const group = withDoubleLeaves([...doors.values()].filter((o) => dist3(pos(o), pos(d)) <= GROUP_RADIUS && canInteract(c, p, o)));
     const state = !d.locked;
     for (const o of group) o.locked = state;
     notify(p, 'yellow', 'Information', `Du hast die Tür ${state ? 'abgeschlossen!' : 'aufgeschlossen!'}`);
@@ -198,13 +228,10 @@ function breakDoor(c: Character, itemId: number, door: Door, consumeChance: numb
     done: () => {
       // Bestand: das Werkzeug geht nur mit der angegebenen Wahrscheinlichkeit kaputt, die Tür öffnet immer
       if (Math.random() < consumeChance) c.inv.takeItem(itemId, 1);
-      door.locked = false;
-      broadcastDoors([door]);
+      const leaves = withDoubleLeaves([door]);
+      setDoorsLocked(leaves, false);
       if (itemId === ITEM_LOCKPICK && dist3(pos(door), RELOCK_DOOR) <= 5) {
-        setTimeout(() => {
-          door.locked = true;
-          broadcastDoors([door]);
-        }, RELOCK_MS());
+        setTimeout(() => setDoorsLocked(leaves, true), RELOCK_MS());
       }
       if (itemId === ITEM_LOCKPICK && SECURITY_FRACTIONS.has(door.fractionId)) {
         for (const o of characters.values()) {

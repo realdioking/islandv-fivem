@@ -6711,6 +6711,89 @@ export const CHECKLIST_DATA: ChecklistData = {
    ]
   },
   {
+   "title": "106. Aufzüge, Doppeltüren, Türzustand, Staatszugriff (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "l297ez",
+       "text": "`/aufzug nah` an einem Gebäude zeigt die Jumppoint-IDs in der Nähe",
+       "done": false,
+       "run": [
+        "/aufzug nah"
+       ]
+      },
+      {
+       "id": "1lwxlma",
+       "text": "`/aufzug koppeln <ID> <ID>` → E an einem Ende öffnet das NativeUI „Aufzug“ mit allen Stockwerken (oben zuerst, aktuelles „(hier)“)",
+       "done": false,
+       "run": [
+        "/aufzug koppeln <ID> <ID>"
+       ]
+      },
+      {
+       "id": "4uqf5q",
+       "text": "Stockwerk wählen → man landet dort; Exit schließt nur das Menü",
+       "done": false
+      },
+      {
+       "id": "18rjt5l",
+       "text": "`/aufzug name Dach` am Stockwerk → Menü zeigt „Dach“",
+       "done": false,
+       "run": [
+        "/aufzug name Dach"
+       ]
+      },
+      {
+       "id": "1xsyry9",
+       "text": "Nicht gekoppelter Jumppoint springt weiter direkt, ohne Menü",
+       "done": false
+      },
+      {
+       "id": "uk3shz",
+       "text": "L an einem Stockwerk schließt nur dieses Stockwerk ab; im Menü „– abgeschlossen“, nicht wählbar; dort E → „Der Aufzug ist hier abgeschlossen!“",
+       "done": false
+      },
+      {
+       "id": "9kyos9",
+       "text": "`/aufzug loesen <ID>` → Jumppoint springt wieder direkt; `/aufzug liste` zeigt alle Aufzüge",
+       "done": false,
+       "run": [
+        "/aufzug loesen <ID>",
+        "/aufzug liste"
+       ]
+      },
+      {
+       "id": "1vyne8f",
+       "text": "Doppeltür (zwei Flügel nebeneinander): L schließt beide gemeinsam auf/ab; Aufbrechen öffnet beide",
+       "done": false
+      },
+      {
+       "id": "1b0a8ho",
+       "text": "Tür und Jumppoint aufschließen (auch eine aufgebrochene Tür), Server neu starten → weiterhin offen",
+       "done": false
+      },
+      {
+       "id": "za7er4",
+       "text": "SAMD-Tür/Jumppoint: SAPD, FIB, GOV, Army können mit L auf-/abschließen; Zivilist nicht",
+       "done": false
+      },
+      {
+       "id": "sbslfc",
+       "text": "SAPD: FIB, Army, GOV ja · Army: GOV, FIB ja, SAPD nein · GOV: FIB ja · FIB-Türen: FIB, GOV",
+       "done": false
+      },
+      {
+       "id": "orgup5",
+       "text": "Türlog (/tuerlog) zeigt Aufzug-Schließungen der eigenen Fraktion",
+       "done": false
+      }
+     ]
+    }
+   ]
+  },
+  {
    "title": "Bereits ingame getestet",
    "groups": [
     {
