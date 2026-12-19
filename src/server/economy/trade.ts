@@ -18,6 +18,7 @@ import { ITEM_RADIO, itemLeftPocket, radioOffIfLast } from '../inventory/item-ef
 import { clearReservation, setReservation } from '../inventory/reservations';
 import { bagLeaveBlocked } from '../inventory/slots';
 import { refreshInventory } from '../inventory/view';
+import { officerItemBlocked } from '../weapons/officer-items';
 import { ITEM_AMMO_EVIDENCE } from '../inventory/view';
 
 /**
@@ -109,6 +110,7 @@ export function itemTradable(c: Character, itemId: number): string | null {
   if (!itemDef(itemId)) return 'Unbekannter Gegenstand.';
   if (itemId === ITEM_NOT_MOVABLE) return 'Dieser Gegenstand kann nicht getauscht werden.';
   if (itemId === ITEM_POLICE_ONLY && c.fractionId !== Fraction.FIB) return 'Dieser Gegenstand kann nicht getauscht werden.';
+  if (officerItemBlocked(c, itemId)) return 'Beamtenausrüstung ist nur für SAPD, FIB, GOV und Army zugänglich.';
   return null;
 }
 
@@ -165,6 +167,10 @@ export function planTrade(t: Trade): TradePlan {
   if (errA) return { ok: false, error: errA };
   const errB = removeGiven(simB, b, b.c.fullName);
   if (errB) return { ok: false, error: errB };
+  // WAFFEN2 19.12.2026: Beamten-Items nur an Staatsfraktionen
+  for (const [to, from] of [[a, b], [b, a]] as const) {
+    for (const [id, n] of from.items) if (n > 0 && officerItemBlocked(to.c, id)) return { ok: false, error: `${to.c.fullName} darf keine Beamtenausrüstung annehmen.` };
+  }
   const toA = placeIncoming(simA, b.items, a.c.fullName);
   if (typeof toA === 'string') return { ok: false, error: toA };
   const toB = placeIncoming(simB, a.items, b.c.fullName);

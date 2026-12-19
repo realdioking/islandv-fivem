@@ -9,6 +9,10 @@ import { parseIntValue } from '../inventory/use/food';
 import { registerItemType } from '../inventory/use/registry';
 import { WEAPON_NAMES } from './hashes';
 import { defineSetting } from '../core/server-settings';
+import { canUseOfficerItems, isOfficerItem } from './officer-items';
+
+/** WAFFEN2: Werkzeug-Waffen ohne Munitions-Item kommen voll befüllt (GTA-Vorrat) */
+const TOOL_FILL: Readonly<Record<string, number>> = { Petrolcan: 4500, Fireextinguisher: 2000 };
 
 /** Waffen (Typ 3, ItemWeapon.cs) und Munition (Typ 4, ItemAmmunation.cs). */
 /** 13.12.2026 (Betreiberwunsch): Mindest-Visum zum Ausrüsten von Waffen live über /settings */
@@ -21,14 +25,13 @@ function weaponOf(item: ItemDef): string | null {
   return KNOWN.has(name) ? name : null;
 }
 
-const isOfficerItem = (item: ItemDef) => item.name.includes('Beamten');
 const alive = (c: Character) => !c.dead || c.player.health > 0; // Bestand: „!dead || Health > 0“
 
 export function useWeaponItem(c: Character, item: ItemDef): void {
   const p = c.player;
   if (!canStartUse(c) || !c.inv.hasItem(item.itemID)) return;
-  if (isOfficerItem(item) && !c.duty) {
-    notify(p, 'red', 'Inventar', 'Diesen Gegenstand dürfen nur Beamte im Dienst benutzen!');
+  if (isOfficerItem(item.itemID) && !canUseOfficerItems(c)) {
+    notify(p, 'red', 'Inventar', 'Diese Waffe dürfen nur SAPD, FIB, GOV und Army im Dienst benutzen!');
     return;
   }
   const weapon = weaponOf(item);
@@ -70,15 +73,15 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
   logItemUse(c.characterId, item.itemID);
   if (!alive(c)) return;
   if (!c.inv.consumeOne(item.itemID)) return;
-  c.weapons.giveGun(weapon, 0, false);
+  c.weapons.giveGun(weapon, TOOL_FILL[weapon] ?? 0, false);
   notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
 }
 
 export function useAmmoItem(c: Character, item: ItemDef): void {
   const p = c.player;
   if (!canStartUse(c) || !c.inv.hasItem(item.itemID)) return;
-  if (isOfficerItem(item) && !c.duty) {
-    notify(p, 'red', 'Inventar', 'Diese Munition dürfen nur Beamte im Dienst benutzen!');
+  if (isOfficerItem(item.itemID) && !canUseOfficerItems(c)) {
+    notify(p, 'red', 'Inventar', 'Diese Munition dürfen nur SAPD, FIB, GOV und Army im Dienst benutzen!');
     return;
   }
   const weapon = weaponOf(item);

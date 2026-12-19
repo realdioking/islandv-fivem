@@ -1,5 +1,16 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Alle Waffen als Items, Beamtenwaffen mit Siegel
+
+- Neu: Alle GTA-Waffen gibt es jetzt als Item, auch Pistol MK2, SNS, AP Pistol, Sawed-Off, Heavy Sniper, MG, Combat MG MK2, Marksman Rifle MK2, Rauchgranate, Feuerlöscher und viele mehr. Ausgenommen sind Werfer und Raketen, Ray-/Alien-Waffen und Sprengstoff.
+- Neu: Jede Waffe und jede Munition gibt es zusätzlich als Beamtenversion („Beamten …“).
+- Neu: Beamten-Items zeigen im Inventar ein kleines Beamtensiegel unten rechts (beide Designs).
+- Neu: 37 neue Waffen-Icons im Stil der vorhandenen.
+- Geändert: Beamtenwaffen und -munition benutzen nur noch SAPD, FIB, GOV und Army im Dienst (bisher jeder im Dienst).
+- Geändert: Andere Spieler kommen an Beamten-Items nicht mehr heran: kein Aufnehmen aus Kofferraum, Boden oder Lager, kein Tausch.
+- Neu: Alle Waffen lassen sich zerlegen; die Munition kommt als Packungen zurück.
+- Behoben: Einige Beamtenwaffen (z. B. Military Rifle, Combat MG) hatten ein falsches Bild.
+
 ## 19.12.2026 – Blaulicht und Sirene auf E
 
 - Neu: Als Fahrer eines Einsatzfahrzeugs schaltet kurzes Tippen auf E der Reihe nach: Blaulicht + Sirene → nur Blaulicht → aus. E gedrückt halten hupt weiter.

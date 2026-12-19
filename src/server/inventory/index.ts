@@ -21,6 +21,7 @@ import { registerLootContainer } from './loot-sources';
 import { pingTooHigh } from '../core/ping';
 import { Fraction } from '../../shared/fractions';
 import { isAllowedSelf } from '../core/self-target';
+import { officerItemBlocked } from '../weapons/officer-items';
 
 /**
  * ECO-03 Inventar – Events aus RemoteEvent/Inventory/InventoryEvent.cs und RemoteEvent/Keypress/PressIEvent.cs.
@@ -74,6 +75,11 @@ function pickupAnimation(c: Character, ignoreItemUse = false): void {
 export function moveItem(p: IvPlayer, c: Character, oldInv: number, newInv: number, itemId: number, amount: number, typeId: number): boolean {
   if (itemId === ITEM_NOT_MOVABLE || amount <= 0) return false;
   if (itemId === ITEM_POLICE_ONLY && c.fractionId !== Fraction.FIB) return false;
+  // WAFFEN2 19.12.2026: Beamtenwaffen/-munition sind für Spieler außerhalb der Staatsfraktionen nicht zugänglich
+  if (officerItemBlocked(c, itemId)) {
+    notify(p, 'red', 'Inventar', 'Beamtenausrüstung ist nur für SAPD, FIB, GOV und Army zugänglich!');
+    return false;
+  }
   if (c.itemUse) return false;
   // ECO2 14.12.2026: für einen laufenden Tausch reservierte Stück bleiben in der Tasche
   if (oldInv === Inv.Pocket && reservationBlocks(c, itemId, amount)) {

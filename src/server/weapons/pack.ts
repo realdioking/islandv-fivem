@@ -1,4 +1,5 @@
 import type { Character } from '../character/character';
+import { civilAmmoId, civilItemId, officerAmmoId, officerItemId, WEAPON_CATALOG, type CatalogWeapon } from '../../shared/weapon-catalog';
 
 /**
  * inventory_packgun: Waffe → Item, Munition → Magazine (Item, Schuss je Magazin).
@@ -73,9 +74,22 @@ export const PACK_STATE: Readonly<Record<string, PackEntry>> = {
   Flashlight: m(357),
 };
 
+/**
+ * WAFFEN2 19.12.2026: alle Waffen des Katalogs (shared/weapon-catalog.ts) lassen sich zerlegen – Einträge oben gehen vor
+ * (gleiche IDs), sonst Zivil-/Beamtenversion aus dem Katalog; Wurfwaffen kommen als Anzahl Items zurück.
+ */
+function fromCatalog(w: CatalogWeapon, officer: boolean): PackEntry {
+  const item = officer ? officerItemId(w) : civilItemId(w);
+  if (w.cat === 'throw') return { item, ammoAsItems: true };
+  const ammo = officer ? officerAmmoId(w) : civilAmmoId(w);
+  return ammo !== null ? m(item, ammo, w.mag) : m(item);
+}
+const CATALOG_CIVIL = new Map(WEAPON_CATALOG.map((w) => [w.name, fromCatalog(w, false)]));
+const CATALOG_STATE = new Map(WEAPON_CATALOG.map((w) => [w.name, fromCatalog(w, true)]));
+
 export function packEntry(c: Character, weapon: string): PackEntry | undefined {
-  const civil = PACK_CIVIL[weapon];
-  const state = PACK_STATE[weapon];
+  const civil = PACK_CIVIL[weapon] ?? CATALOG_CIVIL.get(weapon);
+  const state = PACK_STATE[weapon] ?? CATALOG_STATE.get(weapon);
   const onDuty = c.duty || c.specialduty;
   const e = onDuty ? (state ?? civil) : (civil ?? state);
   if (e?.onlyWithoutFraction && c.fractionId !== 0) return undefined;

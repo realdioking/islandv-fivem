@@ -1518,3 +1518,17 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Mitspieler hört bei „nur Blaulicht“ keine Sirene
 - [ ] Normales Auto: E verhält sich wie bisher
 - [ ] Q und ALT tun nichts mehr (onx-evp-b-lightbars entfernt)
+## 116. Alle Waffen als Items, Beamtenwaffen mit Siegel (19.12.2026)
+
+- [ ] Server startet mit V130 ohne Fehler; Log nennt die ergänzten Waffen-/Munitions-Items
+- [ ] Neue Waffe (z. B. Pistol MK2, Heavy Sniper, Sawed-Off) per Item ausrüsten → Waffe in der Hand
+- [ ] Passende Munition laden → Schuss kommen dazu
+- [ ] Neue Waffe zerlegen → Waffen-Item + Munitionspackungen zurück
+- [ ] Feuerlöscher/Benzinkanister ausrüsten → voll befüllt
+- [ ] Rauchgranate/Leuchtfackel benutzen → 1 Stück in der Hand
+- [ ] Beamtenwaffe als SAPD/FIB/GOV/Army im Dienst ausrüsten → geht
+- [ ] Beamtenwaffe außer Dienst oder als Medic im Dienst → „nur SAPD, FIB, GOV und Army im Dienst“
+- [ ] Zivilist: Beamtenwaffe aus Kofferraum/Boden/Lager nehmen → gesperrt mit Meldung
+- [ ] Tausch: Beamten-Item an einen Zivilisten anbieten → gesperrt
+- [ ] Inventar: Beamten-Items zeigen ein kleines Siegel unten rechts, Menge rückt daneben (beide Designs)
+- [ ] Neue Icons wirken im Spiel stimmig

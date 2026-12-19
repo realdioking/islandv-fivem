@@ -18,6 +18,8 @@
                 <span v-if="cell.quick" class="slot_key">{{ cell.key }}</span>
                 <img v-if="cell.item" class="slot_img" :src="iconPath(cell.item.image, cell.stack.itemId)" draggable="false" @error="iconError">
                 <span v-else-if="cell.stack" class="slot_unknown">?</span>
+                <!-- WAFFEN2 19.12.2026: Beamtensiegel auf Beamtenwaffen/-munition (unabhängig von der Icon-Quelle) -->
+                <img v-if="cell.item && isOfficer(cell.item)" class="item_seal" src="icons/officer-seal.svg" title="Beamtenausrüstung" draggable="false">
                 <span v-if="cell.stack && cell.stack.amount > 1" class="slot_amount">{{ cell.stack.amount }}</span>
             </div>
         </div>
@@ -25,7 +27,7 @@
 </template>
 
 <script>
-    import { itemIconPath } from './item-icon.js'
+    import { isOfficerItem, itemIconPath } from './item-icon.js'
     /** Tastenbeschriftung der Schnelltasten-Slots (HOTROW 17.12.2026: Slot 5 = „.“, 6 = „,“, 7 = „-“ – Reihe 2) */
     export const QUICK_KEYS = ['.', ',', '-']
 
@@ -94,6 +96,9 @@
         methods: {
             iconPath: function (img, id) {
                 return itemIconPath(img, id)
+            },
+            isOfficer: function (item) {
+                return isOfficerItem(item)
             },
             /** Fehlt die SVG, das PNG-Original zeigen; fehlt auch das, ein leeres Feld statt eines kaputten Bildes */
             iconError: function (e) {

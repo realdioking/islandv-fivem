@@ -472,7 +472,20 @@ describe('Waffen- und Munitions-Items', () => {
   it('Beamten-Waffe nur im Dienst', async () => {
     a.inv.addItem(90, 1);
     await fire(1, 'inventory_useItem', 90);
-    expect(notes(1).at(-1)!.text).toBe('Diesen Gegenstand dürfen nur Beamte im Dienst benutzen!');
+    expect(notes(1).at(-1)!.text).toBe('Diese Waffe dürfen nur SAPD, FIB, GOV und Army im Dienst benutzen!');
+  });
+
+  // WAFFEN2 19.12.2026: Dienst allein reicht nicht – nur Staatsfraktionen (2, 3, 6, 7)
+  it('Beamten-Waffe: Dienst ohne Staatsfraktion gesperrt, SAPD im Dienst erlaubt', async () => {
+    a.level = 3;
+    a.inv.addItem(90, 1);
+    a.fractionId = 1;
+    a.duty = true;
+    await fire(1, 'inventory_useItem', 90);
+    expect([a.weapons.has('Pistol'), notes(1).at(-1)!.text]).toEqual([false, 'Diese Waffe dürfen nur SAPD, FIB, GOV und Army im Dienst benutzen!']);
+    a.fractionId = 2;
+    await fire(1, 'inventory_useItem', 90);
+    expect(a.weapons.has('Pistol')).toBe(true);
   });
 
   it('Molotov: nach 5 s value_three Stück, bei vorhandener Waffe dazu', async () => {

@@ -7330,6 +7330,76 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "116. Alle Waffen als Items, Beamtenwaffen mit Siegel (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "13ranus",
+       "text": "Server startet mit V130 ohne Fehler; Log nennt die ergänzten Waffen-/Munitions-Items",
+       "done": false
+      },
+      {
+       "id": "m6x2q4",
+       "text": "Neue Waffe (z. B. Pistol MK2, Heavy Sniper, Sawed-Off) per Item ausrüsten → Waffe in der Hand",
+       "done": false
+      },
+      {
+       "id": "1xqjhcr",
+       "text": "Passende Munition laden → Schuss kommen dazu",
+       "done": false
+      },
+      {
+       "id": "6epq06",
+       "text": "Neue Waffe zerlegen → Waffen-Item + Munitionspackungen zurück",
+       "done": false
+      },
+      {
+       "id": "mlyyiu",
+       "text": "Feuerlöscher/Benzinkanister ausrüsten → voll befüllt",
+       "done": false
+      },
+      {
+       "id": "ik1u4w",
+       "text": "Rauchgranate/Leuchtfackel benutzen → 1 Stück in der Hand",
+       "done": false
+      },
+      {
+       "id": "1mswf5p",
+       "text": "Beamtenwaffe als SAPD/FIB/GOV/Army im Dienst ausrüsten → geht",
+       "done": false
+      },
+      {
+       "id": "txksqd",
+       "text": "Beamtenwaffe außer Dienst oder als Medic im Dienst → „nur SAPD, FIB, GOV und Army im Dienst“",
+       "done": false
+      },
+      {
+       "id": "1mjh1a7",
+       "text": "Zivilist: Beamtenwaffe aus Kofferraum/Boden/Lager nehmen → gesperrt mit Meldung",
+       "done": false
+      },
+      {
+       "id": "1fa58ie",
+       "text": "Tausch: Beamten-Item an einen Zivilisten anbieten → gesperrt",
+       "done": false
+      },
+      {
+       "id": "4939d8",
+       "text": "Inventar: Beamten-Items zeigen ein kleines Siegel unten rechts, Menge rückt daneben (beide Designs)",
+       "done": false
+      },
+      {
+       "id": "16nn705",
+       "text": "Neue Icons wirken im Spiel stimmig",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

@@ -132,3 +132,8 @@ export function resolveItemIcon(image, itemId) {
 export function itemIconPath(image, itemId) {
     return BASE + (resolveItemIcon(image, itemId) || 'blank.svg')
 }
+
+/** WAFFEN2 19.12.2026: Beamtenwaffen/-munition (Name „Beamten …“, Typ Waffe/Munition) bekommen das Beamtensiegel */
+export function isOfficerItem(item) {
+    return !!item && typeof item.name === 'string' && item.name.indexOf('Beamten') === 0
+}
