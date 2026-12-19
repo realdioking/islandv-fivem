@@ -37,34 +37,51 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Client: Abspielen', () => {
-  it('Aufschließen: Hupe einmal, alle Leuchten an, danach Ursprungszustand (Blinker des Fahrers bleiben)', () => {
+  it('Aufschließen: erste Hupe, alle Leuchten an, danach Ursprungszustand (Blinker des Fahrers bleiben)', () => {
     vi.useFakeTimers();
     indicatorMask = 1; // Fahrer hatte links geblinkt
     expect(CL.playLockFeedback(700, false, true)).toBe(true);
-    expect(CL.playLockFeedback(700, false, true)).toBe(false); // läuft schon
     vi.advanceTimersByTime(0);
-    expect(calls).toEqual(['horn 700 150 HELDDOWN', 'lights 700 2', 'ind 700 0 true', 'ind 700 1 true', 'brake 700']);
+    expect(calls).toEqual(['horn 700 120 HELDDOWN', 'lights 700 2', 'ind 700 0 true', 'ind 700 1 true', 'brake 700']);
     expect(ticks.size).toBe(1);
     [...ticks.values()][0]!();
     expect(calls.at(-1)).toBe('brake 700');
     calls.length = 0;
     vi.advanceTimersByTime(lockFeedbackPattern(false, true).durationMs);
-    expect(calls).toEqual(['lights 700 0', 'ind 700 0 false', 'ind 700 1 true']);
+    expect(calls).toEqual(['horn 700 120 HELDDOWN', 'lights 700 0', 'ind 700 0 false', 'ind 700 1 true']); // zweiter Hupstoß + Ende
     expect(ticks.size).toBe(0); // kein Dauer-Tick
     expect(CL.playLockFeedback(700, true, true)).toBe(true); // danach wieder möglich
     vi.runAllTimers();
   });
-  it('Abschließen: zwei Hupen; ohne Hupe nur Lichter', () => {
+  it('LOCKSIG: Aufschließen zwei Hupen, Abschließen eine; ohne Hupe nur Lichter', () => {
     vi.useFakeTimers();
-    CL.playLockFeedback(700, true, true);
+    CL.playLockFeedback(700, false, true);
     vi.runAllTimers();
     expect(calls.filter((c) => c.startsWith('horn'))).toEqual(['horn 700 120 HELDDOWN', 'horn 700 120 HELDDOWN']);
+    calls.length = 0;
+    CL.playLockFeedback(700, true, true);
+    vi.runAllTimers();
+    expect(calls.filter((c) => c.startsWith('horn'))).toEqual(['horn 700 150 HELDDOWN']);
     calls.length = 0;
     CL.playLockFeedback(700, true, false);
     vi.runAllTimers();
     expect(calls.some((c) => c.startsWith('horn'))).toBe(false);
     expect(calls).toContain('lights 700 2');
     expect(calls.at(-3)).toBe('lights 700 0');
+    expect(ticks.size).toBe(0);
+  });
+  it('LOCKSIG: neues Signal ersetzt das laufende (Abschließen direkt nach Aufschließen), Blinker-Ursprung bleibt', () => {
+    vi.useFakeTimers();
+    indicatorMask = 2; // rechts geblinkt
+    CL.playLockFeedback(700, false, true);
+    vi.advanceTimersByTime(100);
+    indicatorMask = 3; // Signal hat beide Blinker an – darf nicht als Ursprung gelten
+    calls.length = 0;
+    expect(CL.playLockFeedback(700, true, true)).toBe(true);
+    vi.runAllTimers();
+    // keine zweite Aufschließ-Hupe mehr, genau eine Abschließ-Hupe
+    expect(calls.filter((c) => c.startsWith('horn'))).toEqual(['horn 700 150 HELDDOWN']);
+    expect(calls.slice(-3)).toEqual(['lights 700 0', 'ind 700 0 true', 'ind 700 1 false']);
     expect(ticks.size).toBe(0);
   });
   it('Fahrzeug verschwindet mitten im Signal: keine Natives mehr, Tick endet trotzdem', () => {

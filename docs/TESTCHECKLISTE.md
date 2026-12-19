@@ -424,7 +424,8 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Funk Kanal 200, kurzer PTT: Name erscheint sofort im HUD
 - [ ] NativeUI ohne Mauszeiger: Pfeile (auch halten), Enter, ESC/Backspace; Funk und GTA-Handy reagieren nicht
 - [ ] FIB-Lobby (ca. 105/-745/45): Erdgeschoss sichtbar, Jumppoints 2 und 12; `/mapdiag` zeigt FIBlobby aktiv
-- [ ] L außen: Auf = 1× Hupe + alle Lichter, Zu = 2× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es
+- [ ] L außen: Auf = 2× Hupe + alle Lichter, Zu = 1× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es
+- [ ] Aufschließen und sofort wieder abschließen → Abschließsignal (1× Hupe) kommt trotzdem; L schnell mehrmals → kein Hupkonzert, letztes Signal passt zum Schloss
 - [ ] Akte anlegen (FIB/SAPD/DOJ/Army, Alt und Neu): Kategorien scrollen, „Vergeben“ sichtbar und wirksam
 - [ ] Hypothek (Schnellmodus 20 min): Beginn nach 3 verpassten Raten, Erinnerungen, Login-Meldung, Auslösen, Opt-in, Verstaatlichung offline, `/hypotheken`, `/hypothekverlaengern` <!-- auto: cmd=/hypotheken cmd=/hypothekverlaengern -->
 - [ ] Flugzeugträger (Jumppoint 99) und Mount-Zonah-Untergeschoss (Jumppoint 18) prüfen

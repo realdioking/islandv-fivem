@@ -2,8 +2,9 @@
  * Rückmeldung beim Auf-/Abschließen von Fahrzeugen (Betreiberwunsch 13.12.2026; im RageMP-Bestand gab es nichts
  * Vergleichbares – PressLEvent/MenuVehicleEvent schalteten nur das Schloss und schickten eine Benachrichtigung).
  *
- * Aufschließen: Hupe einmal kurz, alle Leuchten (Scheinwerfer, Rück-/Bremsleuchten, beide Blinker) leuchten synchron.
- * Abschließen: Hupe zweimal kurz, die Leuchten blitzen kurz auf.
+ * LOCKSIG 19.12.2026 (Betreiber: „beim aufschließen 2x schnell hupen und lichter an und beim abschließen 1x“):
+ * Aufschließen: Hupe zweimal kurz, alle Leuchten (Scheinwerfer, Rück-/Bremsleuchten, beide Blinker) leuchten dazu.
+ * Abschließen: Hupe einmal kurz, die Leuchten blitzen kurz auf. (Bis dahin war es umgekehrt.)
  * Sitzt der Schließende selbst im Fahrzeug, bleibt die Hupe aus (nur Lichter).
  *
  * Gemeinsame Werte für Server (Reichweite, Abkühlung) und Client (Ablauf), damit beide Seiten und die Tests dieselbe
@@ -14,8 +15,12 @@
  * Client-Event 'veh_lockFeedback' (netId: number, locked: boolean, horn: boolean) – als Literal an Sender und
  * Empfänger, damit die Abdeckungsprüfung Server → Client (tests/client/server-client-events.test.ts) es auflöst.
  */
-/** Höchstens eine Rückmeldung je Fahrzeug in diesem Abstand (Schutz vor Hupen-Spam durch schnelles L-Drücken) */
-export const LOCK_FEEDBACK_COOLDOWN_MS = 1000;
+/**
+ * Mindestabstand zweier Rückmeldungen je Fahrzeug (Schutz vor Hupen-Spam durch schnelles L-Drücken). LOCKSIG: Fällt
+ * eine Schlossänderung in die Sperrzeit, wird sie nicht verworfen, sondern am Ende der Sperrzeit mit dem dann
+ * aktuellen Zustand nachgeholt – schnelles Auf- und gleich wieder Zuschließen zeigt also immer das Zuschließen.
+ */
+export const LOCK_FEEDBACK_COOLDOWN_MS = 300;
 /** Spieler in diesem Umkreis (gleicher Routing-Bucket) bekommen die Rückmeldung; weiter entfernt ist sie kaum wahrnehmbar */
 export const LOCK_FEEDBACK_RANGE_M = 60;
 
@@ -33,16 +38,16 @@ export interface LockFeedbackPattern {
 
 const UNLOCK: LockFeedbackPattern = {
   lights: [[0, 700]],
-  horns: [[0, 150]],
-  durationMs: 700,
-};
-const LOCK: LockFeedbackPattern = {
-  lights: [[0, 350]],
   horns: [
     [0, 120],
     [250, 120],
   ],
-  durationMs: 370,
+  durationMs: 700,
+};
+const LOCK: LockFeedbackPattern = {
+  lights: [[0, 350]],
+  horns: [[0, 150]],
+  durationMs: 350,
 };
 
 /** Ablauf für Auf- (locked = false) bzw. Abschließen (locked = true); ohne Hupe, wenn horn = false */

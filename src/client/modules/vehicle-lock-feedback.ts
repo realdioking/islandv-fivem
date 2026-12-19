@@ -16,8 +16,12 @@ import { indicatorStates, lockFeedbackPattern } from '../../shared/lock-feedback
  * nirgends, daher gibt es keinen anderen Skriptzustand, der überschrieben werden könnte.
  */
 const HORN_MODE = 'HELDDOWN';
-/** Fahrzeuge mit laufendem Signal (ein neues Signal für dasselbe Fahrzeug wird bis zum Ende ignoriert) */
-const running = new Set<number>();
+/**
+ * Fahrzeuge mit laufendem Signal. LOCKSIG 19.12.2026: Ein neues Signal für dasselbe Fahrzeug bricht das laufende ab
+ * (Timer weg, Lichter zurück) und startet sofort – vorher wurde es bis zum Ende ignoriert, schnelles Auf- und wieder
+ * Zuschließen zeigte dann kein Abschließsignal.
+ */
+const running = new Map<number, { timers: ReturnType<typeof setTimeout>[]; indicatorMask: number }>();
 /** Fahrzeuge, deren Leuchten gerade an sind (Bremsleuchten pro Frame) */
 const lit = new Set<number>();
 let brakeTick: number | undefined;
@@ -53,22 +57,36 @@ function lightsRestore(veh: number, indicatorMask: number): void {
   SetVehicleIndicatorLights(veh, 1, left);
 }
 
-/** Spielt das Signal am Fahrzeug ab; false, wenn es nicht existiert oder schon ein Signal läuft */
+/** Bricht ein laufendes Signal ab und stellt den Ursprungszustand her; liefert die ursprüngliche Blinker-Maske */
+function abort(veh: number): number | null {
+  const run = running.get(veh);
+  if (!run) return null;
+  for (const t of run.timers) clearTimeout(t);
+  running.delete(veh);
+  if (lit.has(veh)) lightsRestore(veh, run.indicatorMask);
+  return run.indicatorMask;
+}
+
+/** Spielt das Signal am Fahrzeug ab (ein laufendes wird ersetzt); false, wenn das Fahrzeug nicht existiert */
 export function playLockFeedback(veh: number, locked: boolean, horn: boolean): boolean {
-  if (!veh || !DoesEntityExist(veh) || running.has(veh)) return false;
+  if (!veh || !DoesEntityExist(veh)) return false;
+  // Blinker-Stand von vor dem ersten Signal behalten (das laufende hat die Blinker selbst eingeschaltet)
+  const indicatorMask = abort(veh) ?? GetVehicleIndicatorLights(veh);
   const pattern = lockFeedbackPattern(locked, horn);
-  const indicatorMask = GetVehicleIndicatorLights(veh);
-  running.add(veh);
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  running.set(veh, { timers, indicatorMask });
   for (const [at, ms] of pattern.horns) {
-    setTimeout(() => {
-      if (DoesEntityExist(veh)) StartVehicleHorn(veh, ms, HORN_MODE, false);
-    }, at);
+    timers.push(
+      setTimeout(() => {
+        if (DoesEntityExist(veh)) StartVehicleHorn(veh, ms, HORN_MODE, false);
+      }, at),
+    );
   }
   for (const [start, end] of pattern.lights) {
-    setTimeout(() => lightsOn(veh), start);
-    setTimeout(() => lightsRestore(veh, indicatorMask), end);
+    timers.push(setTimeout(() => lightsOn(veh), start));
+    timers.push(setTimeout(() => lightsRestore(veh, indicatorMask), end));
   }
-  setTimeout(() => running.delete(veh), pattern.durationMs);
+  timers.push(setTimeout(() => running.delete(veh), pattern.durationMs));
   return true;
 }
 

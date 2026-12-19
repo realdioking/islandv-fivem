@@ -1,5 +1,10 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Schließsignal am Fahrzeug
+
+- Behoben: Fahrzeug aufschließen: 2× Hupe und Lichter an, abschließen: 1× Hupe und kurzes Licht. Vorher war es genau umgekehrt.
+- Behoben: Wer direkt nach dem Aufschließen wieder abschloss, bekam kein Abschließsignal, weil das Aufschließsignal noch lief. Jetzt ersetzt das neue Signal das laufende sofort. Schnelles L-Drücken erzeugt weiterhin kein Hupkonzert: Höchstens ein Signal je 0,3 s, das letzte zeigt immer den tatsächlichen Zustand.
+
 ## 19.12.2026 – Training: 90–125, Tagesabbau, Tageslimit
 
 - Geändert: Der Trainingsstand liegt zwischen 90 und 125 und ändert sich in 5er-Schritten. Bei 100 sprintet man so schnell wie normal in GTA, darüber schneller und darunter langsamer (90 = 10 % langsamer).

@@ -2025,8 +2025,13 @@ export const CHECKLIST_DATA: ChecklistData = {
        ]
       },
       {
-       "id": "61vw5g",
-       "text": "L außen: Auf = 1× Hupe + alle Lichter, Zu = 2× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es",
+       "id": "1ty7592",
+       "text": "L außen: Auf = 2× Hupe + alle Lichter, Zu = 1× Hupe + kurzes Licht; innen nur Lichter; zweiter Spieler sieht/hört es",
+       "done": false
+      },
+      {
+       "id": "4k42mt",
+       "text": "Aufschließen und sofort wieder abschließen → Abschließsignal (1× Hupe) kommt trotzdem; L schnell mehrmals → kein Hupkonzert, letztes Signal passt zum Schloss",
        "done": false
       },
       {

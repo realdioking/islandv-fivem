@@ -70,20 +70,19 @@ afterEach(() => vi.useRealTimers());
 const sent = () => emitted.filter((e) => e.name === 'veh_lockFeedback');
 
 describe('Ablauf (shared)', () => {
-  it('Aufschließen: eine Hupe, Lichter synchron dazu; Abschließen: zwei Hupen, kurzes Aufleuchten', () => {
+  it('LOCKSIG: Aufschließen zwei Hupen + Lichter, Abschließen eine Hupe + kurzes Aufleuchten', () => {
     const open = lockFeedbackPattern(false, true);
-    expect(open.horns).toHaveLength(1);
+    expect(open.horns).toHaveLength(2);
     expect(open.lights).toHaveLength(1);
     expect(open.horns[0]![0]).toBe(open.lights[0]![0]);
-    const lock = lockFeedbackPattern(true, true);
-    expect(lock.horns).toHaveLength(2);
-    expect(lock.lights).toHaveLength(1);
     // zweiter Hupstoß beginnt nach dem Ende des ersten (zwei getrennte Töne)
-    expect(lock.horns[1]![0]).toBeGreaterThan(lock.horns[0]![0] + lock.horns[0]![1]);
+    expect(open.horns[1]![0]).toBeGreaterThan(open.horns[0]![0] + open.horns[0]![1]);
+    const lock = lockFeedbackPattern(true, true);
+    expect(lock.horns).toHaveLength(1);
+    expect(lock.lights).toHaveLength(1);
     for (const p of [open, lock]) {
       for (const [, end] of p.lights) expect(end).toBeLessThanOrEqual(p.durationMs);
       for (const [at, ms] of p.horns) expect(at + ms).toBeLessThanOrEqual(p.durationMs);
-      expect(p.durationMs).toBeLessThan(LOCK_FEEDBACK_COOLDOWN_MS);
     }
   });
   it('ohne Hupe bleiben die Lichter gleich', () => {
@@ -101,7 +100,7 @@ describe('Ablauf (shared)', () => {
 
 describe('Server: Verteilung', () => {
   it('von außen mit Hupe an alle in Reichweite, nicht an Entfernte', () => {
-    expect(LF.lockFeedback(700, false, players.get(1), 10_000)).toBe(true);
+    expect(LF.lockFeedback(700, false, players.get(1), 10_000)).toBe('sent');
     expect(sent().map((e) => [e.target, ...e.args])).toEqual([
       [1, 5700, false, true],
       [2, 5700, false, true],
@@ -119,13 +118,27 @@ describe('Server: Verteilung', () => {
     LF.lockFeedback(700, true, players.get(1), 10_000);
     expect(sent().map((e) => e.target)).toEqual([2]);
   });
-  it('Abkühlung je Fahrzeug: zweites Signal innerhalb der Sperrzeit entfällt, andere Fahrzeuge nicht betroffen', () => {
+  it('LOCKSIG: schnell auf und wieder zu → Abschließsignal wird nach der Sperrzeit nachgeholt; nur die letzte Änderung', () => {
+    vi.useFakeTimers();
+    const t0 = Date.now();
     existing.add(701);
     coords.set(701, [0, 0, 0]);
-    expect(LF.lockFeedback(700, false, players.get(1), 10_000)).toBe(true);
-    expect(LF.lockFeedback(700, true, players.get(1), 10_000 + LOCK_FEEDBACK_COOLDOWN_MS - 1)).toBe(false);
-    expect(LF.lockFeedback(701, true, players.get(1), 10_500)).toBe(true);
-    expect(LF.lockFeedback(700, true, players.get(1), 10_000 + LOCK_FEEDBACK_COOLDOWN_MS)).toBe(true);
+    expect(LF.lockFeedback(700, false, players.get(1), t0)).toBe('sent');
+    expect(LF.lockFeedback(700, true, players.get(1), t0 + 50)).toBe('queued');
+    expect(LF.lockFeedback(700, false, players.get(1), t0 + 100)).toBe('queued');
+    expect(LF.lockFeedback(700, true, players.get(1), t0 + 150)).toBe('queued');
+    expect(LF.lockFeedback(701, true, players.get(1), t0 + 150)).toBe('sent'); // anderes Fahrzeug unabhängig
+    emitted.length = 0;
+    vi.advanceTimersByTime(LOCK_FEEDBACK_COOLDOWN_MS - 151);
+    expect(sent()).toEqual([]);
+    vi.advanceTimersByTime(1);
+    // genau ein nachgeholtes Signal mit dem letzten Zustand (zu)
+    expect(sent().map((e) => e.args)).toEqual([
+      [5700, true, true],
+      [5700, true, true],
+    ]);
+    vi.advanceTimersByTime(5000);
+    expect(sent()).toHaveLength(2);
   });
   it('Fahrzeug existiert nicht → nichts', () => {
     expect(LF.lockFeedback(0, true, players.get(1))).toBe(false);
