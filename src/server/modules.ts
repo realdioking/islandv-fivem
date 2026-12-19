@@ -69,6 +69,7 @@ import { registerPhoneBlocks } from './phone/blocks';
 import { registerPhoneTones } from './phone/tones';
 import { registerWhereis } from './phone/whereis';
 import { loadFractions, registerFractionCore } from './fraction/core';
+import { registerLockerEditor } from './fraction/locker-editor';
 import { registerLaptopCore } from './laptop/core';
 import { registerLaptopStreifen } from './laptop/streifen';
 import { registerAkteArchive } from './laptop/akte-archive';
@@ -397,6 +398,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'phone-tones', register: () => registerPhoneTones() },
   { name: 'phone-whereis', register: () => registerWhereis() },
   { name: 'fraction-core', register: () => registerFractionCore() },
+  { name: 'fraction-locker', register: () => registerLockerEditor() }, // WAFFEN2 19.12.2026: Ausrüstungsschrank-Editor
   { name: 'laptop-core', register: () => registerLaptopCore() },
   { name: 'laptop-streifen', register: () => registerLaptopStreifen() },
   { name: 'akte-archive', register: () => registerAkteArchive() },

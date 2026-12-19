@@ -84,6 +84,7 @@ import { JUMPPOINT_VEHICLE_MIGRATIONS } from './v127-jumppoint-vehicle';
 import { TRAINING_MIGRATIONS } from './v128-training';
 import { CHIPTUNE_MIGRATIONS } from './v129-chiptuning';
 import { WEAPON_ITEM_MIGRATIONS } from './v130-weapon-items';
+import { FRACTION_LOCKER_MIGRATIONS } from './v131-fraction-locker';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1094,4 +1095,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...CHIPTUNE_MIGRATIONS,
   // V130 19.12.2026: WAFFEN2 – alle Waffen + Munition als Zivil- und Beamten-Items
   ...WEAPON_ITEM_MIGRATIONS,
+  // V131 19.12.2026: WAFFEN2 – Ausrüstungsschrank nur noch Items (Sicherung, id, wf_check, alte Funktionen umgestellt)
+  ...FRACTION_LOCKER_MIGRATIONS,
 ];

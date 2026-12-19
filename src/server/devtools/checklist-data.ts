@@ -7505,6 +7505,66 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "119. Ausrüstungsschrank-Editor und Waffenfraktions-Prüfung (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "lt5uqv",
+       "text": "Server startet mit V131 ohne Fehler; Tabelle `backup_fraction_weapon_v131` existiert",
+       "done": false
+      },
+      {
+       "id": "1g4rtc1",
+       "text": "Alte Schrank-Einträge (Pistole, Taser, Weste, Pylone …) sind jetzt Items; Staatsfraktionen bekommen die Beamtenversion plus Beamtenmunition",
+       "done": false
+      },
+      {
+       "id": "5a4rgp",
+       "text": "Schrank öffnen: Items, Waffen und Munition getrennt, Kategorie passt zum Item-Typ",
+       "done": false
+      },
+      {
+       "id": "uow5lr",
+       "text": "/settings → „Ausrüstungsschrank“: je Fraktion eine Liste; „Item hinzufügen“ (Item, Rang, Preis, Spezialisierung) → sofort im Schrank, ohne Neustart",
+       "done": false
+      },
+      {
+       "id": "zzfe3n",
+       "text": "Rang/Preis ändern und Eintrag entfernen → sofort sichtbar",
+       "done": false
+      },
+      {
+       "id": "b4rudx",
+       "text": "Bad-Fraktion (11–30): Haken „Waffenfrak-Prüfung“ setzen. Solange jemand Mitglied einer Waffenfraktion (31–50) ist, ist der Eintrag weg; ohne Haken bleibt er sichtbar",
+       "done": false
+      },
+      {
+       "id": "1s74num",
+       "text": "Letztes Waffenfraktions-Mitglied entlassen → nach höchstens 30 s ist der Eintrag mit Haken wieder da",
+       "done": false
+      },
+      {
+       "id": "8hjoh2",
+       "text": "Bei Staats- und Waffenfraktionen gibt es keinen Haken",
+       "done": false
+      },
+      {
+       "id": "64o9u3",
+       "text": "/schrank ohne Recht → „Deine Rechte reichen hierfür nicht aus.“; Recht im Rechte-Panel unter „Ausrüstungsschrank“",
+       "done": false
+      },
+      {
+       "id": "ojf2ex",
+       "text": "Schlagring-Item ausrüsten → funktioniert (früher „Fehlercode #4-…“)",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

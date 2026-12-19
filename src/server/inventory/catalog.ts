@@ -29,6 +29,8 @@ export const ItemType = {
   Ammunition: 4,
   Consumable: 5,
   Tool: 6,
+  /** WAFFEN2 19.12.2026: Waffenaufsätze (eigene Kategorie im Ausrüstungsschrank) */
+  Attachment: 7,
   Custom: 99,
 } as const;
 

@@ -15,6 +15,7 @@ import { rankName, resetCivildutyFake } from '../interaction/documents';
 import { itemDef } from '../inventory/catalog';
 import { onPressE } from '../keypress/press-e';
 import { fractionStorage } from './storage';
+import { blockedByWeaponFractions, CATEGORY_LABELS, lockerCategory, refreshWeaponFractionMembers, type LockerCategoryId } from './locker-rules';
 import { defineSetting } from '../core/server-settings';
 import { removeMemberFromAll } from './streifen';
 import { syncDutyTime } from './duty-time';
@@ -44,6 +45,8 @@ import { bookFractionMoney, dailyWithdrawLimit, debitFractionMoneyIfCovered, set
 const log = createLogger('fraction');
 
 export interface FractionWeapon {
+  /** WAFFEN2 19.12.2026: Primärschlüssel (V131) – Menü und Editor arbeiten mit der ID */
+  id: number;
   title: string;
   function: string;
   description: string;
@@ -54,6 +57,8 @@ export interface FractionWeapon {
   type: number;
   itemID: number;
   price: number;
+  /** WAFFEN2: Haken „gilt für die Waffenfraktions-Prüfung“ (locker-rules.ts) */
+  wfCheck: boolean;
 }
 export interface Fraction {
   id: number;
@@ -193,6 +198,7 @@ export async function loadFractions(q: Queryable): Promise<void> {
   }
   for (const r of await q.query('SELECT * FROM `fraction_weapon`')) {
     fractions.get(n(r.fractionID))?.weapons.push({
+      id: n(r.id),
       title: String(r.title ?? ''),
       function: String(r.function ?? ''),
       description: String(r.description ?? ''),
@@ -202,6 +208,7 @@ export async function loadFractions(q: Queryable): Promise<void> {
       type: n(r.type),
       itemID: r.itemID == null ? -1 : n(r.itemID, -1),
       price: n(r.price),
+      wfCheck: b(r.wf_check),
     });
   }
   await loadFractionPoints(q);
@@ -291,7 +298,7 @@ const RANGE_BANK = 3;
 /** Spielraum, solange das Menü offen ist */
 const ACTION_RANGE = 8;
 const TTL = 10 * 60_000;
-const MENU_EVENTS = ['nativeUI_changeDuty', 'nativeUI_changespecialDuty', 'nativeUI_enterGangwar', 'nativeUI_equipment', 'nativeUI_weapons', 'nativeUI_ammo', 'nativeUI_upgradeStorage'] as const;
+const MENU_EVENTS = ['nativeUI_changeDuty', 'nativeUI_changespecialDuty', 'nativeUI_enterGangwar', 'nativeUI_equipment', 'nativeUI_weapons', 'nativeUI_ammo', 'nativeUI_attachments', 'nativeUI_upgradeStorage'] as const;
 
 /** nativeUI_enterGangwar – das Gangwar-System (FRA-02d) meldet sich hier an */
 type MenuAction = (p: IvPlayer, c: Character) => void | Promise<void>;
@@ -330,6 +337,8 @@ export function fractionMenu(c: Character, fractionId: number) {
     { id: 4, title: 'Waffen', description: 'Rüste Waffen aus', function: 'nativeUI_weapons' },
     { id: 5, title: 'Munition', description: 'Rüste Munition aus', function: 'nativeUI_ammo' },
   );
+  // WAFFEN2 19.12.2026: eigene Kategorie für Aufsätze (ItemType 7), nur wenn der Schrank welche führt
+  if (f.weapons.some((w) => lockerCategory(w.itemID) === 3)) options.push({ id: 7, title: 'Aufsätze', description: 'Rüste Waffenaufsätze aus', function: 'nativeUI_attachments' });
   // FRAKRECHTE 16.12.2026: bisher Rang 11+ → Recht storageUpgrade (Vorgabe 11, nur Gangs)
   if (c.fractionId >= 11 && memberRight(c, RIGHT_STORAGE_UPGRADE)) options.push({ id: 6, title: 'Lagerupgrade', description: 'Baue das Lager weiter aus.', function: 'nativeUI_upgradeStorage' });
   return { windowTitle: f.name, options };
@@ -339,25 +348,31 @@ export function fractionMenu(c: Character, fractionId: number) {
 export const equipmentRank = (fracRank: number) => Math.max(1, fracRank);
 const allowed = (c: Character, w: FractionWeapon) => w.rank <= equipmentRank(c.fracRank) && ((!w.isgtf && !w.isfmedic) || (w.isgtf && c.gtf && c.specialduty) || (w.isfmedic && c.fmedic));
 
-/** nativeUI_equipment / _weapons / _ammo */
-export function equipmentMenu(p: IvPlayer, c: Character, type: 0 | 1 | 2) {
+/**
+ * WAFFEN2 19.12.2026: Eintrag für diesen Charakter sichtbar? Item vorhanden, Rang/Spezialisierung, Waffenfraktions-Prüfung.
+ * Alte Funktions-Einträge ohne Item (Bestand nativeUI_gun_* …) werden nicht mehr angezeigt (Editor: „alt, ohne Item“).
+ */
+const visible = (c: Character, w: FractionWeapon) => w.itemID >= 0 && !!itemDef(w.itemID) && allowed(c, w) && !blockedByWeaponFractions(c.fractionId, w.wfCheck);
+
+/** nativeUI_equipment / _weapons / _ammo / _attachments – Kategorie aus dem ItemType (locker-rules.ts) */
+export function equipmentMenu(p: IvPlayer, c: Character, type: LockerCategoryId) {
   const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
   if (!f) return null;
   let i = 0;
   const options = [{ id: i++, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }];
-  const list = f.weapons.filter((w) => w.type === type && allowed(c, w));
+  const list = f.weapons.filter((w) => lockerCategory(w.itemID) === type && visible(c, w));
+  if (list.length > 0) expectCallback(p, 'fraction_buy_item', TTL);
   for (const w of list) {
-    const fn = w.itemID >= 0 ? `fraction_buy_item|${w.itemID}|${w.price}|${w.title}|${w.description}` : w.function;
-    if (w.itemID >= 0) expectCallback(p, 'fraction_buy_item', TTL);
+    const name = itemDef(w.itemID)?.name ?? w.title;
     options.push({
       id: i++,
-      title: `R${w.rank} ${w.title}` + (w.price > 0 ? ` ($${w.price.toFixed(2)})` : ''),
-      description: w.itemID >= 0 ? `${itemDef(w.itemID)?.name ?? ''} - ${w.price}$` : w.description,
-      function: fn,
+      title: `R${w.rank} ${name}` + (w.price > 0 ? ` (${euro(w.price)}${type === 2 ? ' je Stück' : ''})` : ''),
+      description: w.description.trim() || (w.price > 0 ? `${name} – ${euro(w.price)}` : `${name} – kostenlos`),
+      function: `fraction_buy_item|${w.id}`,
     });
   }
-  if (type === 0 && list.length === 0) {
-    options.push({ id: i++, title: 'Keine passenden Gegenstände verfügbar', description: 'Für deine Spezialisierung oder deinen Rang ist nichts verfügbar.', function: 'nativeUI_close' });
+  if (list.length === 0) {
+    options.push({ id: i++, title: `Keine ${CATEGORY_LABELS[type]} verfügbar`, description: 'Für deine Spezialisierung oder deinen Rang ist nichts verfügbar.', function: 'nativeUI_close' });
   }
   return { windowTitle: f.name, options };
 }
@@ -371,17 +386,17 @@ export function equipmentMenu(p: IvPlayer, c: Character, type: 0 | 1 | 2) {
 const AMMO_MAX = defineSetting({ key: 'fraction.ammoMaxAmount', label: 'Ausrüstungslager: höchste Munitionsmenge je Entnahme', category: 'Fraktionen', type: 'int', default: 250, min: 1, max: 10_000 });
 const AMMO_TTL = 2 * 60_000;
 /** offene Mengenabfrage je Charakter: gewählter Munitionseintrag */
-const pendingAmmo = new Map<number, { itemId: number; price: number; until: number }>();
+const pendingAmmo = new Map<number, { entryId: number; until: number }>();
 const euro = (n: number) => `${(Math.round(n * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} $`;
 
 /** Eintrag des Ausrüstungslagers prüfen (Berechtigung, Dienst, Item) – Fehlertext oder Eintrag */
-function equipmentEntry(c: Character, itemId: number, price: number): { w: FractionWeapon; name: string } | string {
+function equipmentEntry(c: Character, entryId: number): { w: FractionWeapon; name: string } | string {
   const f = c.fractionId >= 1 ? fractions.get(c.fractionId) : undefined;
   if (!f) return 'Item nicht gefunden oder nicht berechtigt!';
-  const w = f.weapons.find((x) => x.itemID === itemId && x.price === price && allowed(c, x));
+  const w = f.weapons.find((x) => x.id === entryId && visible(c, x));
   if (!w) return 'Item nicht gefunden oder nicht berechtigt!';
   if (c.fractionId >= 1 && c.fractionId <= 10 && !c.duty) return 'Du bist nicht im Dienst!';
-  const item = itemDef(itemId);
+  const item = itemDef(w.itemID);
   if (!item) return 'Item existiert nicht!';
   return { w, name: item.name };
 }
@@ -405,21 +420,19 @@ export function giveEquipment(p: IvPlayer, c: Character, w: FractionWeapon, name
   return true;
 }
 
-/** fraction_buy_item: "itemID|price|title|description" – Eintrag und Preis aus der Datenbank */
+/** fraction_buy_item: Eintrags-ID (WAFFEN2 19.12.2026; vorher "itemID|price|title|description") – alles Weitere aus dem Schrank */
 export function buyItem(p: IvPlayer, c: Character, data: string): void {
-  const parts = data.split('|');
-  if (parts.length < 4) return notify(p, 'red', 'Ausrüstung', 'Ungültige Daten.');
-  const itemId = Number.parseInt(parts[0]!, 10);
-  const price = Number(parts[1]!.replace(',', '.'));
-  if (!Number.isFinite(itemId) || !Number.isFinite(price)) return notify(p, 'red', 'Ausrüstung', 'Ungültige Daten.');
-  const e = equipmentEntry(c, itemId, price);
+  const text = data.trim();
+  const entryId = /^\d{1,9}$/.test(text) ? Number(text) : NaN;
+  if (!Number.isInteger(entryId)) return notify(p, 'red', 'Ausrüstung', 'Ungültige Daten.');
+  const e = equipmentEntry(c, entryId);
   if (typeof e === 'string') return notify(p, 'red', 'Ausrüstung', e);
-  if (e.w.type === 2) {
+  if (lockerCategory(e.w.itemID) === 2) {
     // Munition: Menge abfragen (EQUIPNOTE)
-    pendingAmmo.set(c.characterId, { itemId, price, until: Date.now() + AMMO_TTL });
+    pendingAmmo.set(c.characterId, { entryId, until: Date.now() + AMMO_TTL });
     expectCallback(p, 'fraction_buy_ammo', AMMO_TTL);
     expectCallback(p, 'fraction_buy_ammo_cancel', AMMO_TTL);
-    const each = price > 0 ? ` · je ${euro(price)}` : '';
+    const each = e.w.price > 0 ? ` · je ${euro(e.w.price)}` : '';
     p.triggerEvent('window_show', 'Amount', JSON.stringify({ text: `${e.name} – Menge (max. ${AMMO_MAX.get()})${each}`, accept: 'fraction_buy_ammo', deny: 'fraction_buy_ammo_cancel', icon: 'fa-box' }));
     return;
   }
@@ -435,7 +448,7 @@ export function buyAmmo(p: IvPlayer, c: Character, raw: string): void {
   const amount = /^\d{1,6}$/.test(text) ? Number(text) : NaN;
   const max = AMMO_MAX.get();
   if (!Number.isInteger(amount) || amount < 1 || amount > max) return notify(p, 'red', 'Ausrüstung', `Bitte eine Menge von 1 bis ${max} eingeben.`);
-  const e = equipmentEntry(c, pending.itemId, pending.price);
+  const e = equipmentEntry(c, pending.entryId);
   if (typeof e === 'string') return notify(p, 'red', 'Ausrüstung', e);
   giveEquipment(p, c, e.w, e.name, amount);
 }
@@ -899,14 +912,16 @@ export function registerFractionCore(): void {
   const opts = { requireExpectation: true };
   onClient('nativeUI_changeDuty', [], atPoint(changeDuty), opts);
   onClient('nativeUI_changespecialDuty', [], atPoint(changeSpecialDuty), opts);
-  const sendMenu = (type: 0 | 1 | 2) =>
-    atPoint((p, c) => {
+  const sendMenu = (type: LockerCategoryId) =>
+    atPoint(async (p, c) => {
+      await refreshWeaponFractionMembers(db()); // WAFFEN2: Waffenfraktions-Prüfung (höchstens alle 30 s gezählt)
       const m = equipmentMenu(p, c, type);
       if (m) p.triggerEvent('nativeUI_sendData', JSON.stringify(m));
     });
   onClient('nativeUI_equipment', [], sendMenu(0), opts);
   onClient('nativeUI_weapons', [], sendMenu(1), opts);
   onClient('nativeUI_ammo', [], sendMenu(2), opts);
+  onClient('nativeUI_attachments', [], sendMenu(3), opts);
   onClient('nativeUI_upgradeStorage', [], atPoint(upgradeStorage), opts);
   onClient('nativeUI_enterGangwar', [], atPoint((p, c) => enterGangwarAction?.(p, c)), opts);
   onClient(

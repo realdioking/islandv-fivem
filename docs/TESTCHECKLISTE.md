@@ -1555,3 +1555,16 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Ausloggen/Reconnect → Admin-Waffe weg, vorheriger Stand wieder da
 - [ ] Polizei beschlagnahmt Admin-Waffe → kein Lager-Item daraus
 - [ ] Rechte im Rechte-Panel unter „Admin-Waffen“ einstellbar
+
+## 119. Ausrüstungsschrank-Editor und Waffenfraktions-Prüfung (19.12.2026)
+
+- [ ] Server startet mit V131 ohne Fehler; Tabelle `backup_fraction_weapon_v131` existiert
+- [ ] Alte Schrank-Einträge (Pistole, Taser, Weste, Pylone …) sind jetzt Items; Staatsfraktionen bekommen die Beamtenversion plus Beamtenmunition
+- [ ] Schrank öffnen: Items, Waffen und Munition getrennt, Kategorie passt zum Item-Typ
+- [ ] /settings → „Ausrüstungsschrank“: je Fraktion eine Liste; „Item hinzufügen“ (Item, Rang, Preis, Spezialisierung) → sofort im Schrank, ohne Neustart
+- [ ] Rang/Preis ändern und Eintrag entfernen → sofort sichtbar
+- [ ] Bad-Fraktion (11–30): Haken „Waffenfrak-Prüfung“ setzen. Solange jemand Mitglied einer Waffenfraktion (31–50) ist, ist der Eintrag weg; ohne Haken bleibt er sichtbar
+- [ ] Letztes Waffenfraktions-Mitglied entlassen → nach höchstens 30 s ist der Eintrag mit Haken wieder da
+- [ ] Bei Staats- und Waffenfraktionen gibt es keinen Haken
+- [ ] /schrank ohne Recht → „Deine Rechte reichen hierfür nicht aus.“; Recht im Rechte-Panel unter „Ausrüstungsschrank“
+- [ ] Schlagring-Item ausrüsten → funktioniert (früher „Fehlercode #4-…“)

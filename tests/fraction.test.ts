@@ -73,10 +73,12 @@ beforeAll(async () => {
     { id: 12, name: 'LCN', storageX: 0, storageY: 0, storageZ: 0, storageSize: 700, money: 50, blipColor: 3, vehColor: 0, fractionGarage: 9 },
   ];
   tables.fraction_weapon = [
-    { fractionID: 2, title: 'Weste', description: 'Schutz', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 0 },
-    { fractionID: 2, title: 'Pistole', description: 'Dienstwaffe', function: 'nativeUI_gun_pistol', fractionRank: 3, isgtf: 0, isfmedic: 0, type: 0, itemID: null, price: null },
-    { fractionID: 2, title: 'SWAT-Gewehr', description: 'GTF', function: null, fractionRank: 0, isgtf: 1, isfmedic: 0, type: 1, itemID: 14, price: 0 },
-    { fractionID: 12, title: 'Dietrich', description: 'Werkzeug', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 250 },
+    { id: 1, fractionID: 2, title: 'Weste', description: 'Schutz', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 0, wf_check: 0 },
+    { id: 2, fractionID: 2, title: 'Pistole', description: 'Dienstwaffe', function: 'nativeUI_gun_pistol', fractionRank: 3, isgtf: 0, isfmedic: 0, type: 0, itemID: null, price: null, wf_check: 0 },
+    { id: 3, fractionID: 2, title: 'SWAT-Gewehr', description: 'GTF', function: null, fractionRank: 0, isgtf: 1, isfmedic: 0, type: 1, itemID: 14, price: 0, wf_check: 0 },
+    { id: 4, fractionID: 12, title: 'Dietrich', description: 'Werkzeug', function: null, fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 13, price: 250, wf_check: 0 },
+    { id: 5, fractionID: 12, title: 'Gewehr', description: '', function: '', fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 14, price: 100, wf_check: 1 },
+    { id: 6, fractionID: 12, title: 'Messer', description: '', function: '', fractionRank: 0, isgtf: 0, isfmedic: 0, type: 0, itemID: 15, price: 10, wf_check: 0 },
   ];
   tables.fraction_enter = [];
   tables.fraction_interaction = [
@@ -87,11 +89,13 @@ beforeAll(async () => {
   const cat = await import('../src/server/inventory/catalog');
   cat.setItemCatalog([
     { itemID: 13, name: 'Schutzweste', weight: 1 },
-    { itemID: 14, name: 'Gewehr', weight: 1 },
+    { itemID: 14, name: 'Gewehr', weight: 1, type_id: 3 },
+    { itemID: 15, name: 'Messer', weight: 0, type_id: 3 },
+    { itemID: 32, name: 'Aufsatz', weight: 0, type_id: 7 },
     { itemID: 29, name: 'Eisen', weight: 0 },
     { itemID: 222, name: 'Planken', weight: 0 },
     { itemID: 224, name: 'Zement', weight: 0 },
-    { itemID: 31, name: 'Pistolenmunition', weight: 0 },
+    { itemID: 31, name: 'Pistolenmunition', weight: 0, type_id: 4 },
   ]);
   F = await import('../src/server/fraction/core');
   ST = await import('../src/server/fraction/streifen');
@@ -194,16 +198,19 @@ describe('Ausrüstung', () => {
   it('Liste nach Rang/Spezialisierung; Preis kommt aus der Datenbank', async () => {
     await pressE(1);
     const m = F.equipmentMenu(a.player, a, 0)!;
-    expect(m.options.map((o) => o.title)).toEqual(['Exit', 'R0 Weste', 'R3 Pistole']);
-    expect(m.options[2]!.function).toBe('nativeUI_gun_pistol');
-    expect(F.equipmentMenu(a.player, a, 1)!.options).toHaveLength(1); // GTF-Gewehr ohne Spezialdienst nicht
-    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    // WAFFEN2: Name aus dem Item, alter Funktions-Eintrag (Pistole ohne Item) nicht mehr sichtbar
+    expect(m.options.map((o) => o.title)).toEqual(['Exit', 'R0 Schutzweste']);
+    expect(m.options[1]!.function).toBe('fraction_buy_item|1');
+    expect(F.equipmentMenu(a.player, a, 1)!.options.map((o) => o.title)).toEqual(['Exit', 'Keine Waffen verfügbar']); // GTF-Gewehr ohne Spezialdienst nicht
+    await call('fraction_buy_item', 1, '1');
     expect(notes(1).at(-1)).toBe('Du bist nicht im Dienst!');
     a.duty = true;
-    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    await call('fraction_buy_item', 1, '1');
     expect(a.inv.getItemAmount(13)).toBe(1);
-    await call('fraction_buy_item', 1, '13|-500|Weste|Schutz');
+    await call('fraction_buy_item', 1, '2'); // alter Eintrag ohne Item
     expect(notes(1).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
+    await call('fraction_buy_item', 1, '13|0|Weste|Schutz'); // altes Format
+    expect(notes(1).at(-1)).toBe('Ungültige Daten.');
   });
   it('12.12.2026: Rekrut (Rang 0) erhält die Ausrüstung von Rang 1', async () => {
     expect([F.equipmentRank(0), F.equipmentRank(1), F.equipmentRank(7)]).toEqual([1, 1, 7]);
@@ -211,9 +218,9 @@ describe('Ausrüstung', () => {
     a.fracRank = 0;
     await pressE(1);
     const ws = F.fractionById(2)!.weapons;
-    ws.push({ title: 'Funk', function: 'nativeUI_funk', description: 'Funkgerät', rank: 1, isgtf: false, isfmedic: false, type: 0, itemID: -1, price: 0 });
+    ws.push({ id: 90, title: 'Funk', function: '', description: 'Funkgerät', rank: 1, isgtf: false, isfmedic: false, type: 0, itemID: 29, price: 0, wfCheck: false });
     try {
-      expect(F.equipmentMenu(a.player, a, 0)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Weste', 'R1 Funk']);
+      expect(F.equipmentMenu(a.player, a, 0)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Schutzweste', 'R1 Eisen']);
     } finally {
       ws.pop();
       a.fracRank = rank;
@@ -222,11 +229,11 @@ describe('Ausrüstung', () => {
   it('BUG-74: Gangs nehmen ohne Dienst, kaufen von der Bank', async () => {
     g2.moneyBank = 1000;
     await pressE(2);
-    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug'); // Ausrüstungsliste nie geöffnet
+    await call('fraction_buy_item', 2, '4'); // Ausrüstungsliste nie geöffnet
     expect(g2.inv.getItemAmount(13)).toBe(0);
     await call('nativeUI_equipment', 2);
-    expect(JSON.parse(String(to(2, 'nativeUI_sendData').at(-1)!.args[0])).options[1].function).toBe('fraction_buy_item|13|250|Dietrich|Werkzeug');
-    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug');
+    expect(JSON.parse(String(to(2, 'nativeUI_sendData').at(-1)!.args[0])).options[1].function).toBe('fraction_buy_item|4');
+    await call('fraction_buy_item', 2, '4');
     expect(g2.inv.getItemAmount(13)).toBe(1);
     expect(g2.moneyBank).toBe(750);
   });
@@ -235,19 +242,19 @@ describe('Ausrüstung', () => {
     g2.inv.removeItems();
     await pressE(2);
     await call('nativeUI_equipment', 2);
-    await call('fraction_buy_item', 2, '13|250|Dietrich|Werkzeug');
+    await call('fraction_buy_item', 2, '4');
     expect(notes(2).at(-1)).toMatch(/^Du hast 1x .+ für 250 \$ gekauft\.$/);
     const ws = F.fractionById(12)!.weapons;
-    ws.push({ title: 'Munition', function: '', description: 'Magazin', rank: 0, isgtf: false, isfmedic: false, type: 2, itemID: 31, price: 5 });
+    ws.push({ id: 91, title: 'Munition', function: '', description: 'Magazin', rank: 0, isgtf: false, isfmedic: false, type: 2, itemID: 31, price: 5, wfCheck: false });
     try {
       await call('nativeUI_ammo', 2);
-      await call('fraction_buy_item', 2, '31|5|Munition|Magazin');
+      await call('fraction_buy_item', 2, '91');
       const shown = to(2, 'window_show').at(-1)!;
       expect(shown.args[0]).toBe('Amount');
       expect(JSON.parse(String(shown.args[1])).accept).toBe('fraction_buy_ammo');
       await call('fraction_buy_ammo', 2, 'abc');
       expect(notes(2).at(-1)).toMatch(/Menge von 1 bis 250/);
-      await call('fraction_buy_item', 2, '31|5|Munition|Magazin');
+      await call('fraction_buy_item', 2, '91');
       await call('fraction_buy_ammo', 2, '10');
       expect(g2.inv.getItemAmount(31)).toBe(10);
       expect(g2.moneyBank).toBe(700);
@@ -262,8 +269,26 @@ describe('Ausrüstung', () => {
     a.duty = true;
     await pressE(1);
     await call('nativeUI_equipment', 1);
-    await call('fraction_buy_item', 1, '13|0|Weste|Schutz');
+    await call('fraction_buy_item', 1, '1');
     expect(notes(1).at(-1)).toMatch(/^Du hast 1x .+ aus dem Ausrüstungslager genommen\.$/);
+  });
+  // WAFFEN2 19.12.2026: Bad-Fraktion sieht Einträge mit Haken nur, solange niemand in einer Waffenfraktion ist
+  it('WAFFEN2: Waffenfraktions-Prüfung nur für Einträge mit Haken', async () => {
+    const R = await import('../src/server/fraction/locker-rules');
+    await pressE(2);
+    R.setWeaponFractionMembers(0);
+    expect(F.equipmentMenu(g2.player, g2, 1)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Gewehr (100 $)', 'R0 Messer (10 $)']);
+    R.setWeaponFractionMembers(1);
+    expect(F.equipmentMenu(g2.player, g2, 1)!.options.map((o) => o.title)).toEqual(['Exit', 'R0 Messer (10 $)']);
+    g2.moneyBank = 1000;
+    await call('nativeUI_weapons', 2);
+    await call('fraction_buy_item', 2, '5');
+    expect(notes(2).at(-1)).toBe('Item nicht gefunden oder nicht berechtigt!');
+    R.setWeaponFractionMembers(0);
+  });
+  it('WAFFEN2: Kategorie kommt aus dem ItemType', async () => {
+    const R = await import('../src/server/fraction/locker-rules');
+    expect([R.lockerCategory(13), R.lockerCategory(14), R.lockerCategory(31), R.lockerCategory(32), R.lockerCategory(999)]).toEqual([0, 1, 2, 3, null]);
   });
   it('Lagerausbau: Kosten steigen je Ausbaustufe', async () => {
     const { fractionStorage } = await import('../src/server/fraction/storage');
@@ -605,5 +630,47 @@ describe('Cap-Ausnahme (OPEN-L1)', () => {
     expect(capExemptRank({ fracRank: 9 })).toBe(false);
     expect(capExemptRank({ fracRank: 10 })).toBe(true);
     expect(capExemptRank({ fracRank: 12 })).toBe(true);
+  });
+});
+
+/** WAFFEN2 19.12.2026: Ausrüstungsschrank-Editor (/settings → /schrank) – live, mit Rechteprüfung, Haken nur Bad-Fraktionen */
+describe('WAFFEN2 Ausrüstungsschrank-Editor', () => {
+  const actor = (rank: number) => ({ accountId: 1, name: 'acc', adminLevel: rank, subject: { rankId: rank, roles: [] }, player: null });
+  it('hinzufügen, bearbeiten, Haken, entfernen – sofort im Menü', async () => {
+    const E = await import('../src/server/fraction/locker-editor');
+    const cmd = (rank: number, line: string) => E.lockerCommand(actor(rank) as never, line.split(' '));
+    expect((await cmd(1, '/schrank add 12 14 0 50 alle ja')).ok).toBe(false); // ohne Recht
+    const ws = F.fractionById(12)!.weapons;
+    const before = ws.length;
+    const r = await cmd(8, '/schrank add 12 31 0 5 alle ja');
+    expect(r).toEqual({ ok: true, text: 'LCN: Pistolenmunition hinzugefügt (Munition).' });
+    const added = ws.at(-1)!;
+    expect([ws.length, added.itemID, added.price, added.wfCheck]).toEqual([before + 1, 31, 5, true]);
+    expect(executed.some((e) => e.sql.startsWith('INSERT INTO `fraction_weapon`'))).toBe(true);
+    added.id = 77;
+    expect((await cmd(8, '/schrank bearbeiten 77 2 9')).ok).toBe(true);
+    expect([added.rank, added.price]).toEqual([2, 9]);
+    expect((await cmd(8, '/schrank haken 77 nein')).ok).toBe(true);
+    expect(added.wfCheck).toBe(false);
+    expect((await cmd(8, '/schrank haken 1 ja')).text).toBe('Die Waffenfraktions-Prüfung gilt nur für Bad-Fraktionen (ID 11–30).');
+    expect((await cmd(8, '/schrank add 2 13 0 0 gtf ja')).ok).toBe(true);
+    expect(F.fractionById(2)!.weapons.at(-1)!).toMatchObject({ isgtf: true, wfCheck: false }); // Haken bei Staat ignoriert
+    F.fractionById(2)!.weapons.pop();
+    expect((await cmd(8, '/schrank remove 77')).ok).toBe(true);
+    expect(ws.length).toBe(before);
+    expect((await cmd(8, '/schrank add 12 99999 0 0 alle nein')).text).toBe('Dieses Item gibt es nicht.');
+    expect((await cmd(8, '/schrank remove 4242')).text).toBe('Diesen Eintrag gibt es nicht.');
+  });
+  it('/settings: je Fraktion ein Werkzeug, alte Einträge sichtbar, Haken-Feld nur bei Bad-Fraktionen', async () => {
+    const T = await import('../src/server/admin/settings-tools');
+    const E = await import('../src/server/fraction/locker-editor');
+    E.registerLockerEditor();
+    const tools = (T.toolsByCategory().get('Ausrüstungsschrank') ?? []) as { key: string; label: string; actions: { fields: { name: string }[] }[]; rows: { label: string }[] }[];
+    expect(tools.map((t) => t.key)).toEqual(['locker.2', 'locker.12']);
+    expect(tools[0]!.rows.map((r) => r.label)).toContain('#2 alt, ohne Item: Pistole (wird nicht angezeigt)');
+    expect(tools[0]!.actions[0]!.fields.map((f) => f.name)).toEqual(['item', 'rang', 'preis', 'spezial']);
+    expect(tools[1]!.actions[0]!.fields.map((f) => f.name)).toEqual(['item', 'rang', 'preis', 'spezial', 'haken']);
+    expect(T.buildToolCommand('locker.12', 'add', { item: '14', rang: '1', preis: '100', spezial: 'alle', haken: 'ja' })).toEqual({ command: '/schrank add 12 14 1 100 alle ja' });
+    expect(T.buildToolCommand('locker.12', 'add', { item: '1; drop', rang: '1', preis: '100', spezial: 'alle', haken: 'ja' })).toHaveProperty('error');
   });
 });

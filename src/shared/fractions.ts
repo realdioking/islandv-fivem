@@ -29,6 +29,16 @@ export const isGang =(fractionId: number): boolean => fractionId >= 11 && fracti
 export const isWeaponGang = (fractionId: number): boolean => fractionId >= 31 && fractionId <= 40;
 
 /**
+ * WAFFEN2 19.12.2026 (Betreiber: „Staatsfraktionen sind von ID 1 bis 10, bis 30 sind es badfraktionen und bis 50 sind es
+ * waffenfraktionen fürs erste“). Für den Ausrüstungsschrank (Waffenfraktions-Prüfung) und die Aufsatz-Herstellung.
+ */
+export const WEAPON_FRACTION_MIN = 31;
+export const WEAPON_FRACTION_MAX = 50;
+export const isWeaponFraction = (fractionId: number): boolean => fractionId >= WEAPON_FRACTION_MIN && fractionId <= WEAPON_FRACTION_MAX;
+/** Bad-Fraktion im Sinne der Waffenfraktions-Prüfung (11–30) */
+export const isCheckedBadFraction = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN && fractionId < WEAPON_FRACTION_MIN;
+
+/**
  * LOCKACCESS 19.12.2026 – wer neben der eigenen Fraktion Türen/Jumppoints einer Fraktion auf- und abschließen darf.
  * Betreiber 19.12.2026 (2. Fassung): „für MD türen und jumppoints sollen PD, FIB, GOV und Army zugriff haben, für PD soll
  * FIB, Army und Gov zugriff haben, für army soll GOV und FIB zugriff haben“ + „das soll auch DMV umfassen da soll FIB auch

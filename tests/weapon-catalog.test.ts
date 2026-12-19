@@ -61,3 +61,18 @@ describe('WAFFEN2 Beamten-Items', () => {
     expect(byId.get(1000 + K.catalogWeapon('Smokegrenade')!.n)).toMatchObject({ v2: '1', v3: '1' });
   });
 });
+
+describe('WAFFEN2 V131 Umstellung alter Schrank-Einträge', () => {
+  it('Staat → Beamtenversion samt Munition, Gang → Zivil, ohne Item → null', async () => {
+    const { legacyTarget, LEGACY_FUNCTIONS } = await import('../src/server/migrations/v131-fraction-locker');
+    for (const [fn, t] of Object.entries(LEGACY_FUNCTIONS)) if ('weapon' in t) expect(K.catalogWeapon(t.weapon), fn).toBeDefined();
+    const pistol = K.catalogWeapon('Pistol')!;
+    expect(legacyTarget('nativeUI_gun_pistol', 2)).toEqual({ item: K.officerItemId(pistol), ammo: K.officerAmmoId(pistol), ammoName: 'Beamten Pistol Munition' });
+    expect(legacyTarget('nativeUI_gun_combatPistol', 12)).toEqual({ item: 14, ammo: 18, ammoName: 'Combat Pistol Munition' });
+    expect(legacyTarget('nativeUI_gun_cevlar', 3)!.item).toBe(201);
+    expect(legacyTarget('nativeUI_gun_cevlar', 12)!.item).toBe(10);
+    expect(legacyTarget('nativeUI_gun_flare', 1)).toMatchObject({ item: K.civilItemId(K.catalogWeapon('Flare')!), ammo: null });
+    expect(legacyTarget('nativeUI_gun_knuckle', 11)!.ammo).toBeNull();
+    expect(legacyTarget('nativeUI_gun_mobile_speedcam', 2)).toBeNull();
+  });
+});

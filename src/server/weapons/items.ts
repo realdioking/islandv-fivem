@@ -36,10 +36,8 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
   }
   const weapon = weaponOf(item);
   if (weapon === null) return;
-  if (weapon === 'Knuckle') {
-    notify(p, 'red', 'Fehlercode', `#4-${item.itemID}`);
-    return;
-  }
+  // WAFFEN2 19.12.2026: Bestand sperrte den Schlagring mit „Fehlercode #4-<ItemID>“ (es gab kein Schlagring-Item). Jetzt
+  // gibt es ihn als Item (Katalog, Ausrüstungsschrank der Gangs) – er wird wie jede Nahkampfwaffe ausgerüstet.
   const has = c.weapons.has(weapon);
   if (item.value_two === '1') {
     // Wurfwaffen (Molotov, Schneeball): Menge = value_three, bei vorhandener Waffe dazu

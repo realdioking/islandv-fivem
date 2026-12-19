@@ -1,5 +1,15 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Ausrüstungsschrank-Editor
+
+- Neu: /settings → „Ausrüstungsschrank“: je Fraktion Items hinzufügen, Rang/Preis ändern und Einträge entfernen. Die Änderung gilt sofort, ohne Neustart.
+- Neu: Die Kategorie im Schrank (Items, Waffen, Munition, Aufsätze) kommt automatisch aus dem Item-Typ.
+- Neu: Bad-Fraktionen (ID 11–30): Haken „gilt für die Waffenfraktions-Prüfung“ je Eintrag. Mit Haken ist der Eintrag weg, solange jemand Mitglied einer Waffenfraktion (31–50) ist. Ohne Haken (z. B. Nahkampf, Pistole) bleibt er immer kaufbar.
+- Neu: /schrank (Team, Recht „Ausrüstungsschrank“ ab Rang 7) für dieselben Änderungen im Chat.
+- Geändert: Die alten Schrank-Funktionen (Pistole, Taser, Weste, Pylone, Flare, Defi …) sind jetzt echte Items. Staatsfraktionen bekommen die Beamtenversion samt Beamtenmunition. Die alte Tabelle wird vorher gesichert.
+- Geändert: Ein Schrank-Eintrag zeigt den Namen des Items mit Rang und Preis.
+- Geändert: Der Schlagring kann als Item ausgerüstet werden (früher „Fehlercode #4-…“).
+
 ## 19.12.2026 – Admin-Waffen
 
 - Neu: /adminwaffe <Waffe> <Munition> [Vorname Nachname | Accountname | alle] gibt dir, einem Spieler oder allen eine Waffe.

@@ -53,16 +53,28 @@ export interface SettingTool {
 }
 
 const tools = new Map<string, SettingTool>();
+/**
+ * WAFFEN2 19.12.2026: Werkzeuge, deren Anzahl erst zur Laufzeit feststeht (z. B. ein Ausrüstungsschrank je Fraktion –
+ * die Fraktionen laden erst nach der Registrierung). Der Anbieter liefert bei jedem Aufruf die aktuelle Liste.
+ */
+const providers: (() => readonly SettingTool[])[] = [];
 
 export function defineSettingTool(tool: SettingTool): void {
   tools.set(tool.key, tool);
 }
+export function defineSettingToolProvider(fn: () => readonly SettingTool[]): void {
+  providers.push(fn);
+}
+function allTools(): SettingTool[] {
+  return [...tools.values(), ...providers.flatMap((fn) => fn())];
+}
+const findTool = (key: string): SettingTool | undefined => tools.get(key) ?? providers.flatMap((fn) => fn()).find((t) => t.key === key);
 
 /** Für panelData: Werkzeuge je Kategorie, ohne Befehlsvorlagen (bleiben auf dem Server) */
 export function toolsByCategory(): Map<string, unknown[]> {
   const out = new Map<string, unknown[]>();
   const view = (a: ToolAction) => ({ id: a.id, label: a.label, fields: a.fields ?? [], confirm: a.confirm ?? '', danger: !!a.danger });
-  for (const t of tools.values()) {
+  for (const t of allTools()) {
     const entry = {
       key: t.key,
       label: t.label,
@@ -82,7 +94,7 @@ const TEXT_OK = /^[\p{L}\p{N} .,'()\-–_/&]+$/u;
 
 /** Feldwerte prüfen und Befehl bauen. Ergebnis: Befehl oder Fehlertext */
 export function buildToolCommand(toolKey: string, actionId: string, values: Record<string, unknown>): { command: string } | { error: string } {
-  const t = tools.get(toolKey);
+  const t = findTool(toolKey);
   if (!t) return { error: 'Unbekanntes Werkzeug – bitte /settings neu öffnen.' };
   const all = [...(t.actions?.() ?? []), ...(t.rows?.() ?? []).flatMap((r) => r.actions)];
   const a = all.find((x) => x.id === actionId);
@@ -109,7 +121,7 @@ export function buildToolCommand(toolKey: string, actionId: string, values: Reco
 
 /** ACP: Werkzeug-Aktion für einen Account (gleiche Vorlage und Prüfung wie /settings) */
 export async function runToolAs(a: AdminActor, toolKey: string, actionId: string, values: Record<string, unknown>): Promise<ToolResult> {
-  const t = tools.get(toolKey);
+  const t = findTool(toolKey);
   if (t && !t.run) return { ok: false, text: 'Dieses Werkzeug geht nur ingame (/settings).' };
   const res = buildToolCommand(toolKey, actionId, values);
   if ('error' in res) return { ok: false, text: res.error };
@@ -119,4 +131,5 @@ export async function runToolAs(a: AdminActor, toolKey: string, actionId: string
 /** Für Tests */
 export function clearSettingTools(): void {
   tools.clear();
+  providers.length = 0;
 }

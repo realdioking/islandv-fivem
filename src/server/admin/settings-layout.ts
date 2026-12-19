@@ -21,7 +21,7 @@ export const SETTINGS_AREAS: readonly SettingsArea[] = [
   {
     name: 'Fraktionen & Staat',
     icon: 'fa-shield-alt',
-    categories: ['Fraktionen', 'Fraktionsbank', 'Dienstzeiten', 'Dienstprotokoll', 'Polizei', 'FIB', 'Laptop', 'Haftbefehle', 'Akten', 'Justiz', 'Gefängnis', 'Strafzettel', 'Lizenzen', 'DMV', 'Rundmeldung', 'Funk', 'Voice'],
+    categories: ['Fraktionen', 'Ausrüstungsschrank', 'Fraktionsbank', 'Dienstzeiten', 'Dienstprotokoll', 'Polizei', 'FIB', 'Laptop', 'Haftbefehle', 'Akten', 'Justiz', 'Gefängnis', 'Strafzettel', 'Lizenzen', 'DMV', 'Rundmeldung', 'Funk', 'Voice'],
   },
   {
     name: 'Kriminalität',

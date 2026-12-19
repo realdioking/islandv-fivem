@@ -274,6 +274,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/hehleradmin': { group: 'Team', usage: '/hehleradmin punkt add <Name> | …', right: 'fence.manage' },
   '/adminwaffe': { group: 'Team', usage: '/adminwaffe <Waffe> <Munition> [Vorname Nachname | Accountname | alle]', right: 'adminweapon.give' }, // WAFFEN2 19.12.2026
   '/adminwaffeweg': { group: 'Team', usage: '/adminwaffeweg <Waffe | alle> [Vorname Nachname | Accountname | alle]', right: 'adminweapon.take' }, // WAFFEN2 19.12.2026
+  '/schrank': { group: 'Team', usage: '/schrank add <Fraktion> <ItemID> <Rang> <Preis> <alle|gtf|medic> <ja|nein> | bearbeiten <ID> <Rang> <Preis> | haken <ID> <ja|nein> | remove <ID>', right: 'fraction.lockerManage' }, // WAFFEN2 19.12.2026
   '/waffenicons': { group: 'Team', usage: '/waffenicons', right: 'weapons.iconCheck' }, // WAFFEN2 19.12.2026
   '/chiphaendler': { group: 'Team', usage: '/chiphaendler punkt add <Name> | punkt remove <ID> | punkt list', right: 'chiptuning.manage' }, // CHIPTUNE 19.12.2026
   '/adminrang': {
