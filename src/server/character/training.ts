@@ -20,7 +20,7 @@ import type { Character } from './character';
  * - Stand 90–125 in 5er-Schritten; 100 = GTA-Standard-Sprint, darüber schneller, darunter langsamer (Client player-state).
  * - Je 3 erfolgreiche Übungen +5, höchstens 3 Erhöhungen je Tag; danach läuft die Übung weiter, bringt aber nichts.
  * - Übungsbeginn kostet 1 % Essen und 1 % Trinken.
- * - −5 je Kalendertag (Serverzeitzone, auch offline verbrachte Tage beim nächsten Login), nie unter 90.
+ * - −5 je Kalendertag, an dem man online ist (Serverzeitzone; Offline-Tage zählen nicht – Betreiber 19.12.2026), nie unter 90.
  * - Fallen Essen oder Trinken unter 10 %: −10 (je Bedürfnis und Unterschreitung einmal).
  */
 const log = createLogger('training');
@@ -36,7 +36,7 @@ const S_MIN = defineSetting({ key: 'training.minLevel', label: 'Training: Tiefst
 const S_SESSIONS = defineSetting({ key: 'training.sessionsPerGain', label: 'Training: erfolgreiche Übungen je Erhöhung', category: 'Charakter', type: 'int', default: 3, min: 1, max: 20 });
 const S_DAILY_GAINS = defineSetting({ key: 'training.maxGainsPerDay', label: 'Training: Erhöhungen höchstens je Tag', category: 'Charakter', type: 'int', default: 3, min: 0, max: 20, hint: 'danach bringt Training am selben Tag nichts mehr' });
 const S_NEED_COST = defineSetting({ key: 'training.needCost', label: 'Training: Essen/Trinken-Verbrauch je Übungsbeginn (%)', category: 'Charakter', type: 'int', default: 1, min: 0, max: 20 });
-const S_DECAY_DAY = defineSetting({ key: 'training.decayPerDay', label: 'Training: Abbau je Tag (Punkte)', category: 'Charakter', type: 'int', default: 5, min: 0, max: 50, hint: '0 = kein Abbau; zählt auch offline verbrachte Tage' });
+const S_DECAY_DAY = defineSetting({ key: 'training.decayPerDay', label: 'Training: Abbau je Tag (Punkte)', category: 'Charakter', type: 'int', default: 5, min: 0, max: 50, hint: '0 = kein Abbau; nur Tage, an denen man online ist' });
 const S_HUNGER_PENALTY = defineSetting({ key: 'training.hungerPenalty', label: 'Training: Abzug bei Essen/Trinken unter Schwelle (Punkte)', category: 'Charakter', type: 'int', default: 10, min: 0, max: 50, hint: '0 = aus' });
 const S_HUNGER_THRESHOLD = defineSetting({ key: 'training.hungerThreshold', label: 'Training: Schwelle Essen/Trinken (%)', category: 'Charakter', type: 'int', default: 10, min: 1, max: 50 });
 
@@ -70,7 +70,8 @@ function sendTraining(c: Character): void {
 }
 
 /**
- * Tagesabbau: −5 je vergangenem Kalendertag seit dem letzten Abbau (auch offline), nie unter den Tiefststand. Beim ersten
+ * Tagesabbau: −5 einmal je Kalendertag, an dem man online ist (Login oder stündliche Prüfung); offline verbrachte Tage
+ * zählen nicht, egal wie lange die Pause war. Nie unter den Tiefststand. Beim ersten
  * Aufruf wird nur der Tag gemerkt. Altbestände außerhalb 90–125 werden in den Bereich gesetzt. Liefert true bei Änderung.
  */
 export function applyDailyDecay(c: Character, today: string = dayKey()): boolean {
@@ -79,7 +80,7 @@ export function applyDailyDecay(c: Character, today: string = dayKey()): boolean
   if (!c.trainingDecayDay) c.trainingDecayDay = today;
   const days = daysBetween(c.trainingDecayDay, today);
   if (days > 0) {
-    c.trainingLevel -= S_DECAY_DAY.get() * days;
+    c.trainingLevel -= S_DECAY_DAY.get();
     c.trainingDecayDay = today;
   }
   c.trainingLevel = clampLevel(c.trainingLevel);

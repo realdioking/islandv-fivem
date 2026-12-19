@@ -5,7 +5,7 @@
 - Geändert: Der Trainingsstand liegt zwischen 90 und 125 und ändert sich in 5er-Schritten. Bei 100 sprintet man so schnell wie normal in GTA, darüber schneller und darunter langsamer (90 = 10 % langsamer).
 - Geändert: Für je 3 abgeschlossene Übungen gibt es +5 Punkte, höchstens 3-mal am Tag. Danach kann man weiter trainieren, bekommt an dem Tag aber keine Punkte mehr. Nach jeder Übung steht der Fortschritt da (z. B. 2/3).
 - Neu: Jeder Übungsbeginn kostet 1 % Essen und 1 % Trinken.
-- Geändert: Statt −10 pro Stunde über 100 % verliert man jetzt 5 Punkte pro Tag, bis höchstens 90. Tage, an denen man offline war, werden beim nächsten Login abgezogen.
+- Geändert: Statt −10 pro Stunde über 100 % verliert man jetzt 5 Punkte an jedem Tag, an dem man online ist, bis höchstens 90. Tage, an denen man offline war, zählen nicht.
 - Neu: Fällt Essen oder Trinken unter 10 %, sinkt der Trainingsstand um 10 Punkte (je Bedürfnis einmal pro Unterschreitung).
 - Neu: Alle Werte sind in /settings → Charakter einstellbar. Die alte Einstellung „Abbau über 100 % je Stunde“ entfällt.
 

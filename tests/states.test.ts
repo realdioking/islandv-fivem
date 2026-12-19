@@ -165,7 +165,7 @@ describe('checkUnreadEmails gebündelt (Gesamtprüfung 13.12.2026)', () => {
 });
 
 describe('TRAIN2: Tagesabbau statt stündlich −10', () => {
-  it('erster Aufruf merkt nur den Tag, danach −5 je Kalendertag (auch mehrere offline), nie unter 90', async () => {
+  it('erster Aufruf merkt nur den Tag, danach −5 je Online-Tag (Offline-Tage zählen nicht), nie unter 90', async () => {
     Object.assign(c, { trainingLevel: 125, trainingDecayDay: '' });
     S.trainingTick(c, '2026-12-19');
     expect(c.trainingLevel).toBe(125);
@@ -178,9 +178,13 @@ describe('TRAIN2: Tagesabbau statt stündlich −10', () => {
     const save = executed.at(-1)!;
     expect(save.sql).toContain('`training_decay_day` = ?');
     expect(save.params).toEqual([120, 0, 0, null, '2026-12-20', 100]);
-    S.trainingTick(c, '2027-01-02'); // 13 Tage → −65, Untergrenze 90
+    S.trainingTick(c, '2027-01-02'); // 13 Tage Pause → nur ein Online-Tag: −5
+    expect(c.trainingLevel).toBe(115);
+    S.trainingTick(c, '2027-01-02');
+    expect(c.trainingLevel).toBe(115);
+    for (const d of ['03', '04', '05', '06', '07', '08']) S.trainingTick(c, `2027-01-${d}`);
     expect(c.trainingLevel).toBe(90);
-    S.trainingTick(c, '2027-01-03');
+    S.trainingTick(c, '2027-01-09');
     expect(c.trainingLevel).toBe(90);
   });
   it('Altbestand außerhalb 90–125 wird in den Bereich gesetzt', () => {

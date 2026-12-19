@@ -6883,8 +6883,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        "done": false
       },
       {
-       "id": "6q8axm",
-       "text": "Am nächsten Tag (oder nach Login am Folgetag) Stand −5; nie unter 90",
+       "id": "15kmyed",
+       "text": "Am nächsten Tag online (Login oder stündliche Prüfung) Stand −5; nach mehreren Tagen offline beim Login nur −5; nie unter 90",
        "done": false
       },
       {

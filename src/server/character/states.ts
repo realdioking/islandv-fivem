@@ -99,7 +99,7 @@ export async function emailTick(c: Character): Promise<void> {
   await emailTickAll([c]);
 }
 
-/** changePlayerTraining für einen Charakter – TRAIN2: Tagesabbau (−5 je Kalendertag, nie unter 90) */
+/** changePlayerTraining für einen Charakter – TRAIN2: Tagesabbau (−5 je Online-Tag, nie unter 90) */
 export function trainingTick(c: Character, today?: string): boolean {
   if (!c.online || !c.loaded) return false;
   return applyDailyDecay(c, today);

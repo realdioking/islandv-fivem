@@ -102,7 +102,7 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
       null,
     );
   }, 500);
-  // TRAIN2 19.12.2026: offline verbrachte Tage beim Login abziehen (−5 je Tag, nie unter 90)
+  // TRAIN2 19.12.2026: erster Online-Tag nach dem letzten Abbau → −5 (Offline-Tage zählen nicht, nie unter 90)
   applyDailyDecay(c);
   setTimeout(() => {
     p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
