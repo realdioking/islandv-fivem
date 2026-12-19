@@ -13,6 +13,7 @@ import { onPressL, PressLOrder } from '../keypress/press-l';
 import { distance3 } from '../../shared/math';
 import { logDoorAccess } from './door-access-log';
 import { isCoupled, jumpPointList, mayLockJump, type JumpPoint } from './places';
+import { FOOT_ONLY, VEHICLE_JUMP_RANGE, jumpVehicle, vehicleOf } from './vehicle-jump';
 
 /**
  * ELEVATOR 19.12.2026 (Betreiber: „ich möchte eine elevator funktion, bau das in jumppoint mit ein das man jumppoints
@@ -27,6 +28,8 @@ import { isCoupled, jumpPointList, mayLockJump, type JumpPoint } from './places'
  * Schloss: Ein Stockwerk ist abgeschlossen, wenn alle Jumppoints, die dort enden, abgeschlossen sind – so wie ein
  * einzelner Jumppoint in beide Richtungen sperrt. L an einem Stockwerk schaltet die dort endenden Jumppoints, die der
  * Spieler bedienen darf (Fraktion + LOCKACCESS). Der Zustand steht in `jumppoint.locked` und bleibt über Neustarts.
+ *
+ * Fahrzeuge (JUMPVEH): Im Fahrzeug zählen nur Stockwerke, an denen ein Jumppoint mit `vehicle` = 1 endet (Autoaufzug).
  *
  * Sicherheit: Die Menüauswahl kommt nur als Index; der Server merkt sich je Spieler die angebotenen Ziele und prüft bei
  * der Auswahl erneut Standort, Kopplung und Schloss.
@@ -71,10 +74,15 @@ export function elevatorFloors(elevator: number, list = jumpPointList()): Floor[
   return floors;
 }
 
+/** Stockwerk mit Fahrzeug erreichbar? */
+export const floorVehicle = (f: Floor): boolean => f.ends.some((e) => e.j.vehicle);
+/** Ankunftsrichtung für Fahrzeuge (erste gesetzte der hier endenden Jumppoints) */
+const floorHeading = (f: Floor): number | null => f.ends.filter((e) => e.j.vehicle).map((e) => (e.end === 'a' ? e.j.headingA : e.j.headingB)).find((h) => h !== null) ?? null;
+
 export const floorLocked = (f: Floor): boolean => f.ends.every((e) => e.j.locked);
 
 /** Stockwerk eines gekoppelten Aufzugs, an dem der Spieler steht */
-function floorAt(p: IvPlayer, range: number): { elevator: number; floors: Floor[]; here: Floor } | null {
+export function floorAt(p: IvPlayer, range: number): { elevator: number; floors: Floor[]; here: Floor } | null {
   for (const j of jumpPointList()) {
     if (!isCoupled(j) || j.elevator === null) continue;
     if (p.distanceTo(j.a) > range && p.distanceTo(j.b) > range) continue;
@@ -86,9 +94,10 @@ function floorAt(p: IvPlayer, range: number): { elevator: number; floors: Floor[
 }
 
 /** Je Spieler die zuletzt angebotenen Ziele (Index = Menüeintrag) */
-const offers = new Map<number, { elevator: number; from: Vec3; targets: Vec3[] }>();
+const offers = new Map<number, { elevator: number; from: Vec3; targets: Vec3[]; vehicle: number }>();
 
-export function elevatorMenu(floors: readonly Floor[], here: Floor) {
+export function elevatorMenu(all: readonly Floor[], here: Floor, inVehicle = false) {
+  const floors = inVehicle ? all.filter((f) => f === here || floorVehicle(f)) : all;
   const options: { id: number; title: string; description: string; function: string }[] = [{ id: 0, title: 'Exit', description: 'Fenster schließen', function: 'nativeUI_close' }];
   const targets: Vec3[] = [];
   for (const f of [...floors].reverse()) {
@@ -106,14 +115,21 @@ export function elevatorMenu(floors: readonly Floor[], here: Floor) {
 }
 
 function pressEElevator(p: IvPlayer): boolean {
-  const at = floorAt(p, USE_RANGE);
+  const veh = vehicleOf(p);
+  // Im Fahrzeug gilt der größere Abstand nur an Stockwerken, die für Fahrzeuge freigegeben sind
+  const near = veh ? floorAt(p, VEHICLE_JUMP_RANGE) : null;
+  const at = near && floorVehicle(near.here) ? near : floorAt(p, USE_RANGE);
   if (!at) return false;
+  if (veh && !floorVehicle(at.here)) {
+    notify(p, 'red', 'Aufzug', FOOT_ONLY);
+    return true;
+  }
   if (floorLocked(at.here)) {
     notify(p, 'red', 'Aufzug', 'Der Aufzug ist hier abgeschlossen!');
     return true;
   }
-  const { menu, targets } = elevatorMenu(at.floors, at.here);
-  offers.set(p.id, { elevator: at.elevator, from: at.here.pos, targets });
+  const { menu, targets } = elevatorMenu(at.floors, at.here, veh !== 0);
+  offers.set(p.id, { elevator: at.elevator, from: at.here.pos, targets, vehicle: veh });
   p.triggerEvent('window_show', 'NativeUI', JSON.stringify(menu));
   p.triggerEvent('chat_disable');
   return true;
@@ -125,12 +141,18 @@ export function chooseFloor(p: IvPlayer, c: Character, index: number): string | 
   offers.delete(p.id);
   const target = offer?.targets[index];
   if (!offer || !target) return null;
-  if (p.distanceTo(offer.from) > USE_RANGE + 1) return 'Du stehst nicht mehr am Aufzug.';
+  const veh = vehicleOf(p);
+  if (veh !== offer.vehicle) return 'Ein- oder Aussteigen hat die Fahrt abgebrochen.';
+  if (p.distanceTo(offer.from) > (veh ? VEHICLE_JUMP_RANGE : USE_RANGE) + 1) return 'Du stehst nicht mehr am Aufzug.';
   const floors = elevatorFloors(offer.elevator);
   const from = floors.find((f) => distance3(f.pos, offer.from) <= FLOOR_MERGE);
   const to = floors.find((f) => distance3(f.pos, target) <= FLOOR_MERGE);
   if (!from || !to || from === to) return 'Dieses Stockwerk gibt es nicht mehr.';
   if (floorLocked(from) || floorLocked(to)) return 'Dieses Stockwerk ist abgeschlossen.';
+  if (veh) {
+    if (!floorVehicle(from) || !floorVehicle(to)) return FOOT_ONLY;
+    return jumpVehicle(p, veh, to.pos, floorHeading(to)) ?? '';
+  }
   p.position = to.pos;
   c.exitHouseAndJumppoint();
   c.shortFreeze();

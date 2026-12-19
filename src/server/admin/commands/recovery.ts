@@ -4,6 +4,7 @@ import { takeOnlineTarget, takeTargetOrSelf, rpLabel, TARGET_NOT_FOUND } from '.
 import { applySkin, loadAppearance, setClothes } from '../../character/skin';
 import { db } from '../../core/db';
 import { notify } from '../../core/notify';
+import type { IvPlayer } from '../../core/player';
 import { removeMedicCallsOf } from '../../death/medic-calls';
 import { forgetLastHit } from '../../weapons/damage';
 import { logAdmin } from '../log';
@@ -11,12 +12,13 @@ import { command } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
 import { Fraction } from '../../../shared/fractions';
 
-const R = defineRights('Spieler', {
+export const RECOVERY_RIGHTS = defineRights('Spieler', {
   revive: { label: '/revive – Spieler wiederbeleben', minRank: 4 },
   reviveall: { label: '/reviveall – alle Spieler wiederbeleben', minRank: 6 },
   uncuff: { label: '/uncuff – Handschellen eines Spielers lösen', minRank: 3 },
   remped: { label: '/remped – Ped-Modell zurücksetzen', minRank: 5 },
 });
+const R = RECOVERY_RIGHTS;
 
 /**
  * ADM-01 / PLY-07 – Spielerzustand zurücksetzen aus ChatEvent.chat_send ("TEAM COMMANDS"): /revive, /reviveall, /uncuff, /remped.
@@ -73,6 +75,18 @@ async function resetPed(t: Character): Promise<void> {
   t.weapons.giveAll();
 }
 
+/** ADMPANEL 19.12.2026: gemeinsam für /uncuff und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export function uncuffAction(p: IvPlayer, c: Character, t: Character): void {
+  t.cuffed = false;
+  t.policeCuffed = false;
+  t.player.triggerEvent('player_setCuffed', false);
+  t.player.triggerEvent('player_freeze', false);
+  t.player.triggerEvent('player_actionLock', false);
+  stopAnimation(t);
+  notify(p, 'green', 'Entfesseln', `Du hast ${rpLabel(t)} entfesselt!`);
+  logAdmin(p, 'Entfesseln', `${rpLabel(c)} hat ${rpLabel(t)} entfesselt!`, true);
+}
+
 export function registerRecoveryCommands(): void {
   // /revive Vorname Nachname (Level 4+)
   command('/revive', ({ p, c, check }) => {
@@ -116,14 +130,7 @@ export function registerRecoveryCommands(): void {
     if (!can(p, R.uncuff)) return;
     const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t || !c.aduty) return;
-    t.cuffed = false;
-    t.policeCuffed = false;
-    t.player.triggerEvent('player_setCuffed', false);
-    t.player.triggerEvent('player_freeze', false);
-    t.player.triggerEvent('player_actionLock', false);
-    stopAnimation(t);
-    notify(p, 'green', 'Entfesseln', `Du hast ${rpLabel(t)} entfesselt!`);
-    logAdmin(p, 'Entfesseln', `${rpLabel(c)} hat ${rpLabel(t)} entfesselt!`, true);
+    uncuffAction(p, c, t);
   });
 
   // /remped [Vorname Nachname|Accountname] (Level 5+) – Modell zurücksetzen (mit Ziel: Ziel, sonst man selbst)

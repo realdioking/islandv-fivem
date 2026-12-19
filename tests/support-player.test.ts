@@ -181,6 +181,46 @@ describe('Erlaubte Charakteranzahl (12.12.2026)', () => {
   });
 });
 
+describe('ADMPANEL 19.12.2026: ergänzte Aktionen', () => {
+  const run = (a: string, params: Record<string, unknown> = {}) => S.runPlayerAction(admin.player, admin, 'Ziel', a, params);
+  it('heilen/Weste/Nachricht/Dimension je nach Recht; Admindienst wo der Befehl ihn verlangt', async () => {
+    perm.setAdminLevel(admin.player, 3);
+    expect(await run('heal')).toBe('Keine Berechtigung');
+    expect(await run('message', { text: 'Bitte melden' })).toBeNull();
+    expect(notes(2)).toContain('Bitte melden');
+    expect(await run('message', { text: ' ' })).toMatch(/Nachricht/);
+    perm.setAdminLevel(admin.player, 4);
+    target.foodLevel = 10;
+    expect(await run('heal')).toBeNull();
+    expect(target.foodLevel).toBe(100);
+    target.dead = true;
+    expect(await run('heal')).toMatch(/Revive/);
+    target.dead = false;
+    expect(await run('armor')).toBeNull();
+    admin.aduty = false;
+    for (const a of ['uncuff', 'freeze', 'setdim']) expect(await run(a, { dimension: 0 }), a).toBe('Nur im Admindienst');
+    admin.aduty = true;
+    target.cuffed = true;
+    expect(await run('uncuff')).toBeNull();
+    expect(target.cuffed).toBe(false);
+    expect(await run('freeze')).toBeNull();
+    expect(emitted.some((e) => e.target === 2 && e.name === 'player_afreeze')).toBe(true);
+    expect(await run('setdim', { dimension: 0 })).toBeNull();
+  });
+  it('Entlassen nur, wer sitzt; Item nur gültig; Fraktionssperre ist eine gültige Aktion', async () => {
+    perm.setAdminLevel(admin.player, 8);
+    expect(await run('uajail')).toMatch(/nicht im Admin-Knast/);
+    expect(await run('ucpjail')).toMatch(/nicht im CP-Prison/);
+    expect(await run('giveitem', { itemId: 999999, amount: 1 })).toMatch(/kein Item/);
+    expect(await run('giveitem', { itemId: 1, amount: 0 })).toMatch(/Anzahl/);
+    expect(await run('unwarn', { id: 4 })).toMatch(/Keine aktive Verwarnung/);
+    expect(await run('remfs')).toBe('Keine aktive Fraktionssperre');
+    target.frakSperre = new Date(Date.now() + 60_000);
+    expect(await run('remfs')).toBeNull();
+    expect(target.frakSperre).toBeNull();
+  });
+});
+
 describe('Anti-Cheat-Panel', () => {
   it('Akte im Spielerfenster nur mit Recht acinfo (Rang 3); Aktionen je Rang', async () => {
     perm.setAdminLevel(admin.player, 2);

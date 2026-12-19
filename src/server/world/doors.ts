@@ -19,6 +19,7 @@ import { logDoorAccess, registerDoorAccessLog, type DoorAccessAction } from './d
 import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { isLeader, lockRankOk } from '../fraction/access-rights';
+import { raiseSecurityAlarm } from '../crime/security-alarm';
 
 const R = defineRights('Türen', {
   fractionDoors: { key: 'tueren.fraktion', label: 'Fraktionstüren auf-/abschließen (SAPD/FIB immer, übrige im Admindienst)', minRank: 5 },
@@ -48,7 +49,7 @@ const ITEM_LOCKPICK = 65;
 const ITEM_TORCH = 66;
 const LOCKPICK_RANGE = 1.5;
 const TORCH_RANGE = 2.5;
-const SECURITY_FRACTIONS = new Set(STATE_FRACTIONS);
+const SECURITY_FRACTIONS: ReadonlySet<number> = new Set<number>(STATE_FRACTIONS);
 const RELOCK_DOOR: Vec3 = { x: -2956.8687, y: 484.45926, z: 15.6753 };
 /* 13.12.2026 (Betreiberwunsch): Türsystem-Zeiten live über /settings (Kategorie „Türen“) */
 const RELOCK_MS = scaledSetting('doors.relockMinutes', 'Geknackte Tür (Wiederverschluss-Tür) schließt wieder nach', 'Türen', MINUTES_MS, 60 * 60_000, { min: 1, max: 1440 });
@@ -203,15 +204,49 @@ export async function pressLDoors(p: IvPlayer, c: Character): Promise<boolean> {
 
 /* ---------- Aufbrechen ---------- */
 function doorFor(p: IvPlayer, itemId: number, range: number): Door | undefined {
-  return [...doors.values()].find((d) => p.distanceTo(pos(d)) <= range && d.itemId === itemId);
+  // 19.12.2026: nur abgeschlossene Türen – an einer offenen gibt es nichts aufzubrechen (und keinen Alarm)
+  return [...doors.values()].find((d) => d.locked && p.distanceTo(pos(d)) <= range && d.itemId === itemId);
+}
+
+/** JUMPBREAK 19.12.2026: weiteres Ziel neben den Türen (Jumppoints, world/jumppoint-break.ts) */
+export interface BreakTarget {
+  name: string;
+  /** Standort für den Notruf */
+  at: Vec3;
+  seconds: number;
+  isLocked: () => boolean;
+  /** Öffnen; optional die Fraktionen, deren Mitglieder zusätzlich zum PD benachrichtigt werden */
+  open: () => ReadonlySet<number> | undefined;
+}
+type BreakTargetFinder = (p: IvPlayer, itemId: number, range: number) => BreakTarget | null;
+let otherTarget: BreakTargetFinder = () => null;
+export function registerBreakTarget(fn: BreakTargetFinder): void {
+  otherTarget = fn;
+}
+function breakTargetFor(p: IvPlayer, itemId: number, range: number): BreakTarget | null {
+  const door = doorFor(p, itemId, range);
+  if (!door) return otherTarget(p, itemId, range);
+  return {
+    name: door.name || (door.isHouseDoor ? `Haus Nr. ${door.houseId}` : `Tür ${door.id}`),
+    at: pos(door),
+    seconds: door.breaktime,
+    isLocked: () => door.locked,
+    open: () => {
+      const leaves = withDoubleLeaves([door]);
+      setDoorsLocked(leaves, false);
+      if (itemId === ITEM_LOCKPICK && dist3(pos(door), RELOCK_DOOR) <= 5) setTimeout(() => setDoorsLocked(leaves, true), RELOCK_MS());
+      if (itemId === ITEM_LOCKPICK && SECURITY_FRACTIONS.has(door.fractionId)) return SECURITY_FRACTIONS;
+      return undefined;
+    },
+  };
 }
 
 /**
- * 12.12.2026 (Fahrzeugdiebstahl, vehicles/theft.ts): Hat der Dietrich hier ein Tür- oder Fessel-Ziel? Dann behält das
+ * 12.12.2026 (Fahrzeugdiebstahl, vehicles/theft.ts): Hat der Dietrich hier ein Tür-, Jumppoint- oder Fessel-Ziel? Dann behält das
  * bisherige Verhalten (Tür aufbrechen / Person befreien) Vorrang vor dem Fahrzeug.
  */
 export function lockpickHasDoorOrCuffTarget(p: IvPlayer, c: Character): boolean {
-  if (doorFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE)) return true;
+  if (breakTargetFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE)) return true;
   for (const o of characters.values()) if (o !== c && o.loaded && o.policeCuffed && p.distanceTo(o.player.position) < 2) return true;
   return false;
 }
@@ -222,27 +257,26 @@ function finishUse(c: Character): void {
   c.player.triggerEvent('progress_visible', false);
 }
 
-function breakDoor(c: Character, itemId: number, door: Door, consumeChance: number): void {
+function breakOpen(c: Character, itemId: number, t: BreakTarget, consumeChance: number): void {
   startTimedUse(c, itemId, {
     dict: 'amb@medic@standing@kneel@base',
     anim: 'base',
-    ms: door.breaktime * 1000,
+    ms: t.seconds * 1000,
     freeze: true,
     done: () => {
-      // Bestand: das Werkzeug geht nur mit der angegebenen Wahrscheinlichkeit kaputt, die Tür öffnet immer
-      if (Math.random() < consumeChance) c.inv.takeItem(itemId, 1);
-      const leaves = withDoubleLeaves([door]);
-      setDoorsLocked(leaves, false);
-      if (itemId === ITEM_LOCKPICK && dist3(pos(door), RELOCK_DOOR) <= 5) {
-        setTimeout(() => setDoorsLocked(leaves, true), RELOCK_MS());
-      }
-      if (itemId === ITEM_LOCKPICK && SECURITY_FRACTIONS.has(door.fractionId)) {
-        for (const o of characters.values()) {
-          if (o.loaded && SECURITY_FRACTIONS.has(o.fractionId)) notify(o.player, 'red', 'Security Breach', `Es wurde ein Sicherheitsvorfall bei ${door.name} gemeldet!`);
-        }
-      }
-      notify(c.player, 'green', 'Inventar', 'Schloss geknackt!');
       finishUse(c);
+      if (!t.isLocked()) return notify(c.player, 'yellow', 'Inventar', 'Das Schloss ist bereits offen.');
+      // Bestand: das Werkzeug geht nur mit der angegebenen Wahrscheinlichkeit kaputt, das Schloss öffnet immer
+      if (Math.random() < consumeChance) c.inv.takeItem(itemId, 1);
+      const staff = t.open();
+      notify(c.player, 'green', 'Inventar', 'Schloss geknackt!');
+      // SECALARM 19.12.2026: Notruf an das PD erst nach erfolgreichem Aufbrechen
+      const alerted = new Set(raiseSecurityAlarm(t.name, t.at));
+      // Bestand: an Türen der Staatsfraktionen auch deren übrige Mitglieder benachrichtigen (ohne doppelte Meldung)
+      if (!staff) return;
+      for (const o of characters.values()) {
+        if (o.loaded && staff.has(o.fractionId) && !alerted.has(o)) notify(o.player, 'red', 'Security Breach', `Es wurde ein Sicherheitsvorfall bei ${t.name} gemeldet!`);
+      }
     },
   });
 }
@@ -306,15 +340,15 @@ export function registerDoors(): void {
   });
   registerItemUse(ITEM_LOCKPICK, (p, c) => {
     if (!canStartUse(c)) return;
-    const door = doorFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE);
-    if (door) return breakDoor(c, ITEM_LOCKPICK, door, S_LOCKPICK_BREAK.get() / 100);
+    const lock = breakTargetFor(p, ITEM_LOCKPICK, LOCKPICK_RANGE);
+    if (lock) return breakOpen(c, ITEM_LOCKPICK, lock, S_LOCKPICK_BREAK.get() / 100);
     freeCuffed(p, c);
   });
   // Schweißbrenner: Labor und Szenarien hängen sich als Abfangen davor (inventory/use/registry.ts)
   registerItemUse(ITEM_TORCH, (p, c) => {
     if (!canStartUse(c)) return;
-    const door = doorFor(p, ITEM_TORCH, TORCH_RANGE);
-    if (door) breakDoor(c, ITEM_TORCH, door, S_TORCH_BREAK.get() / 100);
+    const lock = breakTargetFor(p, ITEM_TORCH, TORCH_RANGE);
+    if (lock) breakOpen(c, ITEM_TORCH, lock, S_TORCH_BREAK.get() / 100);
     else return torchFallback?.(p, c);
   });
 }

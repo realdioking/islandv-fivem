@@ -550,7 +550,7 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 
 - [ ] Server startet mit V070–V075 ohne Fehler; neue Icons (Auftragsbrett, IslaPic, Rennen, Wettbewerbe, Schwarzgeld) werden angezeigt
 - [ ] Auftragsbrett: Gang stellt Auftrag über 1.000 $ ein → Geld sofort weg; Zivilist sieht nur Decknamen, nimmt an, schreibt Nachricht; Auftraggeber bestätigt → 950 $ beim Auftragnehmer; Zurückziehen ohne Auftragnehmer → volle Erstattung; abgelaufener Auftrag mit Auftragnehmer in `/auftragsmeldungen`, `/auftrag <ID> erstatten Test` im Admin-Log <!-- auto: event=laptop_contracts_open event=laptop_contracts_accept event=laptop_contracts_confirm event=laptop_contracts_withdraw cmd=/auftragsmeldungen cmd=/auftrag -->
-- [ ] Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, nach ca. 5 s „Stiller Alarm“ in der Leitstelle, danach im Haus; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail
+- [ ] Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, danach im Haus und erst dann Notruf „Es wurde ein Sicherheitsalarm gemeldet“ in der Leitstelle; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail
 - [ ] Geldwäsche: `/waschadmin punkt add Test`, Schwarzgeld geben, `/waschen 2000` → nach Dauer (Schnellmodus 30 s) `/waschen abholen` 1.400 $; Firma mit `/waschadmin firma <ID> an` → `/waschen 4000` am Businesskonto → 3.000 $ auf dem Firmenkonto; ohne Freischaltung abgelehnt <!-- auto: cmd=/waschadmin cmd=/waschen -->
 - [ ] Schmuggel: Vespucci-Bootsgarage `/schmuggel start`, Boot, nach Paleto → Army im Dienst sieht kurz Blip; Ankunft → 100 Bündel Schwarzgeld; Luftroute unter 80 m → kein Blip, darüber Blip; Schmuggler fesseln und Kiste nehmen → Auftrag scheitert <!-- auto: cmd=/schmuggel -->
 - [ ] Rennen: `/strecke neu Test`, zwei `/strecke cp`, `/strecke fertig` → Blip am Start; eigenes Auto E → Countdown hält fest, Checkpoints, HUD, Zielmeldung, Zeit in der App; Aussteigen/Fahrzeugwechsel → Abbruch; Fraktionsfahrzeug abgelehnt; Lobby mit zwei Spielern → Platzierung; `/tp` während Lauf → Abbruch ohne Anti-Cheat-Eintrag <!-- auto: cmd=/strecke event=races_request -->
@@ -907,6 +907,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Klick auf ein Item: unten im Inventar Name + Benutzen/Teilen/Geben/Wegwerfen (alt + neu), Item markiert; × schließt
 - [ ] Kein kaputtes Bild mehr im Inventar (fehlendes Icon → Original oder leer)
 - [ ] Fort Zancudo: keine Panzer/Militärfahrzeuge; Strand: keine fahrenden NPC-Motorräder; Wasser: keine NPC-Boote
+- [ ] Casino: Parkplatz und Vorfahrt ohne zufällige NPC-Fahrzeuge, auch nach 10 Minuten und nach Wegfahren/Wiederkommen
+- [ ] /settings → Welt → „Geparkte NPC-Fahrzeuge erlauben“ aus: nach höchstens 30 s nirgends mehr geparkte NPC-Autos; wieder an: sie kommen zurück
+- [ ] NPC-Wächter: Laden-/Job-NPCs, Jagdtiere, Miet-, Job- und Spielerfahrzeuge erscheinen weiterhin normal
+- [ ] Support-Laptop → Spielerliste → Adminpanel: neue Aktionen (Heilen, Weste, Entfesseln, Festsetzen, Nachricht, Item geben, Entlassen, Verwarnung zurücknehmen, Fraktionssperre aufheben)
+- [ ] Fraktions-Apps → Verwaltung: jede Mitgliederzeile einzeilig; Special Units: Dienstzeiten, Protokoll, Verwalten (grün) in dieser Reihenfolge
+- [ ] Dienstzeiten: Spalte „Rang“ zeigt bei allen die Zahl
 - [ ] Geparkte NPC-Autos in der Stadt gibt es weiter (Fahrzeugdiebstahl)
 - [ ] Unter Wasser ca. 50 Sekunden Luft; /settings → Welt → Wert ändern wirkt sofort
 - [ ] Motor mit O an/aus (und P drücken), danach tauchen → weiterhin ca. 50 Sekunden Luft, nicht nach 2 Sekunden tot
@@ -1416,6 +1422,20 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [x] Geldautomat ein-/auszahlen, Überweisung
 - [x] Shop eines Unternehmens zeigt den Unternehmensnamen
 - [x] Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)
+
+## 107. Jumppoints mit Fahrzeug, Aufbrechen, Sicherheitsalarm (19.12.2026)
+
+- [ ] Serverstart: V127 (jumppoint_vehicle_break) ohne FEHLER
+- [ ] `/jumppoint nah` zeigt IDs; `/jumppoint fahrzeug <ID> an` → als Fahrer am Jumppoint E → Fahrzeug steht sauber auf der anderen Seite, nicht im Boden
+- [ ] Mit Mitfahrer springen: beide sitzen noch im Fahrzeug, keine „Verdacht“-Meldung
+- [ ] Am Ziel in Ausfahrtrichtung stellen, `/jumppoint richtung <ID>` → Fahrzeuge kommen in dieser Richtung an
+- [ ] Nicht freigegebener Jumppoint im Fahrzeug: „Hier kommst du nur zu Fuß durch.“, man bleibt im Fahrzeug; zu Fuß geht er wie bisher
+- [ ] Fahrzeug steht auf der anderen Seite im Weg → „Die andere Seite ist durch ein Fahrzeug blockiert.“
+- [ ] Autoaufzug: gekoppelter, freigegebener Jumppoint zeigt im Fahrzeug nur die freigegebenen Stockwerke
+- [ ] Abgeschlossenen Jumppoint mit Dietrich aufbrechen → offen; SAPD im Dienst bekommt „Es wurde ein Sicherheitsalarm gemeldet“, „Route“ im Laptop führt zum Jumppoint
+- [ ] Aufbrechen mit E abbrechen (Tür, Jumppoint, Haus) → kein Notruf
+- [ ] Tür aufbrechen → Notruf mit Route zur Tür; Hauseinbruch fehlgeschlagen → kein Notruf, erfolgreich → Notruf mit Route zum Haus
+- [ ] `/jumppoint aufbrechen <ID> aus` → Dietrich wirkt dort nicht mehr
 
 ## 108. Training 90–125, Tagesabbau, Tageslimit (19.12.2026)
 

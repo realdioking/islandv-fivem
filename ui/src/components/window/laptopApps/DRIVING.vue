@@ -218,9 +218,9 @@
 
                         <div class="fs_comp_db_tile_titlebar">Befördern & Degradieren</div>
 
-                        <div class="fs_comp_content_max_manage">
+                        <div v-member-rows class="fs_comp_content_max_manage">
 
-                            <div class="fs_emergency_sub" v-for="member in drivingManage.members"
+                            <div class="fs_emergency_sub member_row" v-for="member in drivingManage.members"
                                 v-bind:key="member.id">
                                 <div class="fs_emergency_sub_1 col-5">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
                                 <div class="fs_emergency_sub_2 col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

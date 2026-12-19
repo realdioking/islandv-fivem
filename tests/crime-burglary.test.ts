@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /**
- * CRIME1 Hauseinbruch (13.12.2026, src/server/crime/burglary.ts): Sperren, Ablauf mit Dietrich, stiller Alarm, Mail an
+ * CRIME1 Hauseinbruch (13.12.2026, src/server/crime/burglary.ts): Sperren, Ablauf mit Dietrich, Sicherheitsalarm, Mail an
  * den Eigentümer, Durchsuchen mit NPC-Beute, Hauslager bleibt geschützt, Polizei darf hinein, Schwarzgeld über Setter.
  */
 const handlers = new Map<string, ((...a: unknown[]) => unknown)[]>();
@@ -232,17 +232,17 @@ describe('Sperren', () => {
 });
 
 describe('Ablauf', () => {
-  it('Erfolg: stiller Alarm mit Hausnummer, Sperren, im Haus, Mail an Eigentümer, Protokoll', async () => {
+  it('Erfolg: Sicherheitsalarm mit Hausnummer, Sperren, im Haus, Mail an Eigentümer, Protokoll', async () => {
     online(cop);
     await breakIn();
     expect(thief.inHouseId).toBe(5);
     expect(thief.player.dimension).toBe(houses.HOUSE_BUCKET_BASE + 5);
     expect(B.burglarySession(thief.characterId)).toBeTruthy();
-    // Alarm im Schnellmodus nach 5 s → schon vor dem Ende des Aufbrechens (10 s) ausgelöst
+    // SECALARM 19.12.2026: Notruf erst nach erfolgreichem Aufbrechen
     const calls = [...service.serviceCalls('lspd').values()];
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ name: 'Stiller Alarm', text: 'Einbruch in Haus Nr. 5' });
-    expect(texts(3).some((t) => t.includes('Stiller Alarm: Einbruch in Haus Nr. 5'))).toBe(true);
+    expect(calls[0]).toMatchObject({ name: 'Haus Nr. 5', text: 'Es wurde ein Sicherheitsalarm gemeldet', x: houses.houseById(5)!.x, y: houses.houseById(5)!.y });
+    expect(texts(3).some((t) => t.includes('Es wurde ein Sicherheitsalarm gemeldet: Haus Nr. 5'))).toBe(true);
     const mail = sqlOf('INSERT INTO `character_emails`')[0]!;
     expect(mail.params[0]).toBe(200);
     expect(mail.params[2]).toBe('Bei dir wurde eingebrochen');
@@ -254,7 +254,7 @@ describe('Ablauf', () => {
     expect(B.burglaryBlocked(thief, houses.houseById(5)!)).toContain('erst eingebrochen');
   });
 
-  it('Fehlschlag: kein Zutritt, Dietrich kann brechen, Protokoll „failed“, kein zweiter Alarm', async () => {
+  it('Fehlschlag: kein Zutritt, Dietrich kann brechen, Protokoll „failed“, kein Alarm', async () => {
     await breakIn(fixed(0.99)); // Erfolg nein, Verlust bei Fehlschlag (50 %) nein
     expect(thief.inHouseId).toBe(-1);
     expect(thief.inv.getItemAmount(65)).toBe(1);
@@ -264,7 +264,7 @@ describe('Ablauf', () => {
     await breakIn(() => seq.shift() ?? 0.99);
     expect(thief.inv.getItemAmount(65)).toBe(0);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(service.serviceCalls('lspd').size).toBe(1); // je Haus nur ein Alarm in 10 min
+    expect(service.serviceCalls('lspd').size).toBe(0); // Alarm nur bei Erfolg
   });
 
   it('Durchsuchen: Beute ins Inventar, Mindestabstand, begrenzte Anzahl; Hauslager bleibt zu', async () => {

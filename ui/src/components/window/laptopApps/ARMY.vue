@@ -214,9 +214,9 @@
 
                         <div class="army_comp_db_tile_titlebar">Aufstieg & Abstieg</div>
 
-                        <div class="army_comp_content_max_manage">
+                        <div v-member-rows class="army_comp_content_max_manage">
 
-                            <div class="army_emergency_sub" v-for="member in armyManage.members"
+                            <div class="army_emergency_sub member_row" v-for="member in armyManage.members"
                                 v-bind:key="member.id">
                                 <div class="army_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="army_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
                                 <div class="army_emergency_sub_2 col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

@@ -2731,8 +2731,8 @@ export const CHECKLIST_DATA: ChecklistData = {
        ]
       },
       {
-       "id": "1liyq2u",
-       "text": "Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, nach ca. 5 s „Stiller Alarm“ in der Leitstelle, danach im Haus; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail",
+       "id": "n4q646",
+       "text": "Einbruch: Dietrich an Tür eines Hauses mit Eigentümer offline (Schnellmodus) → Balken, danach im Haus und erst dann Notruf „Es wurde ein Sicherheitsalarm gemeldet“ in der Leitstelle; mehrere Stellen mit E durchsuchen → Beute; Hauslager nicht öffnenbar; Eigentümer hat Mail",
        "done": false
       },
       {
@@ -4521,6 +4521,36 @@ export const CHECKLIST_DATA: ChecklistData = {
       {
        "id": "143c21g",
        "text": "Fort Zancudo: keine Panzer/Militärfahrzeuge; Strand: keine fahrenden NPC-Motorräder; Wasser: keine NPC-Boote",
+       "done": false
+      },
+      {
+       "id": "wxwb2n",
+       "text": "Casino: Parkplatz und Vorfahrt ohne zufällige NPC-Fahrzeuge, auch nach 10 Minuten und nach Wegfahren/Wiederkommen",
+       "done": false
+      },
+      {
+       "id": "k5l55s",
+       "text": "/settings → Welt → „Geparkte NPC-Fahrzeuge erlauben“ aus: nach höchstens 30 s nirgends mehr geparkte NPC-Autos; wieder an: sie kommen zurück",
+       "done": false
+      },
+      {
+       "id": "aosthp",
+       "text": "NPC-Wächter: Laden-/Job-NPCs, Jagdtiere, Miet-, Job- und Spielerfahrzeuge erscheinen weiterhin normal",
+       "done": false
+      },
+      {
+       "id": "tgy8k1",
+       "text": "Support-Laptop → Spielerliste → Adminpanel: neue Aktionen (Heilen, Weste, Entfesseln, Festsetzen, Nachricht, Item geben, Entlassen, Verwarnung zurücknehmen, Fraktionssperre aufheben)",
+       "done": false
+      },
+      {
+       "id": "1ypfk0h",
+       "text": "Fraktions-Apps → Verwaltung: jede Mitgliederzeile einzeilig; Special Units: Dienstzeiten, Protokoll, Verwalten (grün) in dieser Reihenfolge",
+       "done": false
+      },
+      {
+       "id": "fpfyok",
+       "text": "Dienstzeiten: Spalte „Rang“ zeigt bei allen die Zahl",
        "done": false
       },
       {
@@ -6851,6 +6881,81 @@ export const CHECKLIST_DATA: ChecklistData = {
        "id": "81s3os",
        "text": "Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)",
        "done": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "107. Jumppoints mit Fahrzeug, Aufbrechen, Sicherheitsalarm (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "hh1966",
+       "text": "Serverstart: V127 (jumppoint_vehicle_break) ohne FEHLER",
+       "done": false
+      },
+      {
+       "id": "1arxpw9",
+       "text": "`/jumppoint nah` zeigt IDs; `/jumppoint fahrzeug <ID> an` → als Fahrer am Jumppoint E → Fahrzeug steht sauber auf der anderen Seite, nicht im Boden",
+       "done": false,
+       "run": [
+        "/jumppoint nah",
+        "/jumppoint fahrzeug <ID> an"
+       ]
+      },
+      {
+       "id": "hqx0f5",
+       "text": "Mit Mitfahrer springen: beide sitzen noch im Fahrzeug, keine „Verdacht“-Meldung",
+       "done": false
+      },
+      {
+       "id": "sjrd6t",
+       "text": "Am Ziel in Ausfahrtrichtung stellen, `/jumppoint richtung <ID>` → Fahrzeuge kommen in dieser Richtung an",
+       "done": false,
+       "run": [
+        "/jumppoint richtung <ID>"
+       ]
+      },
+      {
+       "id": "1i0hqay",
+       "text": "Nicht freigegebener Jumppoint im Fahrzeug: „Hier kommst du nur zu Fuß durch.“, man bleibt im Fahrzeug; zu Fuß geht er wie bisher",
+       "done": false
+      },
+      {
+       "id": "1hyb1ai",
+       "text": "Fahrzeug steht auf der anderen Seite im Weg → „Die andere Seite ist durch ein Fahrzeug blockiert.“",
+       "done": false
+      },
+      {
+       "id": "1540ewm",
+       "text": "Autoaufzug: gekoppelter, freigegebener Jumppoint zeigt im Fahrzeug nur die freigegebenen Stockwerke",
+       "done": false
+      },
+      {
+       "id": "115nvnc",
+       "text": "Abgeschlossenen Jumppoint mit Dietrich aufbrechen → offen; SAPD im Dienst bekommt „Es wurde ein Sicherheitsalarm gemeldet“, „Route“ im Laptop führt zum Jumppoint",
+       "done": false
+      },
+      {
+       "id": "1rmwne0",
+       "text": "Aufbrechen mit E abbrechen (Tür, Jumppoint, Haus) → kein Notruf",
+       "done": false
+      },
+      {
+       "id": "1pigyg9",
+       "text": "Tür aufbrechen → Notruf mit Route zur Tür; Hauseinbruch fehlgeschlagen → kein Notruf, erfolgreich → Notruf mit Route zum Haus",
+       "done": false
+      },
+      {
+       "id": "15295cp",
+       "text": "`/jumppoint aufbrechen <ID> aus` → Dietrich wirkt dort nicht mehr",
+       "done": false,
+       "run": [
+        "/jumppoint aufbrechen <ID> aus"
+       ]
       }
      ]
     }

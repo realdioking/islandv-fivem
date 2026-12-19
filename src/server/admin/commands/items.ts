@@ -1,8 +1,8 @@
-import { characters } from '../../character/character';
+import { characters, type Character } from '../../character/character';
 import { takeTargetOrSelf, rpLabel } from '../../character/lookup';
 import { hooks } from '../../core/hooks';
 import { announceAll, notify } from '../../core/notify';
-import { players } from '../../core/player';
+import { players, type IvPlayer } from '../../core/player';
 import { itemDef } from '../../inventory/catalog';
 import { weaponHash } from '../../weapons/hashes';
 import { allowTemporaryWeapon } from '../../weapons/index';
@@ -10,12 +10,13 @@ import { logAdmin } from '../log';
 import { command, tryInt } from '../../chat/registry';
 import { can, defineRights } from '../../core/rights';
 
-const R = defineRights('Items', {
+export const ITEM_RIGHTS = defineRights('Items', {
   giveitem: { label: '/giveitem – einem Spieler Items geben', minRank: 5 },
   giveall: { label: '/giveall – allen Spielern ein Item geben', minRank: 6 },
   rocket: { label: '/rocket – sich einen Feuerwerkswerfer geben', minRank: 6 },
   rocketall: { label: '/rocketall – allen Spielern Feuerwerk geben', minRank: 6 },
 });
+const R = ITEM_RIGHTS;
 
 /**
  * ADM-01 / PLY-07 – Items und Feuerwerk aus ChatEvent.chat_send ("TEAM COMMANDS"): /giveitem, /giveall, /rocket, /rocketall.
@@ -44,6 +45,18 @@ function giveFirework(src: number, ped: number, ammo: number): void {
   GiveWeaponToPed(ped, weaponHash('Firework'), ammo, false, true);
 }
 
+/** ADMPANEL 19.12.2026: gemeinsam für /giveitem und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export function giveItemAction(p: IvPlayer, t: Character, itemId: number, amount: number): string | null {
+  if (amount < 1) return 'Die Anzahl muss mindestens 1 sein!';
+  const item = itemDef(itemId);
+  if (!item) return 'Es gibt kein Item mit dieser ID!';
+  t.inv.addItem(itemId, amount);
+  notify(p, 'green', 'Admin', `Du hast ${t.firstname} ${t.lastname} ${amount}x ${item.name} gegeben!`);
+  notify(t.player, 'green', 'Admin', `Ein Admin hat dir ${amount}x ${item.name} gegeben.`);
+  logAdmin(p, 'Item', `${p.accountName ?? ''} hat ${t.firstname} ${t.lastname} ${amount}x ${item.name} gegeben!`, true);
+  return null;
+}
+
 export function registerItemCommands(): void {
   allowTemporaryWeapon((c, name) => name === 'Firework' && rocketHolders.has(c.player.id));
   hooks.playerLeaving.add('rocketCommands', (p) => {
@@ -66,8 +79,6 @@ export function registerItemCommands(): void {
       notify(p, 'red', 'Fehler', 'Der angegebene Spieler wurde nicht gefunden oder ist offline.');
       return;
     }
-    const first = t.firstname;
-    const last = t.lastname;
     const itemId = toInt32(check[1 + used]);
     const amount = toInt32(check[2 + used]);
     if (itemId === null || amount === null) {
@@ -75,19 +86,8 @@ export function registerItemCommands(): void {
       return;
     }
     if (itemId === -1) return;
-    if (amount < 1) {
-      notify(p, 'red', 'Fehler', 'Die Anzahl muss mindestens 1 sein!');
-      return;
-    }
-    const item = itemDef(itemId);
-    if (!item) {
-      notify(p, 'red', 'Admin', 'Es gibt kein Item mit dieser ID!');
-      return;
-    }
-    t.inv.addItem(itemId, amount);
-    notify(p, 'green', 'Admin', `Du hast ${first} ${last} ${amount}x ${item.name} gegeben!`);
-    notify(t.player, 'green', 'Admin', `Ein Admin hat dir ${amount}x ${item.name} gegeben.`);
-    logAdmin(p, 'Item', `${p.accountName ?? ''} hat ${first} ${last} ${amount}x ${item.name} gegeben!`, true);
+    const error = giveItemAction(p, t, itemId, amount);
+    if (error) notify(p, 'red', 'Admin', error);
   });
 
   // /giveall ItemID Anzahl (Level 6+)

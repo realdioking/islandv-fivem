@@ -40,6 +40,8 @@ Object.assign(globalThis, {
   GetHashKey: (m: string) => m,
   SetAllVehicleGeneratorsActiveInArea: rec('SetAllVehicleGeneratorsActiveInArea'),
   RemoveVehiclesFromGeneratorsInArea: rec('RemoveVehiclesFromGeneratorsInArea'),
+  SetAllVehicleGeneratorsActive: rec('SetAllVehicleGeneratorsActive'),
+  AddScenarioBlockingArea: rec('AddScenarioBlockingArea'),
   SetPedMaxTimeUnderwater: rec('SetPedMaxTimeUnderwater'),
   GlobalState: {} as Record<string, unknown>,
   setTick: (fn: () => void) => {
@@ -117,6 +119,31 @@ describe('initWorldRules', () => {
     for (const m of ['rhino', 'barracks', 'dinghy', 'seashark', 'sanchez']) expect(sup).toContainEqual([m, true]);
     expect(sup.length).toBe(SUPPRESSED_MODELS.length);
     expect(calls.find((c) => c[0] === 'SetAllVehicleGeneratorsActiveInArea')![1].slice(6)).toEqual([false, false]);
+  });
+
+  it('NPCGUARD: Casino-Parkplatz immer frei; Schalter nimmt geparkte NPC-Fahrzeuge überall weg und wieder zurück', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const gs = (globalThis as { GlobalState: Record<string, unknown> }).GlobalState;
+    const { initWorldRules, PARK_SCENARIOS } = await import('../../src/client/modules/world-rules');
+    calls.length = 0;
+    ticks.length = 0;
+    initWorldRules();
+    const areas = () => calls.filter((c) => c[0] === 'RemoveVehiclesFromGeneratorsInArea').map((c) => c[1] as number[]);
+    expect(areas().some((a) => a[0]! < 925 && a[3]! > 925 && a[1]! < 45 && a[4]! > 45 && a[0]! > 0)).toBe(true);
+    gs.ivParkedNpc = false;
+    calls.length = 0;
+    vi.advanceTimersByTime(10_000);
+    expect(areas()).toEqual([[-10_000, -10_000, -500, 10_000, 10_000, 2000, 0]]);
+    for (const sc of PARK_SCENARIOS) expect(calls).toContainEqual(['SetScenarioTypeEnabled', [sc, false]]);
+    ticks[0]!();
+    expect(calls.filter((c) => c[0] === 'SetParkedVehicleDensityMultiplierThisFrame').at(-1)![1]).toEqual([0]);
+    gs.ivParkedNpc = true;
+    calls.length = 0;
+    vi.advanceTimersByTime(10_000);
+    expect(calls.some((c) => c[0] === 'SetAllVehicleGeneratorsActive')).toBe(true);
+    ticks[0]!();
+    expect(calls.filter((c) => c[0] === 'SetParkedVehicleDensityMultiplierThisFrame').at(-1)![1]).toEqual([1]);
   });
 
   it('Luft unter Wasser: Wert aus GlobalState (höchstens 50 s), je Ped einmal', async () => {

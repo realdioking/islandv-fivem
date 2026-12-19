@@ -1,6 +1,7 @@
 import { characterOf } from '../character/character';
 import { trackEntity, untrackEntity } from '../core/entity-registry';
 import { arg } from '../../shared/validation';
+import { inNoNpcVehicleZone } from '../../shared/world-state';
 import { expectCallback, onClient } from '../core/events';
 import { createLogger } from '../core/logger';
 import { isConnected, players, type IvPlayer, type Vec3 } from '../core/player';
@@ -99,6 +100,7 @@ const randomPlate = (random: () => number = Math.random): string => {
 export function validRoadside(from: Vec3, pos: Vec3): boolean {
   if (![pos.x, pos.y, pos.z].every(Number.isFinite)) return false;
   if (pos.z < -50 || pos.z > 1500) return false;
+  if (inNoNpcVehicleZone(pos.x, pos.y, pos.z)) return false; // z. B. Casino-Parkplatz
   const d = dist2(from, pos);
   if (d < SP.minDist.get() * 0.7 || d > SP.maxDist.get() * 1.3) return false;
   for (const s of spawns.values()) if (dist2(s.pos, pos) < MIN_GAP_M) return false;

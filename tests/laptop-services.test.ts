@@ -466,7 +466,28 @@ describe('SPECIAL', () => {
     expect(d.specialduty).toBe(1);
     expect(d.offduty).toBe(7);
     expect(d.officers.find((o) => o.name === 'Swat Test')).toMatchObject({ codename: 'Viper', duty: true, dutyrank: '' });
-    expect(d.officers.find((o) => o.name === 'Cop Test')).toMatchObject({ dutyrank: 'Chief of SWAT', duty: false });
+    expect(d.officers.find((o) => o.name === 'Cop Test')).toMatchObject({ dutyrank: cop.fracRank >= 10 ? 'Directorate' : 'SWAT Chief', duty: false });
+  });
+
+  it('Bezeichnung vor dem Namen (19.12.2026): R10+ Directorate, Chief/Commander je Unit, Mitglieder leer', async () => {
+    const { dutyRank } = await import('../src/server/fraction/unit-title');
+    for (const [fid, unit] of [[2, 'SWAT'], [3, 'HRT'], [6, 'SS'], [7, 'SF']] as const) {
+      expect(dutyRank(fid, 5, true, false)).toBe(`${unit} Chief`);
+      expect(dutyRank(fid, 5, false, true)).toBe(`${unit} Commander`);
+      expect(dutyRank(fid, 5, false, false)).toBe('');
+      expect(dutyRank(fid, 10, true, false)).toBe('Directorate');
+    }
+  });
+
+  it('Dienstausweis im Special Duty (19.12.2026): Directorate, Chief, Commander, sonst Titel des Mitglieds', async () => {
+    const { dutyIdJson } = await import('../src/server/interaction/documents');
+    const none = { swatchief: false, hrtchief: false, secrservchief: false, sfchief: false, unitCommander: false };
+    const rank = (fractionId: number, over: object = {}) =>
+      (JSON.parse(dutyIdJson({ specialduty: true, fractionId, fracRank: 5, swatcn: '', hrtcn: '', secrservcn: '', sfcn: '', ...none, ...over } as never)) as { rank: string }).rank;
+    expect([2, 3, 6, 7].map((f) => rank(f))).toEqual(['SWAT Officer', 'HRT Agent', 'SS Beamter', 'SF Soldat']);
+    expect([rank(2, { swatchief: true }), rank(3, { hrtchief: true }), rank(6, { secrservchief: true }), rank(7, { sfchief: true })]).toEqual(['SWAT Chief', 'HRT Chief', 'SS Chief', 'SF Chief']);
+    expect([2, 3, 6, 7].map((f) => rank(f, { unitCommander: true }))).toEqual(['SWAT Commander', 'HRT Commander', 'SS Commander', 'SF Commander']);
+    expect(rank(2, { fracRank: 12 })).toBe('Directorate');
   });
 
   it('Verwaltung: GTF online + offline mit Rangname (BUG)', async () => {
@@ -477,7 +498,7 @@ describe('SPECIAL', () => {
     const d = lastData(7, 'laptop_special_setManageActive') as { members: Record<string, unknown>[]; currentCharacterId: number };
     // SPECIAL-Verwaltung 15.12.2026: eigene Charakter-ID (Knopf „Dienstzeiten“ beim eigenen Namen, MemberStaffButtons)
     expect(d.currentCharacterId).toBe(700);
-    expect(d.members[0]).toMatchObject({ name: 'Off Line', codename: 'Ghost', dutyrank: 'HRT Unit Chief', rankname: 'Bureau Director', online: false });
+    expect(d.members[0]).toMatchObject({ name: 'Off Line', codename: 'Ghost', dutyrank: 'Directorate', rankname: 'Bureau Director', online: false });
     expect(d.members[1]).toMatchObject({ name: 'Swat Test', codename: 'Viper', online: true, accountID: 70 });
   });
 

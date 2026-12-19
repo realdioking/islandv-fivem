@@ -174,9 +174,9 @@
 
                         <div class="lsmd_comp_db_tile_titlebar">Befördern & Degradieren</div>
 
-                        <div class="lsmd_comp_content_max_manage">
+                        <div v-member-rows class="lsmd_comp_content_max_manage">
 
-                            <div class="lsmd_emergency_sub" v-for="member in lsmcManage.members"
+                            <div class="lsmd_emergency_sub member_row" v-for="member in lsmcManage.members"
 								v-bind:key="member.id">
 								<div class="lsmd_emergency_sub_1 col-5">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
 								<div class="lsmd_emergency_sub_2 col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

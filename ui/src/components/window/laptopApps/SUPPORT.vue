@@ -419,229 +419,162 @@
 
                 </div>
 
-                <!-- Adminpanel Modal -->
+                <!-- Adminpanel (ADMPANEL 19.12.2026: Aufbau und Aussehen wie das Fenster „Dienstzeiten“, kompakte Knöpfe) -->
                 <div v-if="showAdminPanelModal" class="support_modal" @click.self="closeAdminPanel">
-                    <div class="support_modal_content support_modal_wide">
-                        <div class="support_modal_header">
-                            <h3>Adminpanel - {{ selectedPlayer ? selectedPlayer.charName : '' }}</h3>
-                            <button class="support_modal_close" @click="closeAdminPanel">
-                                <i class="fas fa-times"></i>
-                            </button>
+                    <div class="ap_window ap_window_wide">
+                        <div class="ap_head">
+                            <span class="ap_title">Adminpanel – {{ selectedPlayer ? selectedPlayer.charName : '' }}</span>
+                            <button type="button" class="ap_close" title="Schließen" @click="closeAdminPanel"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div class="ap_bar">
+                            <span v-if="detail">{{ detail.account }} (#{{ detail.accountId }}) · Charakter #{{ detail.characterId }} · Level {{ detail.level }}<template v-if="detail.teamRank"> · Team-Rang {{ detail.teamRank }}</template></span>
+                            <span v-else>Lade Spielerdaten …</span>
+                            <button type="button" class="ap_btn" title="Aktualisieren" @click="reloadDetail"><i class="fas fa-sync-alt"></i></button>
                         </div>
 
-                        <div class="support_modal_body">
-                            <div v-if="detail" class="sp_detail">
-                                <div class="sp_facts">
-                                    <div><span>Account</span>{{ detail.account }} (#{{ detail.accountId }})</div>
-                                    <div><span>Charakter</span>{{ detail.name }} (#{{ detail.characterId }}) · Level {{ detail.level }}</div>
-                                    <div><span>Fraktion</span>{{ detail.fractionId }} / Rang {{ detail.fracRank }}<template v-if="detail.teamRank"> · Team-Rang {{ detail.teamRank }}</template></div>
-                                    <div><span>Geld</span>Bar {{ $money(detail.moneyHand) }} $ · Bank {{ $money(detail.moneyBank) }} $</div>
-                                    <div><span>Charaktere</span>{{ detail.characterCount }} von {{ detail.maxCharacters }} erlaubt</div>
-                                    <div><span>Fraktionssperre</span><template v-if="detail.frakSperre">bis {{ new Date(detail.frakSperre).toLocaleString('de-DE') }}</template><template v-else>keine</template></div>
-                                    <div><span>Ort</span>{{ detail.position.x }} / {{ detail.position.y }} / {{ detail.position.z }} · Dim {{ detail.dimension }}</div>
-                                    <div><span>Status</span>
-                                        <b v-if="detail.dead" class="sp_bad">tot</b>
-                                        <b v-if="detail.adminJail" class="sp_bad">Admin-Knast</b>
-                                        <b v-if="detail.cpjail" class="sp_bad">CP-Prison</b>
-                                        <b v-if="detail.aduty" class="sp_ok">Admindienst</b>
-                                        <b v-if="!detail.dead && !detail.adminJail && !detail.cpjail && !detail.aduty">normal</b>
+                        <div v-if="detail" class="ap_content">
+                            <div class="ap_tiles">
+                                <div class="ap_tile"><div class="ap_tile_label">Bargeld</div><div class="ap_tile_value">{{ $money(detail.moneyHand) }} $</div></div>
+                                <div class="ap_tile"><div class="ap_tile_label">Bank</div><div class="ap_tile_value">{{ $money(detail.moneyBank) }} $</div></div>
+                                <div class="ap_tile"><div class="ap_tile_label">{{ detail.fractionName || 'Fraktion' }}</div><div class="ap_tile_value" :title="detail.fracRankName">{{ detail.fractionId ? 'Rang ' + detail.fracRank : 'keine' }}</div></div>
+                                <div class="ap_tile"><div class="ap_tile_label">Gesundheit / Weste</div><div class="ap_tile_value">{{ detail.health }} / {{ detail.armor }}</div></div>
+                                <div class="ap_tile" :class="{ ap_tile_bad: statusList.length }"><div class="ap_tile_label">Status</div><div class="ap_tile_value" :title="statusList.join(', ')">{{ statusList.join(', ') || 'normal' }}</div></div>
+                            </div>
+                            <div class="ap_hint">
+                                Ort {{ detail.position.x }} / {{ detail.position.y }} / {{ detail.position.z }} · Dimension {{ detail.dimension }} ·
+                                Charaktere {{ detail.characterCount }} von {{ detail.maxCharacters }}<template v-if="detail.frakSperre"> · Fraktionssperre bis {{ new Date(detail.frakSperre).toLocaleString('de-DE') }}</template><template v-if="detail.aduty"> · im Admindienst</template>
+                            </div>
+
+                            <div class="ap_subtitle">Schnellaktionen</div>
+                            <div class="ap_actions">
+                                <button v-if="can('goto')" type="button" class="ap_btn" title="nur im Admindienst" @click="handleTeleportPlayer"><i class="fas fa-location-arrow"></i> Zu Spieler</button>
+                                <button v-if="can('gethere')" type="button" class="ap_btn" title="nur im Admindienst" @click="handleTeleportPlayerToMe"><i class="fas fa-user-plus"></i> Zu mir</button>
+                                <button type="button" class="ap_btn" @click="handleToggleChat"><i class="fas fa-comments"></i> Chat</button>
+                                <button type="button" class="ap_btn" @click="openMoneyflow"><i class="fas fa-coins"></i> Geldfluss</button>
+                                <button type="button" class="ap_btn" @click="openItemflow"><i class="fas fa-boxes"></i> Itemfluss</button>
+                                <button v-if="can('revive')" type="button" class="ap_btn ap_green" @click="handleRevive"><i class="fas fa-heartbeat"></i> Revive</button>
+                                <button v-if="can('heal')" type="button" class="ap_btn ap_green" title="Gesundheit, Hunger und Durst auf 100" @click="act('heal')"><i class="fas fa-medkit"></i> Heilen</button>
+                                <button v-if="can('armor')" type="button" class="ap_btn ap_green" @click="act('armor')"><i class="fas fa-shield-alt"></i> Weste</button>
+                                <button v-if="can('uncuff')" type="button" class="ap_btn ap_green" title="nur im Admindienst" @click="act('uncuff')"><i class="fas fa-unlock"></i> Entfesseln</button>
+                                <button v-if="can('freeze')" type="button" class="ap_btn ap_yellow" title="einfrieren bzw. auftauen, nur im Admindienst" @click="act('freeze')"><i class="fas fa-snowflake"></i> Festsetzen / Lösen</button>
+                                <button v-if="can('setdim') && detail.dimension !== 0" type="button" class="ap_btn ap_yellow" title="nur im Admindienst" @click="act('setdim', { dimension: 0 })"><i class="fas fa-globe"></i> Dimension 0</button>
+                                <button v-if="can('remfs') && detail.frakSperre" type="button" class="ap_btn ap_yellow" @click="act('remfs')"><i class="fas fa-lock-open"></i> Fraktionssperre aufheben</button>
+                                <button v-if="can('recreate')" type="button" class="ap_btn ap_yellow" @click="confirmAc('recreate')"><i class="fas fa-user-edit"></i> {{ acConfirm === 'recreate' ? 'Wirklich neu erstellen?' : 'Charakter neu erstellen' }}</button>
+                                <button v-if="can('uajail') && detail.adminJail" type="button" class="ap_btn ap_green" @click="act('uajail')"><i class="fas fa-door-open"></i> Aus Admin-Knast holen</button>
+                                <button v-if="can('ucpjail') && detail.cpjail" type="button" class="ap_btn ap_green" @click="act('ucpjail')"><i class="fas fa-door-open"></i> Aus CP-Prison holen</button>
+                                <button v-if="can('kick')" type="button" class="ap_btn ap_red" @click="openKickModal"><i class="fas fa-sign-out-alt"></i> Kick</button>
+                                <button v-if="can('ban')" type="button" class="ap_btn ap_red" @click="openBanModal"><i class="fas fa-ban"></i> Ban</button>
+                            </div>
+
+                            <div class="ap_columns">
+                                <div v-if="canAny('message', 'moneyGive', 'moneyTake', 'giveitem', 'tppos', 'maxchars')">
+                                    <div class="ap_subtitle">Spieler und Account</div>
+                                    <div v-if="can('message')" class="ap_form">
+                                        <label>Nachricht</label>
+                                        <input v-model="form.message" class="ap_grow" maxlength="200" placeholder="Text an den Spieler" @keyup.enter="sendMessage">
+                                        <button type="button" class="ap_btn" @click="sendMessage">Senden</button>
+                                    </div>
+                                    <div v-if="can('moneyGive') || can('moneyTake')" class="ap_form">
+                                        <label>Geld</label>
+                                        <select v-model="form.kind"><option value="hand">Bar</option><option value="bank">Bank</option></select>
+                                        <input v-model="form.amount" placeholder="Betrag $"><input v-model="form.moneyReason" class="ap_grow" placeholder="Grund (Pflicht)">
+                                        <button v-if="can('moneyGive')" type="button" class="ap_btn ap_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
+                                        <button v-if="can('moneyTake')" type="button" class="ap_btn ap_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
+                                    </div>
+                                    <div v-if="can('giveitem')" class="ap_form">
+                                        <label>Item geben</label>
+                                        <input v-model="form.itemId" class="ap_grow" placeholder="Item-ID"><input v-model="form.itemAmount" placeholder="Anzahl">
+                                        <button type="button" class="ap_btn ap_green" @click="act('giveitem', { itemId: form.itemId, amount: form.itemAmount })">Geben</button>
+                                    </div>
+                                    <div v-if="can('tppos')" class="ap_form">
+                                        <label>Teleport zu</label>
+                                        <input v-model="form.x" class="ap_grow" placeholder="X"><input v-model="form.y" class="ap_grow" placeholder="Y"><input v-model="form.z" class="ap_grow" placeholder="Z">
+                                        <button type="button" class="ap_btn" @click="act('tppos', { x: form.x, y: form.y, z: form.z })">Teleport</button>
+                                    </div>
+                                    <div v-if="can('maxchars')" class="ap_form">
+                                        <label>Charaktere</label>
+                                        <select v-model="form.maxChars" class="ap_grow"><option v-for="n in 10" :key="n" :value="n" :disabled="n < detail.characterCount">{{ n }} erlaubt</option></select>
+                                        <button type="button" class="ap_btn" @click="act('maxchars', { count: form.maxChars })">Speichern</button>
+                                    </div>
+                                </div>
+                                <div v-if="canAny('warn', 'ajail', 'cpjail', 'tban')">
+                                    <div class="ap_subtitle">Strafen</div>
+                                    <div v-if="can('warn')" class="ap_form">
+                                        <label>Verwarnung</label>
+                                        <input v-model="form.warnReason" class="ap_grow" placeholder="Grund (Pflicht)">
+                                        <button type="button" class="ap_btn ap_yellow" @click="act('warn', { reason: form.warnReason })">Verwarnen</button>
+                                    </div>
+                                    <div v-if="can('ajail')" class="ap_form">
+                                        <label>Admin-Knast</label>
+                                        <input v-model="form.minutes" placeholder="Minuten"><input v-model="form.jailReason" class="ap_grow" placeholder="Grund (Pflicht)">
+                                        <button type="button" class="ap_btn ap_red" @click="act('ajail', { minutes: form.minutes, reason: form.jailReason })">Einsperren</button>
+                                    </div>
+                                    <div v-if="can('cpjail')" class="ap_form">
+                                        <label>CP-Prison</label>
+                                        <input v-model="form.count" :placeholder="'1–' + detail.cpMax"><input v-model="form.cpReason" class="ap_grow" placeholder="Grund (Pflicht)">
+                                        <button type="button" class="ap_btn ap_red" @click="act('cpjail', { count: form.count, reason: form.cpReason })">Einsperren</button>
+                                    </div>
+                                    <div v-if="can('tban')" class="ap_form">
+                                        <label>Zeitbann</label>
+                                        <select v-model="form.tbanHours"><option v-for="o in tbanPresets" :key="o[0]" :value="o[0]">{{ o[1] }}</option></select>
+                                        <input v-model="form.tbanReason" class="ap_grow" placeholder="Grund (Pflicht)">
+                                        <button type="button" class="ap_btn ap_red" @click="act('tban', { hours: form.tbanHours, reason: form.tbanReason })">Bannen</button>
                                     </div>
                                 </div>
                             </div>
-                            <div v-else class="sp_loading">Lade Spielerdaten …</div>
 
-                            <div class="support_modal_actions_grid">
-                                <button v-if="can('goto')" type="submit" v-on:click="handleTeleportPlayer"
-                                    class="support_emergency_btn_green support_modal_btn">
-                                    Zu Spieler
-                                </button>
-                                <button v-if="can('gethere')" type="submit" v-on:click="handleTeleportPlayerToMe"
-                                    class="support_emergency_btn_blue support_modal_btn">
-                                    Zu Mir
-                                </button>
-                                <button type="submit" v-on:click="handleToggleChat"
-                                    class="support_emergency_btn_yellow support_modal_btn">
-                                    Chat
-                                </button>
-                                <button v-if="can('kick')" type="submit" v-on:click="openKickModal"
-                                    class="support_emergency_btn_red support_modal_btn">
-                                    Kick
-                                </button>
-                                <button v-if="can('ban')" type="submit" v-on:click="openBanModal"
-                                    class="support_emergency_btn_red support_modal_btn">
-                                    Ban
-                                </button>
-                                <button v-if="can('revive')" type="submit" v-on:click="handleRevive"
-                                    class="support_emergency_btn_green support_modal_btn">
-                                    Revive
-                                </button>
-                                <button type="submit" v-on:click="openMoneyflow"
-                                    class="support_emergency_btn_blue support_modal_btn">
-                                    Geldfluss
-                                </button>
-                                <button type="submit" v-on:click="openItemflow"
-                                    class="support_emergency_btn_blue support_modal_btn">
-                                    Itemfluss
-                                </button>
-                                <button v-if="can('recreate')" type="submit" v-on:click="confirmRecreate"
-                                    class="support_emergency_btn_yellow support_modal_btn">
-                                    Charakter neu erstellen
-                                </button>
-                            </div>
+                            <template v-if="detail.ac">
+                                <div class="ap_subtitle">Anti-Cheat-Akte</div>
+                                <div class="ap_hint">
+                                    Verstöße {{ detail.ac.offences }} · Bewährung {{ detail.ac.probation ? 'bis ' + detail.ac.probation : 'keine' }}<template v-if="detail.ac.lastRefund > 0"> · Rückbuchung {{ $money(detail.ac.lastRefund) }} $</template><template v-if="detail.ac.note"> · Vermerk: {{ detail.ac.note }}</template>
+                                </div>
+                                <table v-if="detail.ac.detections.length" class="ap_table">
+                                    <tr><th>Zeit</th><th>Erkennung</th><th>Details</th></tr>
+                                    <tr v-for="(d, k) in detail.ac.detections" :key="k" :class="{ ap_bad: d.confirmed }"><td class="ap_nowrap">{{ d.time }}</td><td>{{ d.label }} ({{ d.severity }})</td><td>{{ d.details }}</td></tr>
+                                </table>
+                                <div v-if="canAny('acnote', 'acrelease', 'acpardon')" class="ap_form">
+                                    <input v-if="can('acnote')" v-model="form.acNote" class="ap_grow" placeholder="Vermerk/Einspruch („-“ löscht)" maxlength="500">
+                                    <button v-if="can('acnote')" type="button" class="ap_btn" @click="act('acnote', { note: form.acNote }); form.acNote = ''">Vermerk</button>
+                                    <button v-if="can('acrelease')" type="button" class="ap_btn ap_yellow" @click="confirmAc('acrelease')">{{ acConfirm === 'acrelease' ? 'Wirklich aufheben?' : 'Strafe aufheben' }}</button>
+                                    <button v-if="can('acpardon')" type="button" class="ap_btn ap_red" @click="confirmAc('acpardon')">{{ acConfirm === 'acpardon' ? 'Wirklich zurücksetzen?' : 'Akte zurücksetzen' }}</button>
+                                </div>
+                            </template>
 
-                            <div v-if="detail" class="sp_forms">
-                                <div v-if="can('tppos')" class="sp_form">
-                                    <label>An Position teleportieren</label>
-                                    <input v-model="form.x" placeholder="X"><input v-model="form.y" placeholder="Y"><input v-model="form.z" placeholder="Z">
-                                    <button class="support_emergency_btn_blue" @click="act('tppos', { x: form.x, y: form.y, z: form.z })">Teleport</button>
-                                </div>
-                                <div v-if="can('ajail')" class="sp_form">
-                                    <label>Admin-Knast</label>
-                                    <input v-model="form.minutes" placeholder="Minuten"><input v-model="form.jailReason" class="sp_wide" placeholder="Grund">
-                                    <button class="support_emergency_btn_red" @click="act('ajail', { minutes: form.minutes, reason: form.jailReason })">Einsperren</button>
-                                </div>
-                                <div v-if="can('cpjail')" class="sp_form">
-                                    <label>CP-Prison (max. {{ detail.cpMax }})</label>
-                                    <input v-model="form.count" placeholder="Checkpoints"><input v-model="form.cpReason" class="sp_wide" placeholder="Grund">
-                                    <button class="support_emergency_btn_red" @click="act('cpjail', { count: form.count, reason: form.cpReason })">Einsperren</button>
-                                </div>
-                                <div v-if="can('moneyGive') || can('moneyTake')" class="sp_form">
-                                    <label>Geld</label>
-                                    <select v-model="form.kind"><option value="hand">Bar</option><option value="bank">Bank</option></select>
-                                    <input v-model="form.amount" placeholder="Betrag $"><input v-model="form.moneyReason" class="sp_wide" placeholder="Grund (Pflicht)">
-                                    <button v-if="can('moneyGive')" class="support_emergency_btn_green" @click="act('moneyGive', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Geben</button>
-                                    <button v-if="can('moneyTake')" class="support_emergency_btn_red" @click="act('moneyTake', { kind: form.kind, amount: form.amount, reason: form.moneyReason })">Nehmen</button>
-                                </div>
-                                <div v-if="can('remfs') && detail.frakSperre" class="sp_form">
-                                    <label>Fraktionssperre</label>
-                                    <button class="support_emergency_btn_green" @click="act('remfs', {})">Fraktionssperre aufheben</button>
-                                </div>
-                                <div v-if="can('maxchars')" class="sp_form">
-                                    <label>Charaktere</label>
-                                    <select v-model="form.maxChars"><option v-for="n in 10" :key="n" :value="n" :disabled="detail && n < detail.characterCount">{{ n }}</option></select>
-                                    <button class="support_emergency_btn_green" @click="act('maxchars', { count: form.maxChars })">Erlaubte Anzahl speichern</button>
-                                </div>
-                                <div v-if="can('tban')" class="sp_form">
-                                    <label>Zeitbann</label>
-                                    <select v-model="form.tbanHours"><option v-for="o in tbanPresets" :key="o[0]" :value="o[0]">{{ o[1] }}</option></select>
-                                    <input v-model="form.tbanReason" class="sp_wide" placeholder="Grund (Pflicht)">
-                                    <button class="support_emergency_btn_red" @click="act('tban', { hours: form.tbanHours, reason: form.tbanReason })">Zeitbann</button>
-                                </div>
-                                <div v-if="can('warn')" class="sp_form">
-                                    <label>Verwarnen</label>
-                                    <input v-model="form.warnReason" class="sp_wide" placeholder="Grund">
-                                    <button class="support_emergency_btn_yellow" @click="act('warn', { reason: form.warnReason })">Verwarnen</button>
-                                </div>
-                            </div>
+                            <div class="ap_subtitle">Verwarnungen ({{ detail.warns.filter(w => !w.revoked).length }} aktiv)</div>
+                            <div v-if="!detail.warns.length" class="ap_hint">Keine Verwarnungen.</div>
+                            <table v-else class="ap_table">
+                                <tr><th>Nr.</th><th>Datum</th><th>Von</th><th>Grund</th><th></th></tr>
+                                <tr v-for="w in detail.warns" :key="w.id" :class="{ ap_revoked: w.revoked }">
+                                    <td>#{{ w.id }}</td><td class="ap_nowrap">{{ w.created }}</td><td class="ap_nowrap">{{ w.admin }}</td><td>{{ w.reason }}</td>
+                                    <td class="ap_right"><button v-if="can('unwarn') && !w.revoked" type="button" class="ap_btn" @click="act('unwarn', { id: w.id })">Zurücknehmen</button></td>
+                                </tr>
+                            </table>
 
-                            <div v-if="detail && detail.ac" class="sp_ac">
-                                <div class="sp_list_title">Anti-Cheat-Akte</div>
-                                <div class="sp_facts">
-                                    <div><span>Verstöße</span><b>{{ detail.ac.offences }}</b></div>
-                                    <div><span>Bewährung</span><b>{{ detail.ac.probation ? 'bis ' + detail.ac.probation : 'keine' }}</b></div>
-                                    <div v-if="detail.ac.lastRefund > 0"><span>Rückbuchung</span><b>{{ $money ? $money(detail.ac.lastRefund) : detail.ac.lastRefund + ' $' }}</b></div>
-                                    <div v-if="detail.ac.note" class="ac_note"><span>Vermerk</span>{{ detail.ac.note }}</div>
-                                </div>
-                                <div class="sp_list">
-                                    <div v-if="!detail.ac.detections.length" class="sp_empty">Keine Erkennungen gespeichert.</div>
-                                    <div v-for="(d, k) in detail.ac.detections" :key="k" class="sp_entry" :class="{ ac_confirmed: d.confirmed }">{{ d.time }} · {{ d.label }} ({{ d.severity }}): {{ d.details }}</div>
-                                </div>
-                                <div class="sp_form">
-                                    <input v-if="can('acnote')" v-model="form.acNote" class="sp_wide" placeholder="Vermerk/Einspruch („-“ löscht)" maxlength="500">
-                                    <button v-if="can('acnote')" class="support_emergency_btn_blue" @click="act('acnote', { note: form.acNote }); form.acNote = ''">Vermerk</button>
-                                    <button v-if="can('acrelease')" class="support_emergency_btn_yellow" @click="confirmAc('acrelease')">{{ acConfirm == 'acrelease' ? 'Wirklich aufheben?' : 'Strafe aufheben' }}</button>
-                                    <button v-if="can('acpardon')" class="support_emergency_btn_red" @click="confirmAc('acpardon')">{{ acConfirm == 'acpardon' ? 'Wirklich zurücksetzen?' : 'Akte zurücksetzen' }}</button>
-                                </div>
-                            </div>
-
-                            <div v-if="detail" class="sp_lists">
-                                <div class="sp_list">
-                                    <div class="sp_list_title">Verwarnungen ({{ detail.warns.filter(w => !w.revoked).length }} aktiv)</div>
-                                    <div v-if="!detail.warns.length" class="sp_empty">keine</div>
-                                    <div v-for="w in detail.warns" :key="w.id" class="sp_entry" :class="{ sp_revoked: w.revoked }">#{{ w.id }} · {{ w.created }} · {{ w.admin }}: {{ w.reason }}</div>
-                                </div>
-                                <div class="sp_list">
-                                    <div class="sp_list_title">Letzte Admin-Aktionen</div>
-                                    <div v-if="!detail.adminLog.length" class="sp_empty">keine</div>
-                                    <div v-for="(l, k) in detail.adminLog" :key="k" class="sp_entry">{{ l.time }} · {{ l.type }}: {{ l.text }}</div>
-                                </div>
-                            </div>
+                            <div class="ap_subtitle">Letzte Admin-Aktionen</div>
+                            <div v-if="!detail.adminLog.length" class="ap_hint">Keine Einträge.</div>
+                            <table v-else class="ap_table">
+                                <tr><th>Zeit</th><th>Art</th><th>Text</th></tr>
+                                <tr v-for="(l, k) in detail.adminLog" :key="k"><td class="ap_nowrap">{{ l.time }}</td><td class="ap_nowrap">{{ l.type }}</td><td>{{ l.text }}</td></tr>
+                            </table>
                         </div>
                     </div>
                 </div>
 
-                <!-- Kick Modal -->
-                <div v-if="showKickModal" class="support_modal" @click.self="closeKickModal">
-                    <div class="support_modal_content">
-                        <div class="support_modal_header">
-                            <h3>Spieler kicken - {{ selectedPlayer ? selectedPlayer.charName : '' }}</h3>
-                            <button class="support_modal_close" @click="closeKickModal">
-                                <i class="fas fa-times"></i>
-                            </button>
+                <!-- Kick / Ban: Grund abfragen -->
+                <div v-if="showKickModal || showBanModal" class="support_modal" @click.self="closeReason">
+                    <div class="ap_window">
+                        <div class="ap_head">
+                            <span class="ap_title">{{ showKickModal ? 'Kicken' : 'Bannen' }} – {{ selectedPlayer ? selectedPlayer.charName : '' }}</span>
+                            <button type="button" class="ap_close" title="Schließen" @click="closeReason"><i class="fas fa-times"></i></button>
                         </div>
-
-                        <div class="support_modal_body">
-                            <div class="support_modal_input_group">
-                                <label>
-                                    <i class="fas fa-exclamation-triangle"></i>
-                                    Grund
-                                </label>
-                                <input 
-                                    v-model="kickReason" 
-                                    placeholder="Grund für den Kick eingeben..."
-                                    @keyup.enter="confirmKick"
-                                    maxlength="100"
-                                />
-                            </div>
+                        <div class="ap_form">
+                            <label>Grund</label>
+                            <input v-if="showKickModal" v-model="kickReason" class="ap_grow" maxlength="100" placeholder="Grund für den Kick" @keyup.enter="confirmKick">
+                            <input v-else v-model="banReason" class="ap_grow" maxlength="100" placeholder="Grund für den Bann" @keyup.enter="confirmBan">
                         </div>
-
-                        <div class="support_modal_actions">
-                            <button class="support_emergency_btn_red support_modal_btn" @click="confirmKick">
-                                <i class="fas fa-check"></i>
-                                Bestätigen
-                            </button>
-                            <button class="support_emergency_btn_blue support_modal_btn" @click="closeKickModal">
-                                <i class="fas fa-times"></i>
-                                Abbrechen
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Ban Modal -->
-                <div v-if="showBanModal" class="support_modal" @click.self="closeBanModal">
-                    <div class="support_modal_content">
-                        <div class="support_modal_header">
-                            <h3>Spieler bannen - {{ selectedPlayer ? selectedPlayer.charName : '' }}</h3>
-                            <button class="support_modal_close" @click="closeBanModal">
-                                <i class="fas fa-times"></i>
-                            </button>
-                        </div>
-
-                        <div class="support_modal_body">
-                            <div class="support_modal_input_group">
-                                <label>
-                                    <i class="fas fa-ban"></i>
-                                    Grund
-                                </label>
-                                <input 
-                                    v-model="banReason" 
-                                    placeholder="Grund für den Ban eingeben..."
-                                    @keyup.enter="confirmBan"
-                                    maxlength="100"
-                                />
-                            </div>
-                        </div>
-
-                        <div class="support_modal_actions">
-                            <button class="support_emergency_btn_red support_modal_btn" @click="confirmBan">
-                                <i class="fas fa-check"></i>
-                                Bestätigen
-                            </button>
-                            <button class="support_emergency_btn_blue support_modal_btn" @click="closeBanModal">
-                                <i class="fas fa-times"></i>
-                                Abbrechen
-                            </button>
+                        <div class="ap_actions ap_end">
+                            <button type="button" class="ap_btn" @click="closeReason">Abbrechen</button>
+                            <button type="button" class="ap_btn ap_red" @click="showKickModal ? confirmKick() : confirmBan()">{{ showKickModal ? 'Kicken' : 'Bannen' }}</button>
                         </div>
                     </div>
                 </div>
@@ -700,7 +633,7 @@
                 kickReason: '',
                 banReason: '',
                 detail: null,
-                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '', tbanHours: 24, tbanReason: '', maxChars: 1 },
+                form: { x: '', y: '', z: '', minutes: '', jailReason: '', count: '', cpReason: '', kind: 'hand', amount: '', moneyReason: '', warnReason: '', acNote: '', tbanHours: 24, tbanReason: '', maxChars: 1, message: '', itemId: '', itemAmount: '' },
                 // Zeitbann-Dauern (Stunden, Server prüft 1–8760)
                 tbanPresets: [[1, '1 Stunde'], [6, '6 Stunden'], [12, '12 Stunden'], [24, '1 Tag'], [48, '2 Tage'], [72, '3 Tage'], [168, '1 Woche'], [336, '2 Wochen'], [720, '30 Tage'], [2160, '90 Tage'], [8760, '1 Jahr']],
                 acSettings: { canEdit: false, settings: [] },
@@ -731,6 +664,11 @@
             }
         },
         computed: {
+            /** Auffälliger Zustand des Spielers im Adminpanel */
+            statusList() {
+                const d = this.detail || {};
+                return [d.dead && 'tot', d.cuffed && 'gefesselt', d.adminJail && 'Admin-Knast', d.cpjail && 'CP-Prison'].filter(Boolean);
+            },
             /** Live-Einträge ohne gespeichertes Ticket (Einträge mit Ticket stehen in der Ticketliste) */
             /** Höhe der Ticketliste je nach Live-Anfragen und Support-Chat-Bereich (13.12.2026) */
             ticketSplitHeight() {
@@ -924,6 +862,7 @@
             openAdminPanel: function (player) {
                 this.selectedPlayer = player;
                 this.detail = null;
+                Object.assign(this.form, { amount: '', moneyReason: '', warnReason: '', minutes: '', jailReason: '', count: '', cpReason: '', tbanReason: '', acNote: '', message: '', itemId: '', itemAmount: '' });
                 this.showAdminPanelModal = true;
                 mp.trigger("laptop_support_player_open", player.accName);
             },
@@ -931,6 +870,21 @@
                 this.showAdminPanelModal = false;
                 this.selectedPlayer = null;
                 this.detail = null;
+            },
+            reloadDetail: function () {
+                if (this.selectedPlayer) mp.trigger("laptop_support_player_open", this.selectedPlayer.accName);
+            },
+            canAny: function (...actions) {
+                return actions.some((a) => this.can(a));
+            },
+            sendMessage: function () {
+                if (this.form.message.trim().length < 2) return;
+                this.act('message', { text: this.form.message });
+                this.form.message = '';
+            },
+            closeReason: function () {
+                this.closeKickModal();
+                this.closeBanModal();
             },
             /** Aktion im Fenster erlaubt? (Server prüft erneut) */
             can: function (action) {
@@ -1048,10 +1002,6 @@
                 if (ad.status === 'deleted') return 'gelöscht';
                 return ad.expired ? 'abgelaufen' : 'aktiv';
             },
-            confirmRecreate: function () {
-                if (!this.selectedPlayer) return;
-                this.act('recreate', {});
-            },
             handleTeleportPlayer: function () {
                 if (this.selectedPlayer) {
                     this.teleportPlayer(this.selectedPlayer.accName);
@@ -1119,34 +1069,59 @@
 <style scoped src="../../../style/laptop_support.css"></style>
 <style scoped src="../../../style/theme/gen/laptop_support.css"></style>
 <style scoped>
-    .sp_detail { margin-bottom: 12px; }
-    .sp_facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; font-size: 13px; }
-    .sp_facts span { display: inline-block; min-width: 78px; opacity: 0.6; }
     .sp_bad { color: #ff6b6b; margin-right: 6px; }
     .sp_ok { color: #6bd68a; margin-right: 6px; }
-    .sp_loading, .sp_empty { opacity: 0.6; font-size: 13px; padding: 6px 0; }
-    .sp_ac { margin-top: 12px; padding: 8px; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; }
-    .sp_ac .sp_form { margin-top: 6px; flex-wrap: wrap; }
-    .ac_note { grid-column: 1 / -1; }
-    .ac_confirmed { color: #ff8a80; }
     .ac_row { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .ac_label { flex: 1; }
     .ac_label small { display: block; opacity: 0.5; }
-    .sp_forms { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
     .sp_form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .sp_form label { min-width: 150px; font-size: 13px; opacity: 0.8; }
     .sp_form button { flex: 0 0 auto; white-space: nowrap; }
-    /* Adminpanel: breit genug für alle Eingaben und Knöpfe einer Zeile (Ingame: „Nehmen“ war abgeschnitten) */
-    .support_modal_content.support_modal_wide { width: 110vh; max-width: 94%; max-height: 94%; }
-    .support_modal_wide .support_modal_body { flex: 1; min-height: 0; overflow-y: auto; }
     .sp_form input, .sp_form select { width: 90px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: inherit; border-radius: 4px; padding: 4px 6px; }
     .sp_form select option { background: #1b1e25; }
     .sp_form .sp_wide { flex: 1; width: auto; }
-    .sp_lists { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .sp_list { max-height: 160px; overflow: auto; font-size: 12px; }
-    .sp_list_title { font-weight: 600; margin-bottom: 4px; }
     .sp_entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .sp_revoked { opacity: 0.45; text-decoration: line-through; }
+    .sp_empty { opacity: 0.6; font-size: 13px; padding: 6px 0; }
+    /* ADMPANEL 19.12.2026: Maße und Farben wie StaffRecords.vue/DUTYTIME.vue (Fenster „Dienstzeiten“) */
+    .ap_window { width: 46vh; max-width: 94%; max-height: 94%; display: flex; flex-direction: column; overflow: hidden; padding: 1.1vh 1.3vh 1.3vh; border-radius: 0.5vh; background: rgb(38, 40, 47); border: 1px solid rgba(79, 108, 130, 0.6); color: rgba(255, 255, 255, 0.85); text-align: left; font-size: 1.2vh; }
+    .ap_window_wide { width: 110vh; }
+    .ap_head { display: flex; justify-content: space-between; align-items: center; gap: 1vh; margin-bottom: 0.75vh; flex-shrink: 0; }
+    .ap_title { font-size: 1.4vh; font-weight: 600; color: rgb(162, 193, 216); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ap_close { border: 0; background: transparent; color: inherit; font-size: 1.5vh; cursor: pointer; opacity: 0.8; flex-shrink: 0; }
+    .ap_close:hover { opacity: 1; }
+    .ap_bar { display: flex; justify-content: space-between; align-items: center; padding: 0.55vh 1.11vh; font-weight: 600; background: rgba(255, 255, 255, 0.06); border-radius: 0.56vh; flex-shrink: 0; }
+    .ap_content { flex: 1; min-height: 0; overflow-y: auto; padding: 0.74vh 0.5vh 0 0; }
+    .ap_tiles { display: flex; gap: 0.74vh; }
+    .ap_tile { flex: 1 1 0; min-width: 0; padding: 0.6vh 0.93vh; border-radius: 0.56vh; background: rgba(255, 255, 255, 0.05); border-left: 3px solid rgb(79, 108, 130); }
+    .ap_tile_bad { border-left-color: rgb(189, 89, 89); }
+    .ap_tile_label { font-size: 1.05vh; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ap_tile_value { font-size: 1.5vh; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ap_hint { font-size: 1.11vh; opacity: 0.7; padding: 0.5vh 0 0; word-break: break-word; }
+    .ap_subtitle { margin-top: 1.1vh; margin-bottom: 0.45vh; font-weight: 600; opacity: 0.85; }
+    .ap_actions { display: flex; flex-wrap: wrap; gap: 0.4vh; }
+    .ap_end { justify-content: flex-end; margin-top: 0.9vh; }
+    .ap_columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(45vh, 1fr)); gap: 0 2vh; }
+    .ap_form { display: flex; align-items: center; gap: 0.4vh; margin-top: 0.4vh; }
+    .ap_form label { flex: 0 0 9vh; margin: 0; font-size: 1.11vh; opacity: 0.75; white-space: nowrap; }
+    .ap_form input, .ap_form select { width: 7.5vh; min-width: 0; height: 2.3vh; padding: 0 0.6vh; font-size: 1.1vh; border-radius: 0.37vh; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.25); color: inherit; }
+    .ap_form select { width: 9vh; }
+    .ap_form select option { background: rgb(38, 40, 47); }
+    .ap_form .ap_grow { flex: 1 1 0; width: auto; }
+    .ap_btn { flex: 0 0 auto; font-size: 1.05vh; line-height: 1.2; padding: 0.35vh 0.8vh; border-radius: 0.4vh; border: 1px solid rgba(79, 108, 130, 0.6); background: rgba(79, 108, 130, 0.25); color: rgba(255, 255, 255, 0.85); cursor: pointer; white-space: nowrap; }
+    .ap_btn:hover { background: rgba(79, 108, 130, 0.45); }
+    .ap_btn.ap_green { border-color: rgba(79, 130, 111, 0.8); background: rgba(79, 130, 111, 0.35); }
+    .ap_btn.ap_green:hover { background: rgba(79, 130, 111, 0.6); }
+    .ap_btn.ap_yellow { border-color: rgba(185, 156, 44, 0.6); background: rgba(185, 156, 44, 0.22); }
+    .ap_btn.ap_yellow:hover { background: rgba(185, 156, 44, 0.4); }
+    .ap_btn.ap_red { border-color: rgba(189, 89, 89, 0.7); background: rgba(189, 89, 89, 0.28); }
+    .ap_btn.ap_red:hover { background: rgba(189, 89, 89, 0.5); }
+    .ap_table { width: 100%; border-collapse: collapse; font-size: 1.11vh; }
+    .ap_table th { text-align: left; font-weight: 600; opacity: 0.8; padding: 0.3vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
+    .ap_table td { padding: 0.3vh 0.56vh; border-bottom: 1px solid rgba(255, 255, 255, 0.05); word-break: break-word; }
+    .ap_nowrap { white-space: nowrap; }
+    .ap_right { text-align: right; }
+    .ap_bad { color: rgb(229, 115, 115); }
+    .ap_revoked { opacity: 0.45; text-decoration: line-through; }
     /* Ticketsystem (12.12.2026) – Farben aus der Bestandspalette, damit das Design „Neu“ sie umfärbt */
     /* Höhe fest wie der Tablet-Bildschirm (66 vh) abzüglich Kopf-, Reiter-, Titelleiste, Werkzeugleiste und Dock */
     .tk_tab { display: flex; flex-direction: column; }

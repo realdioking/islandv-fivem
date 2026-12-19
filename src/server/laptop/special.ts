@@ -17,6 +17,7 @@ import {
 } from '../fraction/codename';
 import { notify } from '../core/notify';
 import { allowSelfTarget } from '../core/self-target';
+import { dutyRank } from '../fraction/unit-title';
 import { specialUnitAccess,
   canAssignChief,
   canAssignCommander,
@@ -87,14 +88,7 @@ const isChief = (c: Character) => c.swatchief || c.hrtchief || c.sfchief || c.se
 /** Zugriff auf die App „Special Units“ (laptopApps) – SUZUGRIFF 15.12.2026: gemeinsame Regel fraction/special-unit.ts */
 export const specialAccess = (c: Character) => specialUnitAccess(c);
 
-function dutyRank(f: { swatchief: boolean; hrtchief: boolean; secrservchief: boolean; sfchief: boolean; fracRank: number }): string {
-  if (f.swatchief) return 'Chief of SWAT';
-  if (f.hrtchief) return 'HRT Unit Chief';
-  if (f.secrservchief) return 'Secret Service Director';
-  if (f.sfchief) return 'Special Forces Commander';
-  if (f.fracRank >= 10) return 'Directorate';
-  return '';
-}
+const chiefOf = (c: Character): boolean => !!unitOf(c.fractionId) && c[unitOf(c.fractionId)!.chief];
 
 /** laptop_special_homeActive */
 export function specialOverview(): OverviewData {
@@ -108,7 +102,7 @@ export function specialOverview(): OverviewData {
       officers.push(
         memberData({
           id: c.dienstnummer,
-          dutyrank: dutyRank(c),
+          dutyrank: dutyRank(c.fractionId, c.fracRank, chiefOf(c), c.unitCommander),
           name: fullName(c),
           codename: fractionCodename(c),
           phone: c.phoneNumber,
@@ -144,12 +138,12 @@ export async function specialMemberList(c: Character) {
         number: o.phoneNumber,
         rank: o.fracRank,
         rankname: rankName(o.fractionId, o.fracRank),
-        dutyrank: dutyRank(o),
+        dutyrank: dutyRank(o.fractionId, o.fracRank, chiefOf(o), o.unitCommander),
         online: true,
         accountID: o.accountId,
       }),
       fractionId: o.fractionId,
-      chief: !!unitOf(o.fractionId) && o[unitOf(o.fractionId)!.chief],
+      chief: chiefOf(o),
       commander: !!unitOf(o.fractionId) && o.unitCommander,
     });
   }
@@ -160,21 +154,25 @@ export async function specialMemberList(c: Character) {
     const id = num(r.id);
     if (members.some((m) => m.id === id)) continue;
     const fracRank = num(r.fracRank);
+    const fractionId = num(r.fractionID);
+    const unitInfo = unitOf(fractionId);
+    const chief = !!unitInfo && truthy(r[unitInfo.chief]);
+    const commander = !!unitInfo && truthy(r.unit_commander);
     members.push({
       ...memberListData({
         id,
-        dutyrank: dutyRank({ swatchief: truthy(r.swatchief), hrtchief: truthy(r.hrtchief), secrservchief: truthy(r.secrservchief), sfchief: truthy(r.sfchief), fracRank }),
+        dutyrank: dutyRank(fractionId, fracRank, chief, commander),
         name: `${String(r.firstname ?? '')} ${String(r.lastname ?? '')}`,
         codename: fractionCodenameFromRow(r),
         number: num(r.phoneNumber),
         rank: fracRank,
-        rankname: rankName(num(r.fractionID), fracRank),
+        rankname: rankName(fractionId, fracRank),
         online: false,
         accountID: num(r.account_id),
       }),
-      fractionId: num(r.fractionID),
-      chief: !!unitOf(num(r.fractionID)) && truthy(r[unitOf(num(r.fractionID))!.chief]),
-      commander: !!unitOf(num(r.fractionID)) && truthy(r.unit_commander),
+      fractionId,
+      chief,
+      commander,
     });
   }
   members.sort(byRankThenName);

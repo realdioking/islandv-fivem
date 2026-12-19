@@ -1,4 +1,4 @@
-import { UNDERWATER_MAX_SECONDS, UNDERWATER_STATE_KEY } from '../../shared/world-state';
+import { NO_NPC_VEHICLE_ZONES, PARKED_NPC_STATE_KEY, UNDERWATER_MAX_SECONDS, UNDERWATER_STATE_KEY } from '../../shared/world-state';
 
 /**
  * Phase 3 – Weltregeln (Betreiberwunsch 12.12.2026, ROADMAP „Welt“).
@@ -13,6 +13,8 @@ import { UNDERWATER_MAX_SECONDS, UNDERWATER_STATE_KEY } from '../../shared/world
  *   Zufallsbevölkerung ausgenommen und die Fahrzeug-Generatoren in Fort Zancudo abgeschaltet. Geparkte Zivilfahrzeuge
  *   (Szenarien WORLD_VEHICLE_PARK_*, EMPTY und Generatoren außerhalb der Basis) bleiben für den Fahrzeugdiebstahl.
  *   SetVehicleModelIsSuppressed wirkt nur auf die Zufallsbevölkerung – Spieler-/Serverfahrzeuge sind nicht betroffen.
+ * - NPCGUARD (19.12.2026): keine NPC-Fahrzeuge in NO_NPC_VEHICLE_ZONES (Fort Zancudo, Casino samt Parkplatz); geparkte
+ *   NPC-Fahrzeuge sind über world.parkedNpcVehicles überall abschaltbar. Serverseitige Absicherung: server/world/npc-guard.ts.
  * - PvP (Betreibermeldung 15.12.2026: Spieler konnten sich weder anvisieren noch schlagen): FiveM behandelt alle
  *   Spieler als „befreundet“ – anders als RageMP, wo PvP Standard war. Friendly Fire an und der eigene Ped darf
  *   Befreundete angreifen; SetCanAttackFriendly gilt je Ped und wird nach jedem Modellwechsel/Respawn erneut gesetzt.
@@ -44,12 +46,14 @@ function ensurePvp(): void {
 
 /** NONPC: Dichte je Frame (0 = keine Zufallsbevölkerung); geparkte Fahrzeuge bleiben auf GTA-Standard (1) */
 export const NPC_DENSITY = { peds: 0, scenarioPeds: 0, traffic: 0, parked: 1 } as const;
+/** world.parkedNpcVehicles aus: auch keine geparkten NPC-Fahrzeuge (Stand der letzten Prüfung) */
+let parkedOff = false;
 function applyPopulation(): void {
   SetPedDensityMultiplierThisFrame(NPC_DENSITY.peds);
   SetScenarioPedDensityMultiplierThisFrame(NPC_DENSITY.scenarioPeds, NPC_DENSITY.scenarioPeds);
   SetVehicleDensityMultiplierThisFrame(NPC_DENSITY.traffic);
   SetRandomVehicleDensityMultiplierThisFrame(NPC_DENSITY.traffic);
-  SetParkedVehicleDensityMultiplierThisFrame(NPC_DENSITY.parked);
+  SetParkedVehicleDensityMultiplierThisFrame(parkedOff ? 0 : NPC_DENSITY.parked);
 }
 
 /** Fahrzeug-Szenarien mit fahrenden/startenden NPCs, Booten oder Militär (geparkte Szenarien bleiben) */
@@ -77,16 +81,31 @@ export const SUPPRESSED_MODELS = [
   'suntrap', 'toro', 'toro2', 'tropic', 'tropic2', 'tug', 'predator', 'submersible', 'submersible2',
   'sanchez', 'sanchez2', 'bf400', 'enduro', 'manchez', 'blazer', 'blazer2',
 ] as const;
-/** Fort Zancudo (großzügig): dort keine Generator-Fahrzeuge (Panzer, Barracks, Jets) */
-const ZANCUDO = [-3300, 2700, 0, -1400, 3700, 300] as const;
+/** Geparkte Fahrzeuge – nur aus, wenn world.parkedNpcVehicles aus ist */
+export const PARK_SCENARIOS = ['WORLD_VEHICLE_EMPTY', 'WORLD_VEHICLE_PARK_PARALLEL', 'WORLD_VEHICLE_PARK_PERPENDICULAR_NOSE_IN'] as const;
+const WHOLE_MAP = [-10_000, -10_000, -500, 10_000, 10_000, 2000] as const;
+
+function clearGenerators([x1, y1, z1, x2, y2, z2]: readonly [number, number, number, number, number, number]): void {
+  SetAllVehicleGeneratorsActiveInArea(x1, y1, z1, x2, y2, z2, false, false);
+  RemoveVehiclesFromGeneratorsInArea(x1, y1, z1, x2, y2, z2, 0);
+}
+
+function applyParked(): void {
+  const off = GlobalState[PARKED_NPC_STATE_KEY] === false;
+  if (off !== parkedOff) {
+    parkedOff = off;
+    for (const sc of PARK_SCENARIOS) SetScenarioTypeEnabled(sc, !off);
+    if (!off) SetAllVehicleGeneratorsActive();
+  }
+  if (off) clearGenerators(WHOLE_MAP);
+  else for (const zone of NO_NPC_VEHICLE_ZONES) clearGenerators(zone);
+}
 
 function suppressVehicles(): void {
   for (const sc of VEHICLE_SCENARIOS_OFF) SetScenarioTypeEnabled(sc, false);
   for (const g of SCENARIO_GROUPS_OFF) if (DoesScenarioGroupExist(g)) SetScenarioGroupEnabled(g, false);
   for (const m of SUPPRESSED_MODELS) SetVehicleModelIsSuppressed(GetHashKey(m), true);
-  const [x1, y1, z1, x2, y2, z2] = ZANCUDO;
-  SetAllVehicleGeneratorsActiveInArea(x1, y1, z1, x2, y2, z2, false, false);
-  RemoveVehiclesFromGeneratorsInArea(x1, y1, z1, x2, y2, z2, 0);
+  applyParked();
   SetRandomBoats(false);
   SetGarbageTrucks(false);
 }
@@ -118,6 +137,8 @@ export function initWorldRules(): void {
   SetRandomBoats(false);
   SetRandomTrains(false);
   setTick(applyPopulation);
+  // geparkte Szenario-Fahrzeuge (Parkbuchten) in den gesperrten Bereichen
+  for (const [x1, y1, z1, x2, y2, z2] of NO_NPC_VEHICLE_ZONES) AddScenarioBlockingArea(x1, y1, z1, x2, y2, z2, false, true, true, true);
   suppressVehicles();
   applyUnderwater();
   // Generatoren/Szenarien setzt das Spiel bei Gebietswechseln teils zurück – alle 10 s erneut

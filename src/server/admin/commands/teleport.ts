@@ -1,4 +1,6 @@
 import { appendFile } from 'node:fs/promises';
+import type { Character } from '../../character/character';
+import type { IvPlayer } from '../../core/player';
 import { takeOnlineTarget, takeTargetOrSelf, rpLabel } from '../../character/lookup';
 import { notify } from '../../core/notify';
 import { logAdmin } from '../log';
@@ -6,7 +8,7 @@ import { command, tryInt, tryNum } from '../../chat/registry';
 import { ADMIN_ISLAND } from './shared';
 import { can, defineRights } from '../../core/rights';
 
-const R = defineRights('Teleport', {
+export const TELEPORT_RIGHTS = defineRights('Teleport', {
   ai: { label: '/ai – zur Admin-Insel teleportieren (im Admindienst)', minRank: 1 },
   back: { label: '/back – zurück zur letzten Position', minRank: 1 },
   gethere: { label: '/gethere – Spieler zu sich holen', minRank: 1 },
@@ -16,8 +18,17 @@ const R = defineRights('Teleport', {
   setdim: { label: '/setdim – Dimension eines Spielers setzen (im Admindienst)', minRank: 1 },
   loc: { label: '/loc – Position in positions.txt speichern', minRank: 6 },
 });
+const R = TELEPORT_RIGHTS;
 
 /** ADM-01 / PLY-07 – Teleport und Position (/ai, /back, /gethere, /goto, /gotopos, /stp, /setdim, /loc). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
+/** ADMPANEL 19.12.2026: gemeinsam für /setdim und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export function setDimensionAction(p: IvPlayer, c: Character, t: Character, dim: number): void {
+  t.player.dimension = dim;
+  notify(p, 'purple', 'Dimension', `Du hast die Dimension von ${rpLabel(t)} auf ${dim} gesetzt!`);
+  notify(t.player, 'purple', 'Dimension', `${p.accountName ?? ''} hat deine Dimension auf ${dim} gesetzt!`);
+  logAdmin(p, 'Dimension', `${rpLabel(c)} hat die Dimension von ${rpLabel(t)} auf ${dim} gesetzt!`, true);
+}
+
 export function registerTeleportCommands(): void {
   // /ai – Admin Insel
   command('/ai', ({ p, c }) => {
@@ -101,10 +112,7 @@ export function registerTeleportCommands(): void {
     if (!t) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht online!');
     const dim = tryInt(check[1 + used]);
     if (dim === null || dim < 0 || dim > 0xffffffff) return notify(p, 'red', 'Fehler', 'Ungültige Dimension!');
-    t.player.dimension = dim;
-    notify(p, 'purple', 'Dimension', `Du hast die Dimension von ${rpLabel(t)} auf ${dim} gesetzt!`);
-    notify(t.player, 'purple', 'Dimension', `${p.accountName ?? ''} hat deine Dimension auf ${dim} gesetzt!`);
-    logAdmin(p, 'Dimension', `${rpLabel(c)} hat die Dimension von ${rpLabel(t)} auf ${dim} gesetzt!`, true);
+    setDimensionAction(p, c, t, dim);
   });
 
   // /loc [Text] (Level 6+) – schreibt positions.txt im Serverordner

@@ -7,7 +7,7 @@ import { createLogger } from '../core/logger';
 import { notify } from '../core/notify';
 import type { IvPlayer, Vec3 } from '../core/player';
 import { defineSetting } from '../core/server-settings';
-import { after, every } from '../core/timers';
+import { every } from '../core/timers';
 import { MINUTES_MS, quickTest, scaledSetting, SECONDS_MS, tune, tunedSetting } from '../core/tuning';
 import { onlineOnDuty } from '../fraction/core';
 import { addHeatFor, HEAT, heatPer } from '../fraction/heat';
@@ -16,7 +16,6 @@ import { itemDef } from '../inventory/catalog';
 import { canStartUse, startTimedUse } from '../inventory/use/common';
 import { interceptItemUse } from '../inventory/use/registry';
 import { onPressE } from '../keypress/press-e';
-import { addLspdCall } from '../phone/service';
 import { insertMail } from '../records/index';
 import { payDirtyMoney } from '../economy/laundering';
 import { remainingText } from '../economy/shoprob';
@@ -26,7 +25,7 @@ import { fencePrice, registerFence } from './fence';
 import { ITEM_LUXURY_WATCH, ITEM_NECKLACE, ITEM_RING, ITEM_WATCH } from './valuables';
 import { Fraction, isBadFraction } from '../../shared/fractions';
 import { roundMoney } from '../../shared/math';
-import { alertState } from '../fraction/state-alerts'; // ARMYPAT 14.12.2026
+import { raiseSecurityAlarm } from './security-alarm';
 
 /**
  * CRIME1 Hauseinbruch (Betreiberwunsch 13.12.2026, „kein Hardcore“, docs/specs/CRIME1-auftraege-einbruch.md).
@@ -34,8 +33,8 @@ import { alertState } from '../fraction/state-alerts'; // ARMYPAT 14.12.2026
  * Ablauf:
  * 1. Dietrich (Item 65) an der Haustür (1,5 m, Dimension 0, zu Fuß) benutzen → Aufbrechen mit Fortschrittsbalken
  *    (E bricht ab), Erfolgschance; der Dietrich kann wie beim Fahrzeugdiebstahl kaputtgehen.
- * 2. Beim Ansetzen: stiller Alarm nach kurzer Verzögerung an die LSPD-Leitstelle (Notruf mit Hausnummer und Ort,
- *    Hinweis an SAPD/FIB im Dienst) – je Haus höchstens einmal in ALARM_DEDUP.
+ * 2. Erfolg: Sicherheitsalarm an die SAPD-Leitstelle (Notruf mit Hausnummer und Ort, security-alarm.ts; seit 19.12.2026
+ *    erst nach erfolgreichem Aufbrechen, vorher beim Ansetzen). Fehlschlag oder Abbruch löst keinen Alarm aus.
  * 3. Erfolg: Einbrecher kommt ins Haus (nur Wohnbereich – Keller/Hauslager bleiben gesperrt, openHouseStorage
  *    unverändert). Mit E an verschiedenen Stellen durchsuchen (Anzahl, Dauer, Mindestabstand, Zeitfenster als
  *    Einstellungen). Beute kommt aus einer festen NPC-Beute-Tabelle (Rohstoffe für den Rohstoff-Ankauf, selten
@@ -61,7 +60,6 @@ const DOOR_RANGE = 1.5;
 const DOOR_FINISH_RANGE = 2.5;
 /** Durchsuchen nur in diesem Umkreis um den Interior-Eingang (Plausibilität) */
 const SEARCH_RADIUS = 40;
-const ALARM_DEDUP_MS = 10 * 60_000;
 const TICK_MS = 5_000;
 
 /* ---------- Einstellungen (/settings, Kategorie „Hauseinbruch“) ---------- */
@@ -92,7 +90,6 @@ tune('Hauseinbruch: SAPD im Dienst (min.)', 2, 0);
 const minSapd = () => (quickTest() ? 0 : BS.minSapd.get());
 const breakMs = tunedSetting('burglary.breakTime', 'Hauseinbruch: Dauer Aufbrechen (ms)', CATEGORY, SECONDS_MS, 40_000, 10_000, { min: 3, max: 600 });
 const searchMs = tunedSetting('burglary.searchTime', 'Hauseinbruch: Dauer je Durchsuchung (ms)', CATEGORY, SECONDS_MS, 8_000, 3_000, { min: 1, max: 120 });
-const alarmDelayMs = tunedSetting('burglary.alarmDelay', 'Hauseinbruch: stiller Alarm nach (ms)', CATEGORY, SECONDS_MS, 30_000, 5_000, { min: 0, max: 600 });
 const houseCooldownMs = tunedSetting('burglary.houseCooldown', 'Hauseinbruch: Sperre je Haus (ms)', CATEGORY, MINUTES_MS, 120 * 60_000, 60_000, { min: 0, max: 10_080 });
 const playerCooldownMs = tunedSetting('burglary.playerCooldown', 'Hauseinbruch: Sperre je Spieler (ms)', CATEGORY, MINUTES_MS, 30 * 60_000, 30_000, { min: 0, max: 1440 });
 const lootWindowMs = scaledSetting('burglary.lootMinutes', 'Hauseinbruch: Zeit zum Durchsuchen nach dem Aufbrechen', CATEGORY, MINUTES_MS, 10 * 60_000, { min: 1, max: 120 });
@@ -193,7 +190,6 @@ const sessions = new Map<number, Session>();
 const houseLock = new Map<number, number>();
 const playerLock = new Map<number, number>();
 const working = new Set<number>();
-const alarmedUntil = new Map<number, number>();
 /** Polizei, die während eines Einbruchs ins Haus kam (darf wieder hinaus): Charakter-ID → Haus-ID */
 const policeInside = new Map<number, number>();
 
@@ -202,7 +198,6 @@ export function resetBurglary(): void {
   houseLock.clear();
   playerLock.clear();
   working.clear();
-  alarmedUntil.clear();
   policeInside.clear();
 }
 export const burglarySession = (characterId: number) => sessions.get(characterId);
@@ -271,21 +266,11 @@ export function burglaryBlocked(c: Character, h: House, now = Date.now()): strin
 }
 
 /* ---------- Alarm, Mail, Protokoll ---------- */
-function scheduleAlarm(h: House, now = Date.now()): void {
-  if ((alarmedUntil.get(h.id) ?? 0) > now) return;
-  alarmedUntil.set(h.id, now + ALARM_DEDUP_MS);
-  after(alarmDelayMs(), () => {
-    addLspdCall('Stiller Alarm', `Einbruch in Haus Nr. ${h.id}`, '', { x: h.x, y: h.y, z: h.z });
-    alertState('pd', { header: 'Leitstelle', text: `Stiller Alarm: Einbruch in Haus Nr. ${h.id}!`, seconds: 12, sound: true }); // ARMYPAT: PD-Aufgabe
-    log.info(`Stiller Alarm Haus ${h.id}`);
-  });
-}
-
 async function mailOwner(h: House): Promise<void> {
   if (!(h.sold && h.ownerCharacterId > 0)) return;
   const body = `
 <p>Hallo,</p>
-<p>bei dir (Haus Nr. ${h.id}) wurde eingebrochen. Die Polizei wurde über den stillen Alarm informiert.</p>
+<p>bei dir (Haus Nr. ${h.id}) wurde eingebrochen. Die Polizei wurde über den Sicherheitsalarm informiert.</p>
 <p>Gute Nachricht: Dein Hauslager und dein Besitz sind unberührt – dir ist kein Schaden entstanden.</p>
 <p>Deine Nachbarschaftswache</p>`;
   await insertMail(h.ownerCharacterId, 'Nachbarschaftswache Los Santos', 'Bei dir wurde eingebrochen', body, 0, 0, 0);
@@ -341,7 +326,6 @@ export function startBurglary(p: IvPlayer, c: Character, h: House, random: () =>
   if (blocked) return notify(p, 'red', HEADER, blocked);
   if (!canStartUse(c)) return;
   working.add(h.id);
-  scheduleAlarm(h);
   startTimedUse(c, ITEM_LOCKPICK, {
     dict: 'amb@medic@standing@kneel@base',
     anim: 'base',
@@ -372,9 +356,10 @@ export function startBurglary(p: IvPlayer, c: Character, h: House, random: () =>
         sessions.delete(c.characterId);
         return notify(p, 'red', HEADER, 'Die Tür klemmt – du kommst nicht hinein.');
       }
+      raiseSecurityAlarm(`Haus Nr. ${h.id}`, { x: h.x, y: h.y, z: h.z }); // SECALARM 19.12.2026: erst nach erfolgreichem Aufbrechen
       // CRIMEX 13.12.2026: Erfolg „Einbruch“ – genau einmal je erfolgreich aufgebrochenem und betretenem Haus
       trackAchievement(c, 'burglaries');
-      // HEAT2 (14.12.2026): Spur beim erfolgreichen Aufbrechen (Ort = Haustür), zusätzlich zum stillen Alarm
+      // HEAT2 (14.12.2026): Spur beim erfolgreichen Aufbrechen (Ort = Haustür), zusätzlich zum Sicherheitsalarm
       addHeatFor(c, HEAT.burglaryBreakIn, { x: h.x, y: h.y, z: h.z }, 'burglary');
       notify(
         p,
@@ -483,7 +468,7 @@ export function burglaryTick(now = Date.now()): void {
     const c = onlineCharacter(cid);
     if (!c || (c.inHouseId !== houseId && !sessionAt(houseId))) policeInside.delete(cid);
   }
-  for (const m of [houseLock, playerLock, alarmedUntil]) for (const [k, until] of m) if (until <= now) m.delete(k);
+  for (const m of [houseLock, playerLock]) for (const [k, until] of m) if (until <= now) m.delete(k);
 }
 
 /* ---------- Registrierung ---------- */

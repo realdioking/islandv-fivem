@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Queryable, Row, SqlParam } from '../src/server/core/db';
 
 /** WRL-03 Türen, Jumppoints, Peds. */
@@ -7,6 +7,8 @@ const emitted: { target: unknown; name: string; args: unknown[] }[] = [];
 const coords = new Map<number, number[]>();
 const buckets = new Map<number, number>();
 const inVeh = new Map<number, number>();
+const drivers = new Map<number, number>();
+const worldVehicles = new Set<number>();
 
 const g = globalThis as Record<string, unknown>;
 Object.assign(g, {
@@ -24,7 +26,10 @@ Object.assign(g, {
   GetPlayerRoutingBucket: (src: string) => buckets.get(Number(src)) ?? 0,
   SetPlayerRoutingBucket: (src: string, b: number) => buckets.set(Number(src), b),
   GetVehiclePedIsIn: (ped: number) => inVeh.get(ped) ?? 0,
-  GetAllVehicles: () => [],
+  GetAllVehicles: () => [...worldVehicles],
+  GetEntityRoutingBucket: () => 0,
+  GetPedInVehicleSeat: (v: number) => drivers.get(v) ?? 0,
+  NetworkGetNetworkIdFromEntity: (e: number) => e + 1000,
   DoesEntityExist: (e: number) => e > 0,
   CancelEvent: () => undefined,
   Player: () => ({ state: { set: () => undefined } }),
@@ -382,6 +387,189 @@ describe('ELEVATOR: gekoppelte Jumppoints', () => {
     expect(r).toEqual({ elevator: 4 });
     expect(P.jumpPointList().map((j) => j.elevator)).toEqual([4, 4, 4]);
     expect(await E.couple([3])).toHaveProperty('error');
+  });
+});
+
+describe('JUMPVEH: Jumppoints mit Fahrzeug', () => {
+  const CAR = 500;
+  const jp = (over: Row) => P.newJumpPoint({ id: 8, x: 100, y: 100, z: 10, xx: 200, yy: 200, zz: 20, fractionID: 3, locked: 0, vehicle: 1, vehicle_r_a: null, vehicle_r_b: 90, ...over });
+  const jumps = (src: number) => to(src, 'iv:jump:vehicle').map((e) => e.args);
+  beforeEach(() => {
+    P.setPlaces([jp({})]);
+    inVeh.set(1, CAR);
+    drivers.set(CAR, 1);
+    worldVehicles.add(CAR);
+    coords.set(CAR, [103, 100, 10]);
+    coords.set(1, [103, 100, 10]);
+  });
+  afterEach(() => {
+    inVeh.clear();
+    drivers.clear();
+    worldVehicles.clear();
+  });
+  it('mit Flag: Fahrzeug springt samt Ankunftsrichtung, der Ped wird nicht herausgezogen', async () => {
+    await pressE(a.player, a);
+    expect(jumps(1)).toEqual([[CAR + 1000, 200, 200, 20, 90]]);
+    expect(coords.get(1)).toEqual([103, 100, 10]);
+    coords.set(1, [200, 200, 20]);
+    await pressE(a.player, a);
+    expect(jumps(1)[1]).toEqual([CAR + 1000, 100, 100, 10, null]);
+  });
+  it('Mitfahrer gelten als vom Server versetzt', async () => {
+    inVeh.set(2, CAR);
+    o.player.lastServerMove = 0;
+    await pressE(a.player, a);
+    expect(o.player.lastServerMove).toBeGreaterThan(0);
+    expect(o.exitPoint).toBe(true);
+  });
+  it('ohne Flag: im Fahrzeug gesperrt, zu Fuß wie bisher', async () => {
+    P.setPlaces([jp({ vehicle: 0 })]);
+    coords.set(1, [100, 100, 10]);
+    await pressE(a.player, a);
+    expect(jumps(1)).toHaveLength(0);
+    expect(coords.get(1)).toEqual([100, 100, 10]);
+    expect(notes(1).at(-1)).toBe('Hier kommst du nur zu Fuß durch.');
+    inVeh.clear();
+    await pressE(a.player, a);
+    expect(coords.get(1)).toEqual([200, 200, 20]);
+  });
+  it('Standard der Datenbank ist „nur zu Fuß“', () => {
+    expect(P.newJumpPoint({ id: 1 })).toMatchObject({ vehicle: false, headingA: null, headingB: null });
+  });
+  it('Beifahrer, Schloss und blockierte Ausfahrt verhindern den Sprung', async () => {
+    drivers.set(CAR, 2);
+    await pressE(a.player, a);
+    expect(notes(1).at(-1)).toBe('Das kann nur der Fahrer.');
+    drivers.set(CAR, 1);
+    worldVehicles.add(501);
+    coords.set(501, [201, 200, 20]);
+    await pressE(a.player, a);
+    expect(notes(1).at(-1)).toBe('Die andere Seite ist durch ein Fahrzeug blockiert.');
+    worldVehicles.delete(501);
+    P.jumpPointList()[0]!.locked = true;
+    await pressE(a.player, a);
+    expect(notes(1).at(-1)).toBe('Die Tür ist abgeschlossen!');
+    expect(jumps(1)).toHaveLength(0);
+  });
+  it('Autoaufzug: Menü zeigt im Fahrzeug nur freigegebene Stockwerke', async () => {
+    P.setPlaces([jp({ elevator: 4, xx: 100, yy: 100, zz: 50, floor_b: 'Parkdeck' }), jp({ id: 9, elevator: 4, xx: 100, yy: 100, zz: 80, floor_b: 'Büro', vehicle: 0 })]);
+    await pressE(a.player, a);
+    const menu = JSON.parse(String(to(1, 'window_show').at(-1)!.args[1])) as { options: { title: string }[] };
+    expect(menu.options.map((x) => x.title)).toEqual(['Exit', 'Parkdeck', 'Ebene 1 (hier)']);
+    expect(E.chooseFloor(a.player, a, 0)).toBe('');
+    expect(jumps(1)).toEqual([[CAR + 1000, 100, 100, 50, 90]]);
+    // Aussteigen zwischen Menü und Auswahl bricht ab
+    await pressE(a.player, a);
+    inVeh.clear();
+    expect(E.chooseFloor(a.player, a, 0)).toBe('Ein- oder Aussteigen hat die Fahrt abgebrochen.');
+  });
+  it('/jumppoint: Freigabe und Ankunftsrichtung werden gespeichert und gelten sofort', async () => {
+    (await import('../src/server/world/jumppoint-admin')).registerJumppointAdmin();
+    const { commandHandler } = await import('../src/server/chat/registry');
+    const run = (line: string) => {
+      const words = line.split(' ');
+      return commandHandler('/jumppoint')!({ p: a.player, c: a, words, check: words } as unknown as Parameters<NonNullable<ReturnType<typeof commandHandler>>>[0]);
+    };
+    a.player.data.set('adminlevel', 0);
+    P.setPlaces([jp({ vehicle: 0 })]);
+    await run('/jumppoint fahrzeug 8 an');
+    expect(P.jumpPointList()[0]!.vehicle).toBe(false); // ohne Recht
+    a.player.data.set('adminlevel', 8);
+    await run('/jumppoint fahrzeug 8 an');
+    expect(P.jumpPointList()[0]!.vehicle).toBe(true);
+    expect(sqls('SET `vehicle` =').at(-1)!.params).toEqual([1, 8]);
+    await run('/jumppoint richtung 8');
+    expect(P.jumpPointList()[0]!.headingA).toBe(0);
+    expect(sqls('`vehicle_r_a` =').at(-1)!.params).toEqual([0, 8]);
+    await run('/jumppoint richtung 8 aus');
+    expect(P.jumpPointList()[0]!.headingA).toBeNull();
+    await run('/jumppoint aufbrechen 8 schweissbrenner 90');
+    expect(P.jumpPointList()[0]).toMatchObject({ breakItem: 66, breakSeconds: 90 });
+    await run('/jumppoint aufbrechen 8 hammer');
+    expect(P.jumpPointList()[0]!.breakItem).toBe(66);
+    a.player.data.set('adminlevel', 0);
+  });
+});
+
+describe('JUMPBREAK / SECALARM: Aufbrechen mit Notruf', () => {
+  let svc: typeof import('../src/server/phone/service');
+  const calls = () => [...svc.serviceCalls('lspd').values()].map((x) => ({ name: x.name, text: x.text, x: x.x, y: x.y, z: x.z }));
+  const jp = (over: Row = {}) => P.newJumpPoint({ id: 8, x: 100, y: 100, z: 10, xx: 200, yy: 200, zz: 20, fractionID: 3, locked: 1, description: 'FIB Lobby', ...over });
+  beforeAll(async () => {
+    svc = await import('../src/server/phone/service');
+    (await import('../src/server/world/jumppoint-break')).registerJumppointBreak();
+  });
+  beforeEach(() => {
+    svc.clearServiceCalls();
+    D.setDoors([]);
+    P.setPlaces([jp()]);
+    o.fractionId = 2;
+    o.duty = true;
+    coords.set(1, [200, 200, 20]);
+    a.inv.addItem(65, 1);
+  });
+  afterEach(() => {
+    o.duty = false;
+  });
+  it('Jumppoint: öffnet, wird gespeichert, Notruf mit Standort des benutzten Endes', async () => {
+    instantTimers();
+    await dispatchItemUse(a.player, a, 65);
+    expect(P.jumpPointList()[0]!.locked).toBe(false);
+    expect(sqls('UPDATE `jumppoint`')[0]!.params).toEqual([8]);
+    expect(calls()).toEqual([{ name: 'FIB Lobby', text: 'Es wurde ein Sicherheitsalarm gemeldet', x: 200, y: 200, z: 20 }]);
+    expect(notes(2)).toEqual(['Es wurde ein Sicherheitsalarm gemeldet: FIB Lobby']);
+    // bereits offen: kein zweiter Alarm
+    a.inv.addItem(65, 1);
+    await dispatchItemUse(a.player, a, 65);
+    expect(calls()).toHaveLength(1);
+  });
+  it('Notruf erst nach Erfolg: während des Aufbrechens und bei Abbruch keiner', async () => {
+    const pending: (() => void)[] = [];
+    (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void) => (pending.push(fn), 0);
+    await dispatchItemUse(a.player, a, 65);
+    expect(pending.length).toBeGreaterThan(0);
+    expect(calls()).toHaveLength(0);
+    a.task += 1; // E gedrückt
+    for (const fn of pending.splice(0)) fn();
+    expect(P.jumpPointList()[0]!.locked).toBe(true);
+    expect(calls()).toHaveLength(0);
+    a.itemUse = false;
+  });
+  it('break_item: falsches Werkzeug und „nicht aufbrechbar“ bleiben zu', async () => {
+    instantTimers();
+    for (const item of [66, 0]) {
+      P.setPlaces([jp({ break_item: item })]);
+      await dispatchItemUse(a.player, a, 65);
+      expect(P.jumpPointList()[0]!.locked).toBe(true);
+    }
+    expect(calls()).toHaveLength(0);
+  });
+  it('ohne Fraktion: schließt von selbst wieder, offener Zustand wird nicht gespeichert', async () => {
+    const pending: (() => void)[] = [];
+    (globalThis as { setTimeout: unknown }).setTimeout = (fn: () => void) => (pending.push(fn), 0);
+    P.setPlaces([jp({ fractionID: -1 })]);
+    await dispatchItemUse(a.player, a, 65);
+    for (const fn of pending.splice(0)) fn();
+    expect(P.jumpPointList()[0]!.locked).toBe(false);
+    expect(sqls('UPDATE `jumppoint`')).toHaveLength(0);
+    for (const fn of pending.splice(0)) fn();
+    expect(P.jumpPointList()[0]!.locked).toBe(true);
+  });
+  it('Aufzug: nur das abgeschlossene Stockwerk wird geöffnet', async () => {
+    P.setPlaces([jp({ elevator: 4, floor_b: 'Dach' }), jp({ id: 9, elevator: 4, xx: 100, yy: 100, zz: 0 })]);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 65);
+    expect(P.jumpPointList().map((j) => j.locked)).toEqual([false, true]);
+    expect(calls()[0]).toMatchObject({ name: 'Aufzug Dach', z: 20 });
+  });
+  it('Tür: Notruf zum Standort der Tür, keine doppelte Meldung an das PD', async () => {
+    P.setPlaces([]);
+    coords.set(1, [10, 10, 10]);
+    D.setDoors([D.newDoor(doorRow({ itemID: 65, fraction_id: 2, name: 'Mission Row' }))]);
+    instantTimers();
+    await dispatchItemUse(a.player, a, 65);
+    expect(calls()).toEqual([{ name: 'Mission Row', text: 'Es wurde ein Sicherheitsalarm gemeldet', x: 10, y: 10, z: 10 }]);
+    expect(notes(2)).toEqual(['Es wurde ein Sicherheitsalarm gemeldet: Mission Row']);
   });
 });
 

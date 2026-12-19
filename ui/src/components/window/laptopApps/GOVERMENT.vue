@@ -219,9 +219,9 @@
 
                         <div class="gov_comp_db_tile_titlebar">Aufstieg & Abstieg</div>
 
-                        <div class="gov_comp_content_max_manage">
+                        <div v-member-rows class="gov_comp_content_max_manage">
 
-                            <div class="gov_emergency_sub" v-for="member in GOVERMENTManage.members"
+                            <div class="gov_emergency_sub member_row" v-for="member in GOVERMENTManage.members"
                                 v-bind:key="member.id">
                                 <div class="gov_emergency_sub_1 col-4">{{ member.name }} <span v-if="member.suspend" class="gov_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
                                 <div class="gov_emergency_sub_2 col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

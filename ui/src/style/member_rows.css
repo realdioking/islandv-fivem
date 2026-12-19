@@ -1,0 +1,7 @@
+/* MEMROW 19.12.2026: Mitgliederzeilen einzeilig (components/memberRows.js setzt --mr-name/--mr-rank).
+   Klasse mehrfach genannt, damit die Regeln über den Spaltenregeln der einzelnen Apps liegen. */
+.member_row.member_row.member_row > * { white-space: nowrap; }
+.member_row.member_row.member_row > :nth-child(1) { min-width: var(--mr-name, 0); }
+.member_row.member_row.member_row > :nth-child(2) { flex: 0 0 auto; width: max(16.667%, var(--mr-rank, 0px)); max-width: none; overflow: visible; }
+.member_row.member_row.member_row > :nth-child(3) { min-width: max-content; }
+.member_rows_measure .member_row.member_row.member_row > :nth-child(-n+2) { flex: none; width: max-content; min-width: 0; max-width: none; }

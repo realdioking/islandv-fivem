@@ -193,9 +193,9 @@
 
 						<div class="lspd_comp_db_tile_titlebar">Befördern & Degradieren</div>
 
-						<div class="lspd_comp_content_max_manage">
+						<div v-member-rows class="lspd_comp_content_max_manage">
 
-							<div class="lspd_emergency_sub" v-for="member in lspdMemberSettings.members"
+							<div class="lspd_emergency_sub member_row" v-for="member in lspdMemberSettings.members"
 								v-bind:key="member.id">
 								<div class="lspd_emergency_sub_1 text-left col-4">{{ member.name }} <span v-if="member.suspend" class="lspd_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
 								<div class="lspd_emergency_sub_2 text-left col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

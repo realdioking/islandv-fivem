@@ -55,7 +55,7 @@ Server `src/server/crime/burglary.ts`; Anbindung an `housing/houses.ts` über `s
 ### Ablauf
 1. **Werkzeug:** vorhandener Dietrich (Item 65) an der Haustür benutzen (1,5 m, Dimension 0, zu Fuß). Türen/Fesseln (`world/doors.ts`) haben weiter Vorrang; der Einbruch-Abfänger steht vor dem Fahrzeugdiebstahl (`interceptItemUse(..., first)`), liefert ohne Haus `false`.
 2. **Aufbrechen:** Fortschrittsbalken (`startTimedUse`, E bricht ab), Erfolgschance; der Dietrich kann bei Erfolg/Fehlschlag kaputtgehen.
-3. **Stiller Alarm:** beim Ansetzen, nach Verzögerung: Notruf „Stiller Alarm – Einbruch in Haus Nr. X“ in der LSPD-Leitstelle (mit Ort) und Hinweis an SAPD/FIB im Dienst; je Haus höchstens einmal in 10 Minuten.
+3. **Sicherheitsalarm** (seit 19.12.2026 erst nach erfolgreichem Aufbrechen, Text „Es wurde ein Sicherheitsalarm gemeldet“; ursprünglich beim Ansetzen, nach Verzögerung): Notruf „Stiller Alarm – Einbruch in Haus Nr. X“ in der LSPD-Leitstelle (mit Ort) und Hinweis an SAPD/FIB im Dienst; je Haus höchstens einmal in 10 Minuten.
 4. **Erfolg:** Einbrecher kommt ins Haus (nur Wohnbereich). **Keller und Hauslager bleiben gesperrt** (`openHouseStorage` unverändert). Mit E an verschiedenen Stellen durchsuchen (Anzahl, Dauer, Mindestabstand, Zeitfenster).
 5. **Beute:** feste NPC-Beute-Tabelle – Glas, Plastik, Eisen, Stahl (Rohstoff-Ankauf), Schwarzpulver (Munitionskäufer), selten Goldbarren/Wertpapiere (Hehler Gold-/Papierhandel) und mit Chance **Schwarzgeld** (CRIME2 `giveDirtyMoney`, Item 710 in 100-$-Bündeln). Nie Gegenstände aus Spielerbesitz. Volle Taschen → Fund verfällt, Durchsuchung zählt nicht.
 6. **Eigentümer:** Mail „Bei dir wurde eingebrochen“ (kein Verlust). **Protokoll** `crime_burglaries` (Ergebnis, Beute).
@@ -75,7 +75,6 @@ SAPD/FIB im Dienst dürfen während eines laufenden Einbruchs das Haus betreten 
 | burglary.successPercent | 70 % | |
 | burglary.lossOnFailPercent / lossOnSuccessPercent | 50 % / 10 % | |
 | burglary.breakTime | 40 s | 10 s |
-| burglary.alarmDelay | 30 s | 5 s |
 | burglary.houseCooldown | 120 min | 1 min |
 | burglary.playerCooldown | 30 min | 30 s |
 | burglary.searches | 4 | |

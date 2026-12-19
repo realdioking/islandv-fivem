@@ -57,10 +57,7 @@ export function registerJailCommands(): void {
     if (!target) return notify(p, 'red', 'Fehler', NOT_FOUND);
     if (target.accountId <= 0 || (target.online && !target.online.adminJail)) return notify(p, 'red', 'Fehler', 'Spieler nicht gefunden oder nicht im Admin Knast!');
 
-    await releaseFromAdminJail(target);
-    notify(p, 'green', 'Admin Knast', `${target.displayName} wurde aus dem Admin Knast entlassen!`);
-    const admin = characterOf(p);
-    if (admin) logAdmin(p, 'UnAdminJail', `${fullName(admin)} hat ${target.displayName} aus dem Admin Knast entlassen.`, true);
+    await adminUnjailAction(p, target);
   });
 
   // /cpjail [Vorname] [Nachname] ODER [Accountname] [Anzahl Checkpoints] [Grund] (Level 4+)
@@ -86,11 +83,24 @@ export function registerJailCommands(): void {
     if (!target) return notify(p, 'red', 'Fehler', 'Spieler/Account nicht gefunden oder nicht in der Checkpoint Prison!');
     if (target.online && !target.online.cpjail) return notify(p, 'red', 'Fehler', 'Spieler ist nicht in der Checkpoint Prison!');
 
-    await releaseFromCheckpointPrison(target);
-    notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde aus der Checkpoint Prison entlassen!`);
-    const admin = characterOf(p);
-    if (admin) logAdmin(p, 'UnCPJail', `${fullName(admin)} hat ${target.displayName} aus der Checkpoint Prison entlassen.`, true);
+    await checkpointUnjailAction(p, target);
   });
+}
+
+/** ADMPANEL 19.12.2026: gemeinsam für /uajail und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export async function adminUnjailAction(p: IvPlayer, target: JailTarget): Promise<void> {
+  await releaseFromAdminJail(target);
+  notify(p, 'green', 'Admin Knast', `${target.displayName} wurde aus dem Admin Knast entlassen!`);
+  const admin = characterOf(p);
+  if (admin) logAdmin(p, 'UnAdminJail', `${fullName(admin)} hat ${target.displayName} aus dem Admin Knast entlassen.`, true);
+}
+
+/** ADMPANEL 19.12.2026: gemeinsam für /ucpjail und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export async function checkpointUnjailAction(p: IvPlayer, target: JailTarget): Promise<void> {
+  await releaseFromCheckpointPrison(target);
+  notify(p, 'green', 'Checkpoint Prison', `${target.displayName} wurde aus der Checkpoint Prison entlassen!`);
+  const admin = characterOf(p);
+  if (admin) logAdmin(p, 'UnCPJail', `${fullName(admin)} hat ${target.displayName} aus der Checkpoint Prison entlassen.`, true);
 }
 
 /** Admin-Knast (Rechte prüft der Aufrufer). Gemeinsam für /ajail und das Spielerfenster im Support-Laptop. */

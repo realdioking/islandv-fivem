@@ -25,6 +25,7 @@ import { registerKeypress } from './keypress';
 import { registerAdminSystem } from './admin';
 import { registerStateBagGuard } from './core/statebag-guard';
 import { registerSelfTarget } from './core/self-target';
+import { registerNpcGuard } from './world/npc-guard'; // NPCGUARD 19.12.2026
 import { registerUnderwater } from './world/underwater'; // 15.12.2026 Luft unter Wasser
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
@@ -45,6 +46,8 @@ import { registerBroker } from './housing/broker';
 import { loadDoors, registerDoors } from './world/doors';
 import { loadPlaces, registerPlaces } from './world/places';
 import { registerElevators } from './world/elevator';
+import { registerJumppointAdmin } from './world/jumppoint-admin';
+import { registerJumppointBreak } from './world/jumppoint-break';
 import { registerClock } from './world/clock';
 import { registerCityhall } from './world/cityhall';
 import { loadLottery, registerLottery } from './economy/lottery';
@@ -342,6 +345,7 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'statebag-guard', register: () => registerStateBagGuard() },
   { name: 'self-target', register: () => registerSelfTarget() },
   { name: 'underwater', register: () => registerUnderwater() }, // 15.12.2026: world.underwaterSeconds → GlobalState
+  { name: 'npc-guard', register: () => registerNpcGuard() }, // NPCGUARD 19.12.2026
   { name: 'world-entities', register: () => registerWorldEntities() },
   { name: 'login', register: () => registerLogin() },
   { name: 'character-lifecycle', register: () => registerCharacterLifecycle() },
@@ -368,6 +372,8 @@ export const REGISTER_STEPS: readonly RegisterStep[] = [
   { name: 'places', register: () => registerPlaces() },
   // ELEVATOR 19.12.2026: gekoppelte Jumppoints mit Stockwerk-Menü
   { name: 'elevator', register: () => registerElevators() },
+  { name: 'jumppointAdmin', register: () => registerJumppointAdmin() },
+  { name: 'jumppointBreak', register: () => registerJumppointBreak() },
   { name: 'clock', register: () => registerClock() },
   { name: 'cityhall', register: () => registerCityhall() },
   { name: 'lottery', register: () => registerLottery() }, // Staatslotterie (13.12.2026)

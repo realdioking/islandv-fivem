@@ -133,16 +133,11 @@
 								<div class="special_mcol special_mcol_name" :title="member.name">{{ member.name }}</div>
 								<div class="special_mcol special_mcol_rank" :title="'Rang ' + member.rank + (member.rankname ? ' – ' + member.rankname : '')">Rang {{ member.rank }}<span v-if="member.rankname" class="special_mcol_sub"> · {{ member.rankname }}</span></div>
 								<div class="special_mcol special_mcol_cn" :title="member.codename">{{ member.codename }}</div>
-								<div class="special_mcol special_mcol_role">
-									<span v-if="member.chief" class="special_role_badge special_role_badge_chief">Chief</span>
-									<span v-else-if="member.commander" class="special_role_badge">Commander</span>
-								</div>
 								<div class="special_mcol special_mcol_phone"><phone-link :number="member.number" /></div>
 								<div class="special_member_actions">
-									<button v-if="canManage(member)" type="button" class="special_codename_edit_btn" :title="'Verwalten: ' + member.name" @click="openManage(member)">
-										<i class="fas fa-user-cog"></i> Verwalten
-									</button>
+									<!-- MEMROW 19.12.2026: Reihenfolge und Aussehen wie in den Fraktions-Apps (Dienstzeiten, Protokoll, Verwalten in Grün) -->
 									<MemberStaffButtons v-if="member.ownUnit" :settings="specialMemberSettings" :member="member" @open="$refs.staffRecords.open($event)" />
+									<button v-if="canManage(member)" type="button" class="lspd_emergency_btn_manage" :title="'Verwalten: ' + member.name" @click="openManage(member)">Verwalten</button>
 								</div>
 							</div>
 						</div>
@@ -547,7 +542,7 @@
 			fitMemberColumns: function () {
 				const list = this.$refs.memberList
 				if (!list) return
-				for (const col of ['duty', 'name', 'rank', 'cn', 'role']) {
+				for (const col of ['duty', 'name', 'rank', 'cn']) {
 					// erst zurücksetzen (sonst misst eine ausgeblendete oder breiter gesetzte Spalte falsch)
 					list.classList.remove('su_hide_' + col)
 					list.style.removeProperty('--su-w-' + col)

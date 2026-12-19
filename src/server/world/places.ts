@@ -13,6 +13,7 @@ import { dbNum as n } from '../core/db-values';
 import { logDoorAccess } from './door-access-log';
 import { mayUseFractionLock } from '../../shared/fractions';
 import { isLeader, lockRankOk } from '../fraction/access-rights';
+import { FOOT_ONLY, VEHICLE_JUMP_RANGE, jumpVehicle, vehicleOf } from './vehicle-jump';
 
 /**
  * WRL-03 Jumppoints, Jumppoints mit IPL, Blips, Map-Objekte und Peds
@@ -29,6 +30,9 @@ import { isLeader, lockRankOk } from '../fraction/access-rights';
  */
 const log = createLogger('world');
 
+/** Vorgaben wie in V127 */
+const BREAK_ITEM_DEFAULT = 65;
+const BREAK_SECONDS_DEFAULT = 60;
 const JUMP_RANGE = 1.5;
 const JUMP_LOCK_RANGE = 3;
 const IPL_RANGE = 2;
@@ -45,6 +49,14 @@ export interface JumpPoint {
   /** Stockwerknamen der Enden A/B ('' = automatisch) */
   floorA: string;
   floorB: string;
+  /** JUMPVEH 19.12.2026: mit Fahrzeug nutzbar */
+  vehicle: boolean;
+  /** Ankunftsrichtung für Fahrzeuge an Ende A/B (null = Fahrtrichtung beibehalten) */
+  headingA: number | null;
+  headingB: number | null;
+  /** JUMPBREAK: Werkzeug zum Aufbrechen (65 Dietrich, 66 Schweißbrenner, 0 = nicht aufbrechbar) und Dauer */
+  breakItem: number;
+  breakSeconds: number;
   description: string;
 }
 export interface IplJumpPoint {
@@ -65,6 +77,7 @@ let iplPoints: IplJumpPoint[] = [];
 let peds: WorldPed[] = [];
 /** map_objects.id → Objekt-Entity (13.12.2026: für /buildmove und /buildremove ohne Neustart) */
 const mapObjects = new Map<number, number>();
+const heading = (v: unknown): number | null => (v === null || v === undefined ? null : n(v));
 const v3 = (x: unknown, y: unknown, z: unknown): Vec3 => ({ x: n(x), y: n(y), z: n(z) });
 
 export const jumpPointList = () => jumpPoints;
@@ -86,6 +99,11 @@ export function newJumpPoint(r: Row): JumpPoint {
     elevator: r.elevator === null || r.elevator === undefined ? null : n(r.elevator),
     floorA: String(r.floor_a ?? ''),
     floorB: String(r.floor_b ?? ''),
+    vehicle: Boolean(n(r.vehicle)),
+    headingA: heading(r.vehicle_r_a),
+    headingB: heading(r.vehicle_r_b),
+    breakItem: n(r.break_item, BREAK_ITEM_DEFAULT),
+    breakSeconds: Math.max(1, n(r.break_seconds, BREAK_SECONDS_DEFAULT)),
     description: String(r.description ?? ''),
   };
 }
@@ -131,12 +149,25 @@ export async function reloadPeds(q: Queryable): Promise<void> {
 
 /* ---------- E ---------- */
 function pressEJump(p: IvPlayer, c: Character): boolean {
+  const veh = vehicleOf(p);
   for (const j of jumpPoints) {
     if (isCoupled(j)) continue; // Aufzug: Stockwerk-Menü in elevator.ts
-    const atA = p.distanceTo(j.a) <= JUMP_RANGE;
-    if (!atA && p.distanceTo(j.b) > JUMP_RANGE) continue;
+    const range = veh && j.vehicle ? VEHICLE_JUMP_RANGE : JUMP_RANGE;
+    const toA = p.distanceTo(j.a);
+    const toB = p.distanceTo(j.b);
+    if (Math.min(toA, toB) > range) continue;
+    const atA = toA <= toB;
+    if (veh && !j.vehicle) {
+      notify(p, 'red', 'Jumppoint', FOOT_ONLY);
+      return true;
+    }
     if (j.locked) {
       notify(p, 'red', 'Tür', 'Die Tür ist abgeschlossen!');
+      return true;
+    }
+    if (veh) {
+      const err = jumpVehicle(p, veh, atA ? j.b : j.a, atA ? j.headingB : j.headingA);
+      if (err) notify(p, 'red', 'Jumppoint', err);
       return true;
     }
     p.position = atA ? j.b : j.a;

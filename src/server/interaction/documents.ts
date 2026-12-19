@@ -2,6 +2,7 @@ import type { Character } from '../character/character';
 import { formatGermanDate } from '../../shared/datetime';
 import { rankName } from '../fraction/rank-name-store';
 import { CODENAME_FIELD_BY_FRACTION } from '../fraction/service-identity';
+import { unitBadgeRank } from '../fraction/unit-title';
 import { cachedLawyerLicense, lawyerExpiry } from '../justice/lawyer-registry';
 
 /**
@@ -110,11 +111,7 @@ export function dutyIdJson(c: Character): string {
     name = SPECIAL_NAMES[c.fractionId] ?? 'Special Unit';
     const field = CODENAME_FIELD_BY_FRACTION[c.fractionId]; // 13.12.2026: gemeinsame Zuordnung (fraction/service-identity.ts)
     id = field ? c[field] : String(c.characterId);
-    if (c.swatchief) rank = 'Chief of SWAT';
-    else if (c.hrtchief) rank = 'HRT Unit Chief';
-    else if (c.secrservchief) rank = 'Secret Service Director';
-    else if (c.sfchief) rank = 'Special Forces Commander';
-    else rank = 'Unknown';
+    rank = unitBadgeRank(c);
   } else {
     name = DUTY_NAMES[c.fractionId] ?? 'Unknown';
     id = c.dienstnummer;

@@ -87,14 +87,14 @@
 
                         <div class="mycompany_comp_db_tile_titlebar">Aufstieg & Abstieg</div>
 
-                        <div class="mycompany_comp_content_max_manage">
+                        <div v-member-rows class="mycompany_comp_content_max_manage">
 
                             <!-- <div class="mycompany_search_warning">Sie haben nicht die Berechtigung, um diese Seite
                                 aufzurufen!</div>
                             <div class="mycompany_search_warning">Der Rang kann nur verändert werden, wenn sich die Person
                                 auf der Insel befindet!</div> -->
 
-                            <div class="mycompany_emergency_sub" v-for="member in companyManage.members"
+                            <div class="mycompany_emergency_sub member_row" v-for="member in companyManage.members"
                                 v-bind:key="member.id">
                                 <!-- ORGACT 14.12.2026: Name col-5 → col-4, Telefon col-3 → col-2 – Platz für die Knöpfe Aktivität/Protokoll -->
                                 <div class="mycompany_emergency_sub_1 col-4">{{ member.name }}</div>

@@ -6,6 +6,7 @@ import { defineFractionRight, memberRight } from './member-rights';
 import { isSuspended } from '../../shared/suspension';
 import { endDutyStatus } from './core';
 import { logSpecialAction, type ServiceAction } from './service-log';
+import { S_LEAD_RANK, unitLeadRank } from './unit-title';
 import { CODENAME_FIELD_BY_FRACTION, type CodenameField } from './service-identity';
 
 /**
@@ -68,16 +69,6 @@ export const SPECIAL_UNITS: Readonly<Record<number, SpecialUnit>> = {
 export const unitOf = (fractionId: number): SpecialUnit | undefined => SPECIAL_UNITS[fractionId];
 
 const CATEGORY = 'Fraktionen';
-const S_LEAD_RANK = defineSetting({
-  key: 'specialUnit.chiefAssignMinRank',
-  label: 'Special Units: Leitungsrang (Chief/Commander ankreuzen)',
-  category: CATEGORY,
-  hint: 'Ab diesem Fraktionsrang: Chief und Commander ankreuzen, Unit-Mitglieder aufnehmen/entfernen; selbst nicht Chief/Commander, zählt nicht ins Mitglieder-Cap',
-  type: 'int',
-  default: 10,
-  min: 1,
-  max: 12,
-});
 const S_MAX_CHIEFS = defineSetting({
   key: 'specialUnit.maxChiefs',
   label: 'Special Units: Chiefs je Unit',
@@ -150,7 +141,7 @@ const S_RECORDS_RANK = defineSetting({
   min: 1,
   max: 12,
 });
-export const unitLeadRank = (): number => S_LEAD_RANK.get();
+export { unitLeadRank };
 export const roleAssignMinRank = (): number => S_ROLE_RANK.get();
 export const commanderAssignMinRank = (): number => S_COMMANDER_RANK.get();
 export const specialRecordsMinRank = (): number => S_RECORDS_RANK.get();

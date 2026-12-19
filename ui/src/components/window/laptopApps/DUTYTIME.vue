@@ -48,7 +48,7 @@
                     <tr v-for="(s, i) in detail.sessions" :key="'d' + i">
                         <td>{{ s.start }}</td>
                         <td><span v-if="s.running" class="dt_running">läuft</span><span v-else>{{ s.end }}</span></td>
-                        <td v-if="!isActivity">{{ s.rankName || s.rank }}</td>
+                        <td v-if="!isActivity" :title="s.rankName">{{ s.rank }}</td>
                         <td v-if="!isActivity">{{ s.special ? 'Spezialdienst' : 'Dienst' }}</td>
                         <td class="dt_num">{{ duration(s.active) }}</td>
                         <td v-if="!isActivity" class="dt_num dt_muted">{{ s.afk ? duration(s.afk) : '–' }}</td>
@@ -104,7 +104,8 @@
                             <td>
                                 <span class="dt_dot" :class="m.onDuty ? 'dt_dot_duty' : (m.online ? 'dt_dot_online' : '')"></span>{{ m.name }}
                             </td>
-                            <td>{{ m.rankName || m.rank }}</td>
+                            <!-- 19.12.2026: Rang als Zahl; Unternehmen haben nur Rollen (Besitzer, Manager …) -->
+                            <td :title="m.rankName">{{ scope === 'business' ? m.rankName : m.rank }}</td>
                             <td v-if="isActivity" class="dt_num">{{ duration(m.today) }}</td>
                             <td class="dt_num" :class="{ dt_red: belowMin(m.week) }">{{ duration(m.week) }}</td>
                             <td class="dt_num" :class="{ dt_red: belowMin(m.lastWeek) }">{{ duration(m.lastWeek) }}</td>

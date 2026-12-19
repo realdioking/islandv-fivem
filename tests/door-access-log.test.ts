@@ -125,7 +125,7 @@ describe('Protokollieren', () => {
   it('Jumppoint der eigenen Fraktion: Eintrag mit Jumppoint-ID', async () => {
     const { setPlaces, pressLJump } = await import('../src/server/world/places');
     const c = await mk(2, { fraction: 6, rank: 1 });
-    setPlaces([{ id: 9, a: { x: 0, y: 0, z: 0 }, b: { x: 50, y: 0, z: 0 }, fractionId: 6, locked: false, resetLockedOnStart: true, elevator: null, floorA: '', floorB: '', description: '' }]);
+    setPlaces([{ id: 9, a: { x: 0, y: 0, z: 0 }, b: { x: 50, y: 0, z: 0 }, fractionId: 6, locked: false, resetLockedOnStart: true, elevator: null, floorA: '', floorB: '', vehicle: false, headingA: null, headingB: null, breakItem: 65, breakSeconds: 60, description: '' }]);
     expect(await pressLJump(c.player, c)).toBe(true);
     expect(inserts()[0]!.params).toEqual([6, 'jumppoint', 9, 'Jumppoint 9', 'lock', 200, 'Vor2 Nach2', 20, 0]);
   });

@@ -1,4 +1,58 @@
 /* Generiert von scripts/gen-ui-theme.mjs aus style/../components/window/laptopApps/SUPPORT.vue – nicht von Hand bearbeiten. Nur mit body.theme-new-tablet aktiv. */
+body.theme-new-tablet .ap_window {
+  background: rgb(var(--iv-surface-rgb));
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.6);
+}
+body.theme-new-tablet .ap_title {
+  color: rgb(var(--iv-accent-rgb));
+}
+body.theme-new-tablet .ap_tile {
+  border-left: 3px solid rgb(var(--iv-accent-rgb));
+}
+body.theme-new-tablet .ap_tile_bad {
+  border-left-color: rgb(var(--iv-danger-rgb));
+}
+body.theme-new-tablet .ap_form select option {
+  background: rgb(var(--iv-surface-rgb));
+}
+body.theme-new-tablet .ap_btn {
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.6);
+  background: rgba(var(--iv-accent-rgb), 0.25);
+  background: rgba(var(--iv-accent-rgb), 0.18);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.5);
+  color: var(--iv-accent-light);
+  text-shadow: none;
+  border-radius: 0.96vh;
+}
+body.theme-new-tablet .ap_btn:hover {
+  background: rgba(var(--iv-accent-rgb), 0.45);
+  background: rgba(var(--iv-accent-rgb), 0.3);
+  background-image: none;
+  border: 1px solid rgba(var(--iv-accent-rgb), 0.62);
+  color: var(--iv-accent-light);
+}
+body.theme-new-tablet .ap_btn.ap_green {
+  border-color: rgba(var(--iv-success-rgb), 0.8);
+  background: rgba(var(--iv-success-rgb), 0.35);
+}
+body.theme-new-tablet .ap_btn.ap_green:hover {
+  background: rgba(var(--iv-success-rgb), 0.6);
+}
+body.theme-new-tablet .ap_btn.ap_yellow {
+  border-color: rgba(var(--iv-warn-rgb), 0.6);
+  background: rgba(var(--iv-warn-rgb), 0.22);
+}
+body.theme-new-tablet .ap_btn.ap_yellow:hover {
+  background: rgba(var(--iv-warn-rgb), 0.4);
+}
+body.theme-new-tablet .ap_btn.ap_red {
+  border-color: rgba(var(--iv-danger-rgb), 0.7);
+  background: rgba(var(--iv-danger-rgb), 0.28);
+}
+body.theme-new-tablet .ap_btn.ap_red:hover {
+  background: rgba(var(--iv-danger-rgb), 0.5);
+}
 body.theme-new-tablet .tk_select {
   background: rgb(var(--iv-surface-rgb));
   border: 1px solid rgba(var(--iv-accent-rgb), 0.7);

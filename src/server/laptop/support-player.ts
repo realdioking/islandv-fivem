@@ -1,10 +1,15 @@
 import { characterOf, type Character } from '../character/character';
 import { findCharacterByAccountName, rpLabel } from '../character/lookup';
 import { APPEARANCE_RIGHTS, recreateAction } from '../admin/commands/appearance';
-import { JAIL_RIGHTS, adminJailAction, checkpointJailAction } from '../admin/commands/jail';
-import { MAX_TBAN_HOURS, WARN_RIGHTS, listWarns, tbanAction, warnAction, type WarnEntry } from '../admin/commands/warn';
+import { ITEM_RIGHTS, giveItemAction } from '../admin/commands/items';
+import { JAIL_RIGHTS, adminJailAction, adminUnjailAction, checkpointJailAction, checkpointUnjailAction } from '../admin/commands/jail';
+import { PLAYER_RIGHTS, armorAction, healAction } from '../admin/commands/player';
+import { RECOVERY_RIGHTS, uncuffAction } from '../admin/commands/recovery';
+import { TELEPORT_RIGHTS, setDimensionAction } from '../admin/commands/teleport';
+import { MAX_TBAN_HOURS, WARN_RIGHTS, listWarns, tbanAction, unwarnAction, warnAction, type WarnEntry } from '../admin/commands/warn';
 import { CheckpointPrison, fullName, type JailTarget } from '../admin/jail';
 import { logAdmin } from '../admin/log';
+import { TOOL_RIGHTS, freezeAction } from '../admin/tools';
 import { db } from '../core/db';
 import { onClient } from '../core/events';
 import { createLogger } from '../core/logger';
@@ -15,6 +20,8 @@ import { can, defineRights } from '../core/rights';
 import { formatGermanDateTime } from '../../shared/datetime';
 import { arg } from '../../shared/validation';
 import { AC_RIGHTS, acCaseView, acNote, acPardon, acRelease, acSet, acSettingsView, type AcCaseView } from '../anticheat';
+import { fractionById } from '../fraction/core';
+import { rankName } from '../fraction/rank-name-store';
 import { FRACTION_ADMIN_RIGHTS } from '../admin/commands/rights';
 import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe, teleportToPlayer } from './support';
 
@@ -29,6 +36,10 @@ import { SUPPORT_RIGHTS, banPlayer, kickPlayer, revivePlayer, teleportPlayerToMe
  * - Geld geben/nehmen, Bar oder Bank, mit Pflichtgrund; Nehmen nur bis zum vorhandenen Betrag (support.moneyGive/Take)
  * - Anti-Cheat-Panel (ROADMAP 1b): Akte im Spielerfenster (acinfo), Zurücksetzen/Strafe aufheben/Vermerk; Reiter
  *   „Anti-Cheat“ mit allen Schwellen (ansehen mit acinfo, ändern mit acset) – dieselben Funktionen wie die Befehle.
+ *
+ * ADMPANEL 19.12.2026 (Betreiberwunsch): heilen, Weste, entfesseln, festsetzen, Dimension 0, Entlassen aus Knast/CP-Prison, Verwarnung
+ * zurücknehmen, Item geben und Nachricht an den Spieler; Fraktions- und Rangname, Gesundheit und Weste in der Übersicht.
+ * „Fraktionssperre aufheben“ fehlte in der Liste gültiger Aktionen und wurde immer abgelehnt.
  */
 const log = createLogger('laptop-support-player');
 
@@ -36,6 +47,7 @@ export const SUPPORT_PLAYER_RIGHTS = defineRights('Support', {
   teleportPosition: { label: 'Support-Laptop – Spieler an Koordinaten teleportieren (im Admindienst)', minRank: 3 },
   moneyGive: { label: 'Support-Laptop – Spieler Geld geben (Bar/Bank, mit Grund)', minRank: 7 },
   moneyTake: { label: 'Support-Laptop – Spieler Geld abziehen (Bar/Bank, mit Grund)', minRank: 6 },
+  message: { label: 'Support-Laptop – Nachricht an einen Spieler senden', minRank: 3 },
   maxCharacters: { label: 'Support-Laptop – erlaubte Charakteranzahl des Accounts festlegen', minRank: 6 },
 });
 const R = SUPPORT_PLAYER_RIGHTS;
@@ -43,11 +55,13 @@ const R = SUPPORT_PLAYER_RIGHTS;
 export const MAX_MONEY_ACTION = 10_000_000;
 /** Obergrenze für account.maxCharacters (Spalte TINYINT) */
 export const MAX_CHARACTERS_LIMIT = 10;
+/** höchste Stückzahl je Item-Vergabe aus dem Panel */
+export const MAX_ITEM_AMOUNT = 10_000;
 export const MAX_AJAIL_MINUTES = 10_080;
 /** Grenzen der Spielwelt (großzügig, nur gegen Unsinn/Unterwelt) */
 const WORLD = { xy: 10_000, zMin: -200, zMax: 3_000 } as const;
 
-export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote' | 'maxchars' | 'remfs';
+export type PlayerAction = 'goto' | 'gethere' | 'tppos' | 'kick' | 'ban' | 'tban' | 'revive' | 'ajail' | 'cpjail' | 'warn' | 'moneyGive' | 'moneyTake' | 'recreate' | 'acpardon' | 'acrelease' | 'acnote' | 'maxchars' | 'remfs' | 'heal' | 'armor' | 'uncuff' | 'freeze' | 'setdim' | 'uajail' | 'ucpjail' | 'unwarn' | 'giveitem' | 'message';
 
 /** Welche Aktionen der Admin im Fenster sieht (Server prüft beim Ausführen erneut) */
 export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
@@ -70,6 +84,16 @@ export function allowedActions(p: IvPlayer): Record<PlayerAction, boolean> {
     acnote: can(p, AC_RIGHTS.acnote),
     maxchars: can(p, R.maxCharacters),
     remfs: can(p, FRACTION_ADMIN_RIGHTS.remfs),
+    heal: can(p, PLAYER_RIGHTS.heal),
+    armor: can(p, PLAYER_RIGHTS.armor),
+    uncuff: can(p, RECOVERY_RIGHTS.uncuff),
+    freeze: can(p, TOOL_RIGHTS.afreeze),
+    setdim: can(p, TELEPORT_RIGHTS.setdim),
+    uajail: can(p, JAIL_RIGHTS.uajail),
+    ucpjail: can(p, JAIL_RIGHTS.ucpjail),
+    unwarn: can(p, WARN_RIGHTS.unwarn),
+    giveitem: can(p, ITEM_RIGHTS.giveitem),
+    message: can(p, R.message),
   };
 }
 
@@ -95,6 +119,11 @@ export interface PlayerDetail {
   teamRank: number;
   fractionId: number;
   fracRank: number;
+  fractionName: string;
+  fracRankName: string;
+  health: number;
+  armor: number;
+  cuffed: boolean;
   moneyHand: number;
   moneyBank: number;
   dead: boolean;
@@ -128,6 +157,11 @@ export async function playerDetail(p: IvPlayer, t: Character): Promise<PlayerDet
     teamRank: adminLevel(t.player),
     fractionId: t.fractionId,
     fracRank: t.fracRank,
+    fractionName: t.fractionId > 0 ? (fractionById(t.fractionId)?.name ?? '') : '',
+    fracRankName: t.fractionId > 0 ? rankName(t.fractionId, t.fracRank) : '',
+    health: t.player.health,
+    armor: t.player.armor,
+    cuffed: t.cuffed || t.policeCuffed,
     moneyHand: t.moneyHand,
     moneyBank: t.moneyBank,
     dead: t.dead,
@@ -233,7 +267,7 @@ export async function setMaxCharacters(p: IvPlayer, admin: Character, t: Charact
 
 /* ---------- Aktionen ---------- */
 
-const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'tban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote', 'maxchars']);
+const ACTIONS = new Set<PlayerAction>(['goto', 'gethere', 'tppos', 'kick', 'ban', 'tban', 'revive', 'ajail', 'cpjail', 'warn', 'moneyGive', 'moneyTake', 'recreate', 'acpardon', 'acrelease', 'acnote', 'maxchars', 'remfs', 'heal', 'armor', 'uncuff', 'freeze', 'setdim', 'uajail', 'ucpjail', 'unwarn', 'giveitem', 'message']);
 
 /** Führt eine Aktion aus. Liefert Fehlertext oder null; Rechte werden hier bzw. in der gemeinsamen Funktion geprüft. */
 export async function runPlayerAction(p: IvPlayer, admin: Character, accName: string, action: string, params: Params): Promise<string | null> {
@@ -320,6 +354,55 @@ export async function runPlayerAction(p: IvPlayer, admin: Character, accName: st
       return acNote(p, target, text(params.note, 500));
     case 'remfs':
       return removeFractionLock(p, admin, t);
+    case 'heal':
+      if (t.dead) return 'Der Spieler ist tot – bitte „Revive“ benutzen';
+      healAction(p, admin, t);
+      return null;
+    case 'armor':
+      armorAction(p, admin, t);
+      return null;
+    case 'uncuff':
+      if (!admin.aduty) return 'Nur im Admindienst';
+      uncuffAction(p, admin, t);
+      return null;
+    case 'freeze':
+      if (!admin.aduty) return 'Nur im Admindienst';
+      freezeAction(p, admin, t);
+      return null;
+    case 'setdim': {
+      if (!admin.aduty) return 'Nur im Admindienst';
+      const dim = int(params.dimension, 0, 0xffffffff);
+      if (dim === null) return 'Ungültige Dimension';
+      setDimensionAction(p, admin, t, dim);
+      return null;
+    }
+    case 'uajail':
+      if (!t.adminJail) return 'Der Spieler ist nicht im Admin-Knast';
+      await adminUnjailAction(p, target);
+      return null;
+    case 'ucpjail':
+      if (!t.cpjail) return 'Der Spieler ist nicht im CP-Prison';
+      await checkpointUnjailAction(p, target);
+      return null;
+    case 'unwarn': {
+      const id = int(params.id, 1, 0x7fffffff);
+      return id === null ? 'Ungültige Verwarnung' : unwarnAction(p, id, t.accountId);
+    }
+    case 'giveitem': {
+      const itemId = int(params.itemId, 1, 0x7fffffff);
+      const amount = int(params.amount, 1, MAX_ITEM_AMOUNT);
+      if (itemId === null) return 'Ungültige Item-ID';
+      if (amount === null) return `Anzahl 1–${MAX_ITEM_AMOUNT.toLocaleString('de-DE')}`;
+      return giveItemAction(p, t, itemId, amount);
+    }
+    case 'message': {
+      const msg = text(params.text, 200);
+      if (msg.length < 2) return 'Bitte eine Nachricht eingeben';
+      notify(t.player, 'purple', 'Nachricht vom Team', msg, 20);
+      notify(p, 'green', 'Support', `Nachricht an ${fullName(t)} gesendet.`);
+      logAdmin(p, 'Nachricht', `${rpLabel(admin)} an ${rpLabel(t)}: ${msg}`, false, { targetAccount: t.accountId });
+      return null;
+    }
     case 'maxchars': {
       const count = int(params.count, 1, MAX_CHARACTERS_LIMIT);
       if (count === null) return `Anzahl 1–${MAX_CHARACTERS_LIMIT}`;

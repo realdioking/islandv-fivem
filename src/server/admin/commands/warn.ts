@@ -124,6 +124,18 @@ export async function tbanAs(a: AdminActor, t: Pick<JailTarget, 'accountId' | 'd
   return null;
 }
 
+/** ADMPANEL 19.12.2026: gemeinsam für /unwarn und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export async function unwarnAction(p: IvPlayer, id: number, accountId?: number): Promise<string | null> {
+  const rows = await db().query<{ account_id: number; reason: string }>('SELECT `account_id`, `reason` FROM `account_warn` WHERE `id` = ? AND `revoked_at` IS NULL', [id]);
+  const w = rows[0];
+  if (!w || (accountId !== undefined && Number(w.account_id) !== accountId)) return 'Keine aktive Verwarnung mit dieser ID!';
+  await db().execute('UPDATE `account_warn` SET `revoked_at` = NOW(), `revoked_by` = ? WHERE `id` = ?', [p.accountId, id]);
+  const count = await syncWarnCount(Number(w.account_id));
+  notify(p, 'green', 'Verwarnung', `Verwarnung #${id} zurückgenommen (${count} aktiv).`);
+  logAdmin(p, 'Verwarnung zurückgenommen', `${adminName(p)} hat Verwarnung #${id} (Acc ${w.account_id}, „${w.reason}“) zurückgenommen.`, true, { targetAccount: Number(w.account_id), before: count + 1, after: count });
+  return null;
+}
+
 export function registerWarnCommands(): void {
   command('/warn', async ({ p, words }) => {
     if (!can(p, R.warn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
@@ -155,13 +167,8 @@ export function registerWarnCommands(): void {
     if (!can(p, R.unwarn)) return notify(p, 'red', 'Fehler', NO_RIGHTS);
     const id = tryInt(words[1]);
     if (id === null) return notify(p, 'red', 'Syntax', 'Benutzung: /unwarn [ID] (siehe /warns)');
-    const rows = await db().query<{ account_id: number; reason: string }>('SELECT `account_id`, `reason` FROM `account_warn` WHERE `id` = ? AND `revoked_at` IS NULL', [id]);
-    const w = rows[0];
-    if (!w) return notify(p, 'red', 'Fehler', 'Keine aktive Verwarnung mit dieser ID!');
-    await db().execute('UPDATE `account_warn` SET `revoked_at` = NOW(), `revoked_by` = ? WHERE `id` = ?', [p.accountId, id]);
-    const count = await syncWarnCount(Number(w.account_id));
-    notify(p, 'green', 'Verwarnung', `Verwarnung #${id} zurückgenommen (${count} aktiv).`);
-    logAdmin(p, 'Verwarnung zurückgenommen', `${adminName(p)} hat Verwarnung #${id} (Acc ${w.account_id}, „${w.reason}“) zurückgenommen.`, true, { targetAccount: Number(w.account_id), before: count + 1, after: count });
+    const error = await unwarnAction(p, id);
+    if (error) notify(p, 'red', 'Fehler', error);
   });
 
   command('/tban', async ({ p, words }) => {

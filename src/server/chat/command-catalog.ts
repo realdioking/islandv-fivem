@@ -288,6 +288,7 @@ export const COMMAND_CATALOG: Readonly<Record<string, CommandMeta>> = {
   '/waschadmin': { group: 'Team', usage: '/waschadmin firma|punkt …', right: 'laundering.manage' },
   '/absturzadmin': { group: 'Team', usage: '/absturzadmin ort add|remove|list | start maz|heli | plan | kiste', right: 'crash.manage' },
   '/aufzug': { group: 'Team', usage: '/aufzug nah | koppeln <ID> <ID> … | loesen <ID> | name <Stockwerk> | liste', right: 'places.elevator' },
+  '/jumppoint': { group: 'Team', usage: '/jumppoint nah | fahrzeug <ID> an|aus | richtung <ID> [aus] | aufbrechen <ID> dietrich|schweissbrenner|aus [Sekunden] | liste', right: 'places.jumppoint', desc: 'Jumppoints für Fahrzeuge freigeben, Aufbrechen einstellen' },
   '/asservatenadmin': { group: 'Team', usage: '/asservatenadmin punkt <sapd|fib|army|humane> | list | bestand', right: 'evidence.manage' },
   '/schmuggeladmin': { group: 'Team', usage: '/schmuggeladmin route|zone …', right: 'smuggling.manage' },
   '/balance': { group: 'Team', right: 'balance.open', denied: NB },

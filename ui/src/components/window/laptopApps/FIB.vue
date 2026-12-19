@@ -241,9 +241,9 @@
 
                         <div class="fib_comp_db_tile_titlebar">Befördern & Degradieren</div>
 
-                        <div class="fib_comp_content_max_manage">
+                        <div v-member-rows class="fib_comp_content_max_manage">
 
-                            <div class="fib_emergency_sub" v-for="member in fibManage.members"
+                            <div class="fib_emergency_sub member_row" v-for="member in fibManage.members"
 								v-bind:key="member.id">
 								<div class="fib_emergency_sub_1 text-left col-5">{{ member.name }} <span v-if="member.suspend" class="fib_suspend_badge" :title="suspendTitle(member)">{{ suspendBadge(member) }}</span></div>
 								<div class="fib_emergency_sub_2 text-left col-2">Rang {{ member.rank }}<span v-if="member.rankname"> · {{ member.rankname }}</span></div>

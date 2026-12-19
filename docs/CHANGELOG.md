@@ -9,6 +9,32 @@
 - Neu: Fällt Essen oder Trinken unter 10 %, sinkt der Trainingsstand um 10 Punkte (je Bedürfnis einmal pro Unterschreitung).
 - Neu: Alle Werte sind in /settings → Charakter einstellbar. Die alte Einstellung „Abbau über 100 % je Stunde“ entfällt.
 
+## 19.12.2026 – Adminpanel neu, Mitgliederlisten einzeilig, Rang als Zahl
+
+- Geändert: Das Adminpanel im Support-Laptop sieht aus wie das Fenster „Dienstzeiten“, mit kleineren Knöpfen und Kacheln für Geld, Fraktion, Gesundheit und Status.
+- Neu im Adminpanel: Heilen, Weste, Entfesseln, Festsetzen/Lösen, Dimension 0, aus Admin-Knast bzw. CP-Prison holen, Verwarnung zurücknehmen, Item geben und Nachricht an den Spieler. Es gelten die Rechte der jeweiligen Befehle; die Nachricht hat ein eigenes Recht (Standard Rang 3).
+- Behoben: „Fraktionssperre aufheben“ im Adminpanel wurde immer als unbekannte Aktion abgelehnt.
+- Geändert: Mitgliederlisten in SAPD, FIB, GOV, Army, SAMD, DMV, Darknet und Unternehmen sind einzeilig, lange Rangnamen brechen nicht mehr um.
+- Geändert: Special-Units-App: Dienstzeiten, Protokoll und das grüne „Verwalten“ stehen wie in den Fraktions-Apps.
+- Geändert: Special-Units-App: Vor dem Namen steht bei der Leitung (R10+) „Directorate“, sonst „SWAT/HRT/SF/SS Chief“ bzw. „… Commander“, normale Mitglieder haben nichts. Die eigene Chief-/Commander-Spalte entfällt.
+- Geändert: Dienstausweis im Special Duty: Dienstgrad wie in der Special-Units-App (Directorate, „SWAT Chief“, „SWAT Commander“ …), normale Mitglieder SWAT Officer, HRT Agent, SS Beamter, SF Soldat (vorher „Unknown“).
+- Geändert: Dienstzeiten und Aktivität zeigen den Rang als Zahl (Name beim Drüberfahren). Unternehmen zeigen weiter die Rolle.
+
+## 19.12.2026 – Casino-Parkplatz frei, NPC-Wächter
+
+- Behoben: Auf dem Casino-Parkplatz erscheinen keine zufälligen NPC-Fahrzeuge mehr.
+- Neu: NPC-Wächter – der Server lehnt Zufalls-NPCs zusätzlich selbst ab und räumt Reste alle 30 Sekunden weg (/settings → Welt). Feste NPCs und Jagdtiere bleiben.
+- Neu: Einstellung „Geparkte NPC-Fahrzeuge erlauben“ (/settings → Welt, Standard an). Aus = keine geparkten NPC-Fahrzeuge mehr auf der ganzen Karte.
+
+## 19.12.2026 – Jumppoints mit Fahrzeug, Aufbrechen, Sicherheitsalarm
+
+- Neu: Freigegebene Jumppoints lassen sich mit Fahrzeug nutzen: Als Fahrer am Jumppoint (bis 4 m) E drücken, das Fahrzeug springt mit allen Insassen. Gilt auch für Aufzüge (Autoaufzug: im Fahrzeug erscheinen nur freigegebene Stockwerke).
+- Neu: Team-Befehl /jumppoint (nah, fahrzeug <ID> an|aus, richtung <ID> [aus], liste). Standard ist „nur zu Fuß“.
+- Neu: Abgeschlossene Jumppoints und Aufzug-Stockwerke lassen sich wie Türen aufbrechen – Vorgabe Dietrich, 60 Sekunden; je Jumppoint einstellbar mit /jumppoint aufbrechen <ID> dietrich|schweissbrenner|aus [Sekunden].
+- Neu: Aufgebrochene Türen, Jumppoints und Häuser lösen den Notruf „Es wurde ein Sicherheitsalarm gemeldet“ beim SAPD aus; die Route führt zum Standort.
+- Geändert: Beim Hauseinbruch kommt der Notruf erst nach erfolgreichem Aufbrechen, nicht mehr schon beim Ansetzen. Die Einstellung „stiller Alarm nach“ entfällt.
+- Geändert: An nicht freigegebenen Jumppoints und Aufzügen passiert im Fahrzeug nichts mehr außer einem Hinweis; vorher wurde man aus dem Fahrzeug gezogen.
+
 ## 19.12.2026 – Schlüsselzugriff angepasst, Rangschwelle für Türen und Garagen
 
 - Geändert: Zugriff auf Türen und Jumppoints: SAMD → SAPD, FIB, GOV, Army · SAPD → FIB, Army, GOV · Army → GOV, FIB, SAPD · GOV → FIB, SAPD, Army · DMV → FIB · FIB → nur FIB, von SAPD, GOV und Army nur die Leitung (Rang 10+).

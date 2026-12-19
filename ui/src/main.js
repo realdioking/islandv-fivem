@@ -2,8 +2,10 @@ import './externalJS/mp-shim.js' // FiveM-NUI-Brücke: stellt mp.trigger bereit 
 import Vue from 'vue'
 import App from './App.vue'
 import PhoneLink from './components/PhoneLink.vue'
+import { memberRows } from './components/memberRows.js'
 import { THEME_AREAS } from './theme-areas.mjs'
 import './style/theme/index.css'
+import './style/member_rows.css'
 
 Vue.config.productionTip = false
 
@@ -40,6 +42,7 @@ Vue.prototype.$callPhone = function (value) {
   if (this.$phoneCallable(value)) mp.trigger('phone_dial', Number(String(value).trim()))
 }
 Vue.component('phone-link', PhoneLink)
+Vue.directive('member-rows', memberRows)
 
 /**
  * Phase 4 – Design Neu/Alt (ADR-029): Der Client ruft uiTheme.set(theme, preference) auf (Server ui/theme.ts).

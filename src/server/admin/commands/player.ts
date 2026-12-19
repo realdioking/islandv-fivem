@@ -12,7 +12,7 @@ import { command, tryInt } from '../../chat/registry';
 import { PED_RHESUS } from './shared';
 import { can, defineRights } from '../../core/rights';
 
-const R = defineRights('Spieler', {
+export const PLAYER_RIGHTS = defineRights('Spieler', {
   kill: { label: '/kill – Spieler töten', minRank: 7 },
   heal: { label: '/heal – Spieler heilen', minRank: 4 },
   healall: { label: '/healall – alle Spieler heilen', minRank: 6 },
@@ -20,6 +20,28 @@ const R = defineRights('Spieler', {
   setped: { label: '/setped – Ped-Modell eines Spielers setzen', minRank: 4 },
   kleidung: { label: '/cc, /cp – eigene Kleidung/Accessoires dauerhaft setzen', minRank: 7 },
 });
+
+const R = PLAYER_RIGHTS;
+
+/** ADMPANEL 19.12.2026: gemeinsam für /heal und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export function healAction(p: IvPlayer, c: Character, t: Character): void {
+  t.player.setHealth(100);
+  t.health = 100;
+  t.foodLevel = 100;
+  t.thirstLevel = 100;
+  notify(t.player, 'green', 'ADMIN', 'Du wurdest geheilt!');
+  notify(p, 'green', 'ADMIN', `Du hast ${t.firstname} ${t.lastname} geheilt!`);
+  logAdmin(p, 'Heal', `${rpLabel(c)} hat ${rpLabel(t)} geheilt!`, true);
+}
+
+/** ADMPANEL 19.12.2026: gemeinsam für /armor und das Adminpanel im Support-Laptop (Recht prüft der Aufrufer) */
+export function armorAction(p: IvPlayer, c: Character, t: Character): void {
+  t.player.armor = 100;
+  t.armor = 100;
+  notify(t.player, 'green', 'ADMIN', 'Du hast volle Rüstung erhalten!');
+  notify(p, 'green', 'ADMIN', `Du hast ${t.firstname} ${t.lastname} Rüstung gegeben!`);
+  logAdmin(p, 'Armor', `${rpLabel(c)} hat ${rpLabel(t)} Rüstung gegeben!`, true);
+}
 
 /** ADM-01 / PLY-07 – Spieler beeinflussen (/kill, /heal, /healall, /armor, /setped, /spy, /cc, /cp). Quelle: ChatEvent.chat_send (Abschnitt "TEAM COMMANDS"). */
 export function registerPlayerCommands(): void {
@@ -40,13 +62,7 @@ export function registerPlayerCommands(): void {
     if (!can(p, R.heal)) return;
     const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t) return notify(p, 'red', 'ADMIN', `${TARGET_NOT_FOUND} Verwendung: /heal [Vorname Nachname|Accountname]`);
-    t.player.setHealth(100);
-    t.health = 100;
-    t.foodLevel = 100;
-    t.thirstLevel = 100;
-    notify(t.player, 'green', 'ADMIN', 'Du wurdest geheilt!');
-    notify(p, 'green', 'ADMIN', `Du hast ${t.firstname} ${t.lastname} geheilt!`);
-    logAdmin(p, 'Heal', `${rpLabel(c)} hat ${rpLabel(t)} geheilt!`, true);
+    healAction(p, c, t);
   });
 
   // /healall (Level 6+)
@@ -68,11 +84,7 @@ export function registerPlayerCommands(): void {
     if (!can(p, R.armor)) return;
     const t = takeTargetOrSelf(check, c, 1, 0).target; // SELFTARGET 16.12.2026: ohne Ziel = man selbst
     if (!t) return notify(p, 'red', 'ADMIN', `${TARGET_NOT_FOUND} Verwendung: /armor [Vorname Nachname|Accountname]`);
-    t.player.armor = 100;
-    t.armor = 100;
-    notify(t.player, 'green', 'ADMIN', 'Du hast volle Rüstung erhalten!');
-    notify(p, 'green', 'ADMIN', `Du hast ${t.firstname} ${t.lastname} Rüstung gegeben!`);
-    logAdmin(p, 'Armor', `${rpLabel(c)} hat ${rpLabel(t)} Rüstung gegeben!`, true);
+    armorAction(p, c, t);
   });
 
   // /setped Hash [Vorname Nachname] (Level 4+)

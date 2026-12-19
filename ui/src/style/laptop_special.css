@@ -826,21 +826,6 @@ body.theme-new-tablet #laptop .special_manage_view {
     opacity: 0.7;
 }
 
-.special_codename_edit_btn {
-    border: 0;
-    border-radius: 0.3vh;
-    background: rgba(0, 0, 0, 0.3);
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 1.1vh;
-    padding: 0.4vh 1vh;
-    cursor: pointer;
-}
-
-.special_codename_edit_btn:hover {
-    background: rgba(0, 0, 0, 0.5);
-    color: #fff;
-}
-
 .special_codename_editor {
     display: flex;
     align-items: center;
@@ -888,7 +873,7 @@ body.theme-new-tablet #laptop .special_manage_view {
    Feste Anteile, lange Texte gekürzt (…), Telefon und Aktionen immer innerhalb der Zeile. Farben aus der Bestandspalette;
    Design „Neu“ über theme/gen/laptop_special.css (gen-ui-theme). */
 .special_member_row {
-    gap: 2vh;
+    gap: 1.2vh;
     min-width: 0;
 }
 
@@ -907,29 +892,14 @@ body.theme-new-tablet #laptop .special_manage_view {
 .special_mcol_name { flex: 0 0 var(--su-w-name, auto); }
 .special_mcol_rank { flex: 0 0 var(--su-w-rank, auto); }
 .special_mcol_cn { flex: 0 0 var(--su-w-cn, auto); }
-.special_mcol_role { flex: 0 0 var(--su-w-role, auto); }
 .special_mcol_phone { flex: 0 0 auto; overflow: visible; }
 /* Spalte ohne Inhalt in allen Zeilen (z. B. kein Codename vergeben) ganz ausblenden */
 .su_hide_duty .special_mcol_duty,
-.su_hide_cn .special_mcol_cn,
-.su_hide_role .special_mcol_role { display: none; }
+.su_hide_cn .special_mcol_cn { display: none; }
 
 .special_mcol_sub {
     font-weight: normal;
     color: rgba(255, 255, 255, 0.6);
-}
-
-.special_role_badge {
-    display: inline-block;
-    padding: 0.2vh 0.6vh;
-    border-radius: 0.3vh;
-    font-size: 1vh;
-    background: rgba(0, 0, 0, 0.3);
-    color: rgba(255, 255, 255, 0.6);
-}
-
-.special_role_badge_chief {
-    color: #fff;
 }
 
 /* Fenster „Verwalten“ – wie StaffRecords.vue: absolute über dem Laptop (nicht fixed, lap_pos hat transform), 12 % Abdunklung */
@@ -1049,7 +1019,8 @@ body.theme-new-tablet #laptop .special_manage_view {
    Hat eine Zeile Knöpfe, ist die Knopfspalte in allen Zeilen gleich breit (rechtsbündig) – die Spalten davor stehen
    dadurch in jeder Zeile an derselben Stelle. Ohne Knöpfe in der ganzen Liste bleibt sie schmal wie bisher. */
 .special_members_with_actions .special_member_actions {
-    flex: 0 0 34vh;
+    flex: 0 0 auto;
+    min-width: 28vh;
     justify-content: flex-end;
 }
 
