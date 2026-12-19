@@ -22,6 +22,8 @@ const FORWARD: readonly [local: string, remote: string][] = [
   ['inventory_dropSlot', 'inventory_dropSlot'],
   ['inventory_useSlot', 'inventory_useSlot'],
   ['inventory_packgun', 'inventory_packgun'],
+  // WAFFEN2 19.12.2026: Aufsätze vom Waffen-Item entfernen (weapons/attachments.ts)
+  ['inventory_removeAttachments', 'inventory_removeAttachments'],
   ['inventory_open_keymenu', 'inventory_open_keymenu'],
   ['inventory_open_clothMenu', 'inventory_open_clothMenu'],
 ];

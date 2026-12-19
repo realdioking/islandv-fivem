@@ -38,7 +38,7 @@ export const R_LAB_ATTACK = defineFractionRight({
   fractions: (fid: number) => fid >= 11,
   minRank: 7,
 });
-/** weapon-crafting.ts – Waffen-Gangs (31–40) ab Rang 2 an der Werkbank; Rezept-Ränge gelten zusätzlich */
+/** weapon-crafting.ts – Waffenfraktionen (31–50, bis 19.12.2026 31–40) ab Rang 2 an der Werkbank; Rezept-Ränge gelten zusätzlich */
 export const R_WEAPON_CRAFT = defineFractionRight({
   key: 'weaponCraft',
   label: 'Werkbank: Waffen und Munition herstellen',

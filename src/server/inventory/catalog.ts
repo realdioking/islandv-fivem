@@ -73,6 +73,11 @@ export async function loadItemCatalog(q: Queryable): Promise<number> {
   return catalog.size;
 }
 
+/** WAFFEN2 Etappe 4: zur Laufzeit angelegtes Item (Waffe mit Aufsätzen, weapons/variants.ts) – steht bereits in item_list */
+export function addItemDef(def: ItemDef): void {
+  catalog.set(def.itemID, def);
+}
+
 /** Für Tests */
 export function setItemCatalog(defs: Partial<ItemDef>[]): void {
   catalog.clear();

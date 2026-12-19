@@ -138,6 +138,10 @@
 .slot_actions_throw {
     background: rgba(130, 63, 63, 0.95);
 }
+/* WAFFEN2 19.12.2026: „Aufsätze entfernen“ */
+.slot_actions_attach {
+    background: rgba(120, 100, 60, 0.95);
+}
 
 /* Ablagefläche „Wegwerfen“ beim Ziehen eines Slots – in Inventory.vue */
 .slot_trash {

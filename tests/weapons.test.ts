@@ -60,13 +60,15 @@ const deleted: number[] = [];
 
 const executed: { sql: string; params: readonly SqlParam[] }[] = [];
 let weaponRows: Row[] = [];
+/** WAFFEN2 Etappe 4: ID für das nächste INSERT (Waffen-Item mit Aufsätzen) */
+let nextInsertId: number | null = null;
 const fakeDb: Queryable & { transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> } = {
   async query<T extends Row = Row>(sql: string): Promise<T[]> {
     return (sql.includes('character_weapons') ? weaponRows : []) as T[];
   },
   async execute(sql: string, params: readonly SqlParam[] = []) {
     executed.push({ sql, params });
-    return { affectedRows: 1, insertId: 1 };
+    return { affectedRows: 1, insertId: nextInsertId ?? 1 };
   },
   async transaction(fn) {
     executed.push({ sql: 'BEGIN', params: [] });
@@ -189,7 +191,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
     // Gesamtprüfung 13.12.2026 (Perf.): ein Mehrzeilen-Upsert statt DELETE + INSERT je Waffe
     expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
     expect(w[0]!.sql).toContain('ON DUPLICATE KEY UPDATE `amount` = VALUES(`amount`)');
-    expect(w[0]!.params).toEqual([100, 'Pistol', 36, 0, 0, 100, 'Pistol', 60, 1, 0]);
+    expect(w[0]!.params).toEqual([100, 'Pistol', 36, 0, 0, '', 100, 'Pistol', 60, 1, 0, '']);
   });
 
   it('Gesamtprüfung 13.12.2026 (Perf.): nur geänderte Einträge, entfernte gezielt gelöscht, Fehler → erneut', async () => {
@@ -206,7 +208,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
     expect(a.weapons.reportAmmo('Pistol', 20)).toBe(4);
     await a.saveStats(recording(fakeDb));
     expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
-    expect(w()[0]!.params).toEqual([100, 'Pistol', 20, 0, 0]);
+    expect(w()[0]!.params).toEqual([100, 'Pistol', 20, 0, 0, '']);
     // unverändert → nichts
     executed.length = 0;
     a.weapons.markDirty();
@@ -219,7 +221,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
     await a.saveStats(recording(fakeDb));
     expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);
     expect(w()[1]!.params).toEqual([100, 'SMG', 0, 0]);
-    expect(w()[2]!.params).toEqual([100, 'Pistol', 25, 0, 0]);
+    expect(w()[2]!.params).toEqual([100, 'Pistol', 25, 0, 0, '']);
     // Dienstsatz unberührt
     expect(w().some((e) => e.params.includes(60))).toBe(false);
     // Fehler beim Schreiben: nächster Lauf schreibt dieselbe Änderung erneut
@@ -234,7 +236,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
     executed.length = 0;
     await a.saveStats(recording(fakeDb));
     expect(w().map((e) => e.sql.split(' ')[0])).toEqual(['INSERT']);
-    expect(w()[0]!.params).toEqual([100, 'Pistol', 26, 0, 0]);
+    expect(w()[0]!.params).toEqual([100, 'Pistol', 26, 0, 0, '']);
   });
 
   it('Gesamtprüfung 13.12.2026: Altzeilen mit unüblichen Flags → einmal vollständig neu geschrieben (wie bisher)', async () => {
@@ -246,7 +248,7 @@ describe('Laden, Ausrüsten, Speichern', () => {
     const w = executed.filter((e) => e.sql.includes('character_weapons') || e.sql === 'BEGIN' || e.sql === 'COMMIT');
     expect(w.map((e) => e.sql.split(' ')[0])).toEqual(['BEGIN', 'DELETE', 'INSERT', 'COMMIT']);
     expect(w[1]!.params).toEqual([100]);
-    expect(w[2]!.params).toEqual([100, 'Pistol', 24, 1, 1]);
+    expect(w[2]!.params).toEqual([100, 'Pistol', 24, 1, 1, '']);
   });
 
   it('Munition vom Client sinkt nur; über Server-Stand + 50 ist Manipulation; Schüsse werden gezählt', async () => {
@@ -669,7 +671,7 @@ describe('WAFFEN2 Admin-Waffen', () => {
     await c.weapons.save(fakeDb);
     const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_weapons`'));
     const rows: [string, number][] = [];
-    if (ins) for (let i = 0; i < ins.params.length; i += 5) rows.push([String(ins.params[i + 1]), Number(ins.params[i + 2])]);
+    if (ins) for (let i = 0; i < ins.params.length; i += 6) rows.push([String(ins.params[i + 1]), Number(ins.params[i + 2])]);
     return rows;
   };
   beforeEach(() => {
@@ -724,5 +726,112 @@ describe('WAFFEN2 Admin-Waffen', () => {
     b.player.data.set('adminlevel', 0);
     await cmd(b, '/adminwaffe Pistol 50');
     expect(b.weapons.has('Pistol')).toBe(false);
+  });
+});
+
+/** WAFFEN2 Etappe 4 (19.12.2026): Aufsätze anbringen, an der Waffe speichern, beim Zerlegen behalten, im Inventar entfernen */
+describe('WAFFEN2 Aufsätze', () => {
+  const comps: [number, number, number][] = [];
+  const SUPP = 1400;
+  const FLSH = 1401;
+  const OFFICER_SUPP = 1450;
+  beforeAll(async () => {
+    g.GiveWeaponComponentToPed = (ped: number, w: number, comp: number) => comps.push([ped, w, comp]);
+    const cat = await import('../src/server/inventory/catalog');
+    cat.addItemDef({ ...cat.itemDef(13)!, itemID: SUPP, name: 'Schalldämpfer', type_id: 7, value_one: 'supp', usable: true });
+    cat.addItemDef({ ...cat.itemDef(13)!, itemID: FLSH, name: 'Waffen-Taschenlampe', type_id: 7, value_one: 'flsh', usable: true });
+    cat.addItemDef({ ...cat.itemDef(13)!, itemID: OFFICER_SUPP, name: 'Beamten Schalldämpfer', type_id: 7, value_one: 'supp', usable: true });
+    (await import('../src/server/weapons/variants')).setWeaponVariants([]);
+  });
+  beforeEach(() => {
+    comps.length = 0;
+    nextInsertId = null;
+  });
+
+  it('anbringen an die Waffe in der Hand, je Art nur einmal, nur passende Waffen', async () => {
+    a.inv.addItem(SUPP, 2);
+    await fire(1, 'inventory_useItem', SUPP);
+    expect(notes(1).at(-1)!.text).toBe('Nimm zuerst die Waffe in die Hand, an die der Aufsatz soll!');
+    a.weapons.giveGun('Pistol', 12, false);
+    hold(a, 'PISTOL');
+    await fire(1, 'inventory_useItem', SUPP);
+    expect([a.weapons.attachments('Pistol'), a.inv.getItemAmount(SUPP)]).toEqual([[SUPP], 1]);
+    expect(comps.at(-1)).toEqual([a.player.ped, H('PISTOL'), hashOf('COMPONENT_AT_PI_SUPP_02')]);
+    await fire(1, 'inventory_useItem', SUPP);
+    expect(notes(1).at(-1)!.text).toBe('An dieser Waffe ist bereits ein Aufsatz „Schalldämpfer“!');
+    a.weapons.giveGun('Molotov', 1, false);
+    hold(a, 'MOLOTOV');
+    await fire(1, 'inventory_useItem', SUPP);
+    expect(notes(1).at(-1)!.text).toBe('Diese Waffe nimmt keinen Aufsatz „Schalldämpfer“ an!');
+  });
+
+  it('Beamten-Aufsatz nur Staatsfraktion im Dienst; Admin-Waffen nehmen keine Aufsätze', async () => {
+    a.inv.addItem(OFFICER_SUPP, 1);
+    a.weapons.giveGun('Pistol', 12, false);
+    hold(a, 'PISTOL');
+    await fire(1, 'inventory_useItem', OFFICER_SUPP);
+    expect(notes(1).at(-1)!.text).toBe('Diesen Aufsatz dürfen nur SAPD, FIB, GOV und Army im Dienst benutzen!');
+    Object.assign(a, { fractionId: 2, duty: true });
+    await fire(1, 'inventory_useItem', OFFICER_SUPP);
+    expect(a.weapons.attachments('Pistol')).toEqual([OFFICER_SUPP]);
+    a.player.data.set('adminlevel', 8);
+    a.inv.addItem(SUPP, 1);
+    a.weapons.giveAdmin('Assaultrifle', 100);
+    hold(a, 'ASSAULTRIFLE');
+    await fire(1, 'inventory_useItem', SUPP);
+    expect(notes(1).at(-1)!.text).toBe('An Admin-Waffen können keine Aufsätze angebracht werden!');
+    a.weapons.admin.clear();
+  });
+
+  it('gespeichert an der Waffe, geladen und beim Ausgeben wieder angebracht', async () => {
+    a.weapons.giveGun('Pistol', 12, false);
+    a.weapons.setAttachments('Pistol', [FLSH, SUPP]);
+    a.weapons.commitActive();
+    a.weapons.markDirty();
+    executed.length = 0;
+    await a.weapons.save(fakeDb);
+    const ins = executed.find((e) => e.sql.startsWith('INSERT INTO `character_weapons`'))!;
+    expect(ins.sql).toContain('`attachments` = VALUES(`attachments`)');
+    expect(ins.params).toEqual([100, 'Pistol', 12, 0, 0, '1400,1401']);
+    weaponRows = [{ weaponHash: 'Pistol', amount: 12, isDuty: 0, isSpecialDuty: 0, attachments: '1400,1401,999' }];
+    await a.weapons.load(fakeDb);
+    expect(a.weapons.attachments('Pistol')).toEqual([SUPP, FLSH]); // unbekannte IDs fallen weg
+    comps.length = 0;
+    a.weapons.giveAll();
+    expect(comps.map(([, , c]) => c)).toEqual([hashOf('COMPONENT_AT_PI_SUPP_02'), hashOf('COMPONENT_AT_PI_FLSH')]);
+  });
+
+  it('zerlegen → Waffen-Item mit Aufsätzen (einmal angelegt), ausrüsten bringt sie wieder an, „Aufsätze entfernen“', async () => {
+    a.weapons.giveGun('Pistol', 12, false);
+    a.weapons.setAttachments('Pistol', [SUPP]);
+    hold(a, 'PISTOL');
+    nextInsertId = 5000;
+    await W.packGun(a);
+    expect([a.inv.getItemAmount(5000), a.inv.getItemAmount(13), a.inv.getItemAmount(21), a.weapons.has('Pistol')]).toEqual([1, 0, 1, false]);
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `item_list`'))!.params[0]).toBe('Pistol mit Schalldämpfer');
+    expect(executed.find((e) => e.sql.startsWith('INSERT INTO `weapon_variant`'))!.params).toEqual([5000, 13, '1400']);
+    // gleiche Kombination: kein neues Item
+    a.weapons.giveGun('Pistol', 0, false);
+    a.weapons.setAttachments('Pistol', [SUPP]);
+    executed.length = 0;
+    await W.packGun(a);
+    expect([a.inv.getItemAmount(5000), executed.some((e) => e.sql.startsWith('INSERT INTO `item_list`'))]).toEqual([2, false]);
+    // ausrüsten
+    await fire(1, 'inventory_useItem', 5000);
+    expect([a.weapons.has('Pistol'), a.weapons.attachments('Pistol'), a.inv.getItemAmount(5000)]).toEqual([true, [SUPP], 1]);
+    // Aufsätze entfernen (Slot des Items in der Tasche)
+    const slot = a.inv.items.layout!.stacks().find(([, st]) => st.itemId === 5000)![0];
+    await fire(1, 'inventory_removeAttachments', slot);
+    expect([a.inv.getItemAmount(5000), a.inv.getItemAmount(13), a.inv.getItemAmount(SUPP)]).toEqual([0, 1, 1]);
+    expect(notes(1).at(-1)!.text).toBe('Aufsätze entfernt: Schalldämpfer');
+    await fire(1, 'inventory_removeAttachments', slot); // kein Waffen-Item mit Aufsätzen mehr dort
+    expect(a.inv.getItemAmount(13)).toBe(1);
+  });
+
+  it('Item-Liste zeigt die Aufsätze eines Waffen-Items', async () => {
+    const V = await import('../src/server/weapons/variants');
+    V.setWeaponVariants([{ itemId: 5000, base: 13, att: [SUPP, FLSH] }]);
+    expect(V.variantName('Beamten Carbine Rifle MK2', [SUPP, FLSH])).toBe('Beamten Carbine Rifle MK2 mit 2 Aufsätzen');
+    expect(V.attachmentLabels([SUPP, FLSH])).toEqual(['Schalldämpfer', 'Waffen-Taschenlampe']);
   });
 });

@@ -158,6 +158,8 @@
                     <div class="slot_actions_buttons">
                         <button v-if="canUseSlot(slotMenu)" class="slot_actions_btn slot_actions_use" @click="slotUse(slotMenu)"><i class="fas fa-hand-pointer"></i> Benutzen</button>
                         <button v-if="canSplitSlot(slotMenu)" class="slot_actions_btn" @click="slotSplit(slotMenu)"><i class="fas fa-cut"></i> Teilen</button>
+                        <!-- WAFFEN2 19.12.2026: Waffe mit Aufsätzen → Basis-Waffe + Aufsatz-Items (Server prüft Platz) -->
+                        <button v-if="canRemoveAttachments(slotMenu)" class="slot_actions_btn slot_actions_attach" :title="slotMenu.item.attachments.join(', ')" @click="slotRemoveAttachments(slotMenu)"><i class="fas fa-wrench"></i> Aufsätze entfernen</button>
                         <button v-if="playerData.giveItem && slotMenu.panel === 0" class="slot_actions_btn" @click="slotGive(slotMenu)"><i class="fas fa-hand-holding"></i> Geben</button>
                         <button v-if="canThrowSlot(slotMenu)" class="slot_actions_btn slot_actions_throw" @click="slotThrow(slotMenu)"><i class="fas fa-trash-alt"></i> Wegwerfen</button>
                     </div>
@@ -2294,6 +2296,14 @@
             },
             canUseSlot: function (m) {
                 return !!m && m.panel === 0 && !this.slotReadOnly() && !!m.item && !!m.item.usable;
+            },
+            canRemoveAttachments: function (m) {
+                return !!m && m.panel === 0 && !this.slotReadOnly() && !!m.item && Array.isArray(m.item.attachments) && m.item.attachments.length > 0;
+            },
+            slotRemoveAttachments: function (m) {
+                this.slotMenu = null;
+                if (!this.canRemoveAttachments(m)) return;
+                mp.trigger("inventory_removeAttachments", m.slot);
             },
             canSplitSlot: function (m) {
                 return !!m && !this.slotReadOnly() && m.amount > 1 && m.itemId !== 375 && this.freeSlotIn(m.panel) >= 0;

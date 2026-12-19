@@ -21,6 +21,7 @@ body.theme-new .slot_actions_title small, body.theme-new .slot_actions_close { c
 body.theme-new .slot_actions_btn { text-transform: none; border: 1px solid var(--iv-border-strong); border-radius: var(--iv-radius-s); background: rgba(var(--iv-accent-rgb), 0.22); color: var(--iv-text); }
 body.theme-new .slot_actions_use { background: rgba(var(--iv-success-rgb), 0.3); }
 body.theme-new .slot_actions_throw { background: rgba(var(--iv-danger-rgb), 0.28); }
+body.theme-new .slot_actions_attach { background: rgba(var(--iv-warn-rgb), 0.28); }
 body.theme-new .slot_trash { border: 1px dashed rgba(var(--iv-danger-rgb), 0.6); background: rgba(var(--iv-danger-rgb), 0.08); border-radius: var(--iv-radius-s); color: #fecaca; }
 body.theme-new .slot_trash_active { background: rgba(var(--iv-danger-rgb), 0.28); color: #fff; }
 

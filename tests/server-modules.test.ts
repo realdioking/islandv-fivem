@@ -68,8 +68,9 @@ describe('Modul-Manifest: Startreihenfolge', () => {
       'fraction-rank-rights': 'Fraktions-Rangrechte nicht geladen (Vorgaben gelten)', // FRAKRECHTE 16.12.2026
       'admin-ranks-load': 'Adminränge nicht geladen (Grundränge gelten)', // ADMINRANG 17.12.2026
       chiptuning: 'Chip-Tuning-Händler nicht geladen', // CHIPTUNE 19.12.2026
+      'weapon-variants': 'Waffen mit Aufsätzen nicht geladen (wirken wie die Basis-Waffe)', // WAFFEN2 19.12.2026
     });
-    expect(manifest.LOAD_STEPS.length).toBe(70); // CHIPTUNE chiptuning + ADMINRANG admin-ranks-load + FRAKRECHTE fraction-rank-rights + 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES) + clothing-packs (CLOTHORDER)
+    expect(manifest.LOAD_STEPS.length).toBe(71); // WAFFEN2 weapon-variants + CHIPTUNE chiptuning + ADMINRANG admin-ranks-load + FRAKRECHTE fraction-rank-rights + 58 bis 30f2db9 + army-patrol, fence-closure, community-goal (Welle 4) + lawyer-licenses + org-activity-stale + evidence, crash-sites (CRASH) + rank-names (RANKNAMES) + clothing-packs (CLOTHORDER)
   });
 });
 

@@ -43,7 +43,7 @@ const now = new Date(2026, 11, 12, 12, 0, 0);
 beforeAll(async () => {
   (await import('../src/server/core/db')).setDb(fakeDb as unknown as import('../src/server/core/db').Database);
   (await import('../src/server/inventory/catalog')).setItemCatalog(
-    [11, 17, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 192, 193, 194, 196, 197, 198, 199, 200, 255, 258, 263, 266].map((itemID) => ({ itemID, weight: 1, name: `i${itemID}` })),
+    [11, 17, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 40, 192, 193, 194, 196, 197, 198, 199, 200, 255, 258, 263, 266, 1400, 1401, 1402, 1403, 1404].map((itemID) => ({ itemID, weight: 1, name: `i${itemID}` })),
   );
   W = await import('../src/server/fraction/weapon-crafting');
   const chars = await import('../src/server/character/character');
@@ -127,7 +127,7 @@ describe('Herstellung', () => {
     const MR = await import('../src/server/fraction/member-rights');
     MR.resetMemberRightsCache();
     await MR.loadMemberRights({ query: async () => [], execute: async () => ({ affectedRows: 1, insertId: 0 }) } as never);
-    expect(W.RECIPE_RIGHTS.size).toBe(10);
+    expect(W.RECIPE_RIGHTS.size).toBe(15); // 10 Waffen + 5 Aufsätze (ein gemeinsames Recht)
     expect(MR.effectiveMinRank(33, W.RECIPE_RIGHTS.get('Assaultrifle')!)).toBe(3);
     expect(MR.effectiveMinRank(33, W.RECIPE_RIGHTS.get('Revolver')!)).toBe(11);
     const mk2 = W.GUNS.find((g) => g.gunname === 'Assaultrifle_mk2')!;
@@ -222,5 +222,42 @@ describe('Laden', () => {
     expect(s.createdWeapon).toBe(7);
     expect(s.createdAmmo).toBe(2);
     expect(sql.some((x) => x.q.includes('SUM(`amount`)') && x.p.join() === '700,12,12,2026')).toBe(true);
+  });
+});
+
+/** WAFFEN2 19.12.2026: Waffenfraktionen (31–50) stellen Aufsätze her – über die Munitionsmaschine */
+describe('WAFFEN2 Aufsätze an der Werkbank', () => {
+  const supp = () => W.ATTACHMENT_RECIPES.find((r) => r.gunname === 'Aufsatz_supp')!;
+  it('Auftrag: 2x Eisen + 1x Stahl, Preis aus der Einstellung, zählt als Maschinenauftrag', async () => {
+    a.fractionId = 47; // Waffenfraktion jenseits der alten Grenze 40
+    expect(await W.startOrder(p, a, supp(), 'mag', now)).toBe(false);
+    expect(lastNote()).toContain('Benötigt: 2x Eisen und 1x Stahl!');
+    a.inv.addItem(29, 2);
+    a.inv.addItem(28, 1);
+    expect(await W.startOrder(p, a, supp(), 'mag', now)).toBe(true);
+    expect([a.moneyHand, a.inv.getItemAmount(29), a.inv.getItemAmount(28)]).toEqual([100000 - 18000, 0, 0]);
+    expect(lastNote()).toContain('Du hast die Aufsatzherstellung gestartet!');
+    expect(sql.find((s) => s.q.startsWith('INSERT INTO `createammu`'))!.p[0]).toBe('Aufsatz_supp');
+    expect(sql.some((s) => s.q.includes('log_guncreate') && s.p[0] === 'Schalldämpfer')).toBe(true);
+    expect(W.craftStateForTests(a).mags.map((m) => m.gunname)).toEqual(['Aufsatz_supp']);
+  });
+  it('Rang unter 3 (Vorgabe des Rechts) oder keine Waffenfraktion → nichts', async () => {
+    a.inv.addItem(29, 2);
+    a.inv.addItem(28, 1);
+    a.fracRank = 2;
+    expect(await W.startOrder(p, a, supp(), 'mag', now)).toBe(false);
+    a.fracRank = 3;
+    a.fractionId = 25; // Bad-Fraktion
+    expect(await W.startOrder(p, a, supp(), 'mag', now)).toBe(false);
+    a.fractionId = 51;
+    expect(await W.startOrder(p, a, supp(), 'mag', now)).toBe(false);
+  });
+  it('Abholung: Aufsatz-Item (1 Stück), Abholmenü mit Aufsatznamen', async () => {
+    W.craftStateForTests(a).mags = [{ id: 5, gunname: 'Aufsatz_supp', date: now }];
+    const m = JSON.parse(W.pickupMenu(a, now)) as { options: { title: string; function: string }[] };
+    expect(m.options[1]).toMatchObject({ title: 'Schalldämpfer', function: 'nativeUI_getAmmo_Aufsatz_supp' });
+    expect(await W.pickup(p, a, 'Aufsatz_supp', 'mag', now)).toBe(true);
+    expect(a.inv.getItemAmount(1400)).toBe(1);
+    expect(lastNote()).toContain('Du hast einen Aufsatz „Schalldämpfer“ abgeholt!');
   });
 });

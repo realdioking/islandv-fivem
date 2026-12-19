@@ -10,6 +10,7 @@ import { registerItemType } from '../inventory/use/registry';
 import { WEAPON_NAMES } from './hashes';
 import { defineSetting } from '../core/server-settings';
 import { canUseOfficerItems, isOfficerItem } from './officer-items';
+import { variantOf } from './variants';
 
 /** WAFFEN2: Werkzeug-Waffen ohne Munitions-Item kommen voll befüllt (GTA-Vorrat) */
 const TOOL_FILL: Readonly<Record<string, number>> = { Petrolcan: 4500, Fireextinguisher: 2000 };
@@ -72,6 +73,9 @@ export function useWeaponItem(c: Character, item: ItemDef): void {
   if (!alive(c)) return;
   if (!c.inv.consumeOne(item.itemID)) return;
   c.weapons.giveGun(weapon, TOOL_FILL[weapon] ?? 0, false);
+  // WAFFEN2 Etappe 4: Waffen-Item mit Aufsätzen → Aufsätze an der Waffe
+  const v = variantOf(item.itemID);
+  if (v) c.weapons.setAttachments(weapon, v.att);
   notify(p, 'green', 'Inventar', 'Gegenstand benutzt!');
 }
 

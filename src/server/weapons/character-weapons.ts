@@ -2,12 +2,15 @@ import type { Character } from '../character/character';
 import type { Queryable } from '../core/db';
 import { createLogger } from '../core/logger';
 import { ammoType, weaponHash } from './hashes';
+import { attachmentKey, componentsOf, parseAttachments } from '../../shared/weapon-attachments';
 
 const log = createLogger('weapons');
 
 /** CharacterWeapon (Handler/Characters/CharacterWeapon.cs) */
 export interface WeaponEntry {
   ammo: number;
+  /** WAFFEN2 Etappe 4: angebrachte Aufsätze (Aufsatz-Item-IDs, shared/weapon-attachments.ts) */
+  att?: number[];
 }
 export type WeaponSet = Map<string, WeaponEntry>;
 export type WeaponSetKind = 'normal' | 'duty' | 'specialDuty';
@@ -32,8 +35,8 @@ export class CharacterWeapons {
   readonly sets: Record<WeaponSetKind, WeaponSet> = { normal: new Map(), duty: new Map(), specialDuty: new Map() };
   /** Speichern nur nach Änderungen (Bestand: alle 10 s DELETE + INSERT aller Waffen) */
   private dirty = false;
-  /** Gesamtprüfung 13.12.2026 (Perf.): zuletzt in der DB stehender Stand je Satz und Waffe (rowKey → Munition) */
-  private persisted = new Map<string, number>();
+  /** Gesamtprüfung 13.12.2026 (Perf.): zuletzt in der DB stehender Stand je Satz und Waffe (rowKey → Munition|Aufsätze) */
+  private persisted = new Map<string, string>();
   /** Gesamtprüfung 13.12.2026: DB enthält Zeilen, die der Abgleich nicht abbilden kann → einmal komplett neu schreiben */
   private fullRewrite = false;
 
@@ -94,20 +97,21 @@ export class CharacterWeapons {
 
   async load(q: Queryable): Promise<void> {
     for (const s of Object.values(this.sets)) s.clear();
-    const rows = await q.query('SELECT `weaponHash`, `amount`, `isDuty`, `isSpecialDuty` FROM `character_weapons` WHERE `character_id` = ?', [this.c.characterId]);
+    const rows = await q.query('SELECT `weaponHash`, `amount`, `isDuty`, `isSpecialDuty`, `attachments` FROM `character_weapons` WHERE `character_id` = ?', [this.c.characterId]);
     this.persisted = new Map();
     this.fullRewrite = false;
     for (const r of rows) {
       const kind: WeaponSetKind = Number(r.isSpecialDuty) ? 'specialDuty' : Number(r.isDuty) ? 'duty' : 'normal';
       const name = String(r.weaponHash);
       const ammo = Number(r.amount) || 0;
-      this.sets[kind].set(name, { ammo });
+      const att = parseAttachments(r.attachments);
+      this.sets[kind].set(name, att.length > 0 ? { ammo, att } : { ammo });
       // Gesamtprüfung 13.12.2026: Abgleich nur für Zeilen mit den üblichen Flags; sonst (z. B. isDuty 0 + isSpecialDuty 1,
       // oder doppelte Zeile ohne V005) beim ersten Speichern wie bisher alles neu schreiben
       const key = rowKey(kind, name);
       const [d, sd] = KIND_FLAGS[kind];
       if (Number(r.isDuty) !== d || Number(r.isSpecialDuty) !== sd || this.persisted.has(key) || ammo !== Number(r.amount)) this.fullRewrite = true;
-      this.persisted.set(key, ammo);
+      this.persisted.set(key, signature(ammo, att));
     }
     this.active = cloneSet(this.sets[this.currentKind()]);
     this.dirty = false;
@@ -146,8 +150,42 @@ export class CharacterWeapons {
    */
   giveAll(): void {
     RemoveAllPedWeapons(this.ped, true);
-    for (const [name, w] of this.active) GiveWeaponToPed(this.ped, weaponHash(name), w.ammo, false, false);
+    for (const [name, w] of this.active) {
+      GiveWeaponToPed(this.ped, weaponHash(name), w.ammo, false, false);
+      this.applyComponents(name);
+    }
     this.selectUnarmed();
+  }
+
+  /** WAFFEN2 Etappe 4: Aufsätze dieser Waffe (Aufsatz-Item-IDs) */
+  attachments(name: string): number[] {
+    return [...(this.active.get(name)?.att ?? [])];
+  }
+
+  /** Aufsätze setzen (Waffe aus einem Varianten-Item ausgerüstet) und am Ped anbringen */
+  setAttachments(name: string, att: readonly number[]): void {
+    const w = this.active.get(name);
+    if (!w) return;
+    if (att.length > 0) w.att = [...att];
+    else delete w.att;
+    this.applyComponents(name);
+    this.dirty = true;
+  }
+
+  /** einen Aufsatz anbringen (Aufsatz-Item benutzt) */
+  addAttachment(name: string, itemId: number): void {
+    const w = this.active.get(name);
+    if (!w) return;
+    w.att = [...(w.att ?? []), itemId];
+    this.applyComponents(name);
+    this.dirty = true;
+  }
+
+  /** GTA-Komponenten der Aufsätze am Ped anbringen (nach jedem Ausgeben der Waffe – GTA vergisst sie mit der Waffe) */
+  private applyComponents(name: string): void {
+    const att = this.active.get(name)?.att;
+    if (!att || att.length === 0) return;
+    for (const comp of componentsOf(name, att)) GiveWeaponComponentToPed(this.ped, weaponHash(name), GetHashKey(comp));
   }
 
   selectUnarmed(): void {
@@ -266,18 +304,18 @@ export class CharacterWeapons {
     if (!this.dirty) return;
     this.dirty = false;
     const id = this.c.characterId;
-    const current = new Map<string, number>();
+    const current = new Map<string, string>();
     for (const kind of Object.keys(KIND_FLAGS) as WeaponSetKind[]) {
       for (const [name, w] of this.sets[kind]) {
         const a = this.admin.get(name);
         if (a && a.kind === kind) {
-          if (a.prev !== null) current.set(rowKey(kind, name), a.prev); // WAFFEN2: Admin-Waffe nie speichern
-        } else current.set(rowKey(kind, name), w.ammo);
+          if (a.prev !== null) current.set(rowKey(kind, name), signature(a.prev, w.att)); // WAFFEN2: Admin-Waffe nie speichern
+        } else current.set(rowKey(kind, name), signature(w.ammo, w.att));
       }
     }
     const full = this.fullRewrite;
-    const upserts: [WeaponSetKind, string, number][] = [];
-    for (const [key, ammo] of current) if (full || this.persisted.get(key) !== ammo) upserts.push([...splitKey(key), ammo]);
+    const upserts: [WeaponSetKind, string, number, string][] = [];
+    for (const [key, sig] of current) if (full || this.persisted.get(key) !== sig) upserts.push([...splitKey(key), ...splitSignature(sig)]);
     const removed = full ? [] : [...this.persisted.keys()].filter((key) => !current.has(key)).map(splitKey);
     if (!full && upserts.length === 0 && removed.length === 0) return;
     const write = async (tx: Queryable) => {
@@ -291,8 +329,8 @@ export class CharacterWeapons {
       }
       if (upserts.length > 0) {
         await tx.execute(
-          `INSERT INTO \`character_weapons\` (\`character_id\`, \`weaponHash\`, \`amount\`, \`isDuty\`, \`isSpecialDuty\`) VALUES ${upserts.map(() => '(?, ?, ?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`)`,
-          upserts.flatMap(([kind, name, ammo]) => [id, name, ammo, ...KIND_FLAGS[kind]]),
+          `INSERT INTO \`character_weapons\` (\`character_id\`, \`weaponHash\`, \`amount\`, \`isDuty\`, \`isSpecialDuty\`, \`attachments\`) VALUES ${upserts.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')} ON DUPLICATE KEY UPDATE \`amount\` = VALUES(\`amount\`), \`attachments\` = VALUES(\`attachments\`)`,
+          upserts.flatMap(([kind, name, ammo, att]) => [id, name, ammo, ...KIND_FLAGS[kind], att]),
         );
       }
     };
@@ -316,5 +354,12 @@ function splitKey(key: string): [WeaponSetKind, string] {
 }
 
 function cloneSet(s: WeaponSet): WeaponSet {
-  return new Map([...s].map(([k, v]) => [k, { ammo: v.ammo }]));
+  return new Map([...s].map(([k, v]) => [k, v.att ? { ammo: v.ammo, att: [...v.att] } : { ammo: v.ammo }]));
+}
+
+/** WAFFEN2 Etappe 4: gespeicherter Stand einer Zeile = Munition + Aufsätze (Abgleich erkennt beide Änderungen) */
+const signature = (ammo: number, att: readonly number[] | undefined): string => `${ammo}|${attachmentKey(att ?? [])}`;
+function splitSignature(sig: string): [number, string] {
+  const i = sig.indexOf('|');
+  return [Number(sig.slice(0, i)), sig.slice(i + 1)];
 }

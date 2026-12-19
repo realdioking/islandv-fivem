@@ -1568,3 +1568,20 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Bei Staats- und Waffenfraktionen gibt es keinen Haken
 - [ ] /schrank ohne Recht → „Deine Rechte reichen hierfür nicht aus.“; Recht im Rechte-Panel unter „Ausrüstungsschrank“
 - [ ] Schlagring-Item ausrüsten → funktioniert (früher „Fehlercode #4-…“)
+
+## 120. Waffenaufsätze (19.12.2026)
+
+- [ ] Server startet mit V132 ohne Fehler; Konsole „Waffen mit Aufsätzen: 0 Items“
+- [ ] Aufsatz-Items 1400–1404 (zivil) und 1450–1454 (Beamte, mit Siegel) zeigen ihr Icon
+- [ ] Pistol in die Hand, Schalldämpfer benutzen → sichtbar an der Waffe, Schuss leiser; zweiter Schalldämpfer → „bereits ein Aufsatz“
+- [ ] Je Art an einer passenden Waffe prüfen (Pistole, SMG, Carbine, Pump, Sniper): Taschenlampe, Zielfernrohr, Griff, erweitertes Magazin sitzen. Fehlt ein Teil, Waffe und Art notieren (Komponentenname falsch)
+- [ ] Aufsatz an unpassender Waffe (z. B. Molotov, Messer) → „Diese Waffe nimmt keinen Aufsatz … an!“
+- [ ] Reconnect und Dienst an/aus → Aufsätze bleiben an der Waffe
+- [ ] Waffe mit Aufsätzen zerlegen → Item „Pistol mit Schalldämpfer“ (bzw. „… mit 2 Aufsätzen“), gleiches Bild; ausrüsten → Aufsätze wieder dran
+- [ ] Item anklicken → „Aufsätze entfernen“ (altes und neues Design) → Pistol + Schalldämpfer einzeln; bei vollem Inventar Meldung, nichts geht verloren
+- [ ] Waffe mit Aufsätzen in Kofferraum/Lager legen, handeln → Aufsätze bleiben
+- [ ] Beamten-Aufsatz: Zivilist kann ihn nicht nehmen; SAPD außer Dienst kann ihn nicht anbringen; im Dienst geht es
+- [ ] Admin-Waffe + Aufsatz → „An Admin-Waffen können keine Aufsätze angebracht werden!“
+- [ ] Werkbank (Waffenfraktion, auch ID 41–50): Herstellung → „Aufsätze herstellen“ → Auftrag mit 2x Eisen + 1x Stahl, Abholung gibt den Aufsatz
+- [ ] /settings → Waffenherstellung: „Aufsatz …: Preis/Dauer“ und „Aufsätze je abgeholtem Auftrag“ wirken
+- [ ] Ausrüstungsschrank: Aufsatz per /settings hinzufügen → eigene Kategorie „Aufsätze“ im Schrank

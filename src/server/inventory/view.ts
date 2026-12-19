@@ -2,6 +2,7 @@ import { characterOf, type Character } from '../character/character';
 import { isConnected, type IvPlayer } from '../core/player';
 import { evidenceOf, evidenceTextForIndex, loadAmmoEvidence } from './ammo-evidence';
 import { itemDef } from './catalog';
+import { attachmentLabels, variantOf } from '../weapons/variants';
 import { findContainers, type ContainerKey, type ContainerView } from './containers';
 import { QUICK_SLOT_FIRST, QUICK_SLOTS, SLOT_COLUMNS } from './slot-config';
 import type { SlotLayout } from './slot-layout';
@@ -23,12 +24,15 @@ export interface InventoryEntry {
   usable: boolean;
   /** nur Item 375 */
   ammoEvidence?: string;
+  /** WAFFEN2 Etappe 4: Waffen-Item mit Aufsätzen – Namen der Aufsätze (Knopf „Aufsätze entfernen“) */
+  attachments?: string[];
 }
 
 function entry(id: number, amount: number): InventoryEntry | null {
   const d = itemDef(id);
   if (!d) return null; // Bestand: nur Items mit Katalogeintrag
-  return { id, image: d.image, name: d.name, weight: d.weight, amount, usable: d.usable };
+  const v = variantOf(id);
+  return v ? { id, image: d.image, name: d.name, weight: d.weight, amount, usable: d.usable, attachments: attachmentLabels(v.att) } : { id, image: d.image, name: d.name, weight: d.weight, amount, usable: d.usable };
 }
 
 function entries(items: readonly [number, number][]): InventoryEntry[] {

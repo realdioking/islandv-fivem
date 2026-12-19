@@ -2,6 +2,7 @@ import type { Character } from '../character/character';
 import { itemDef } from '../inventory/catalog';
 import { STATE_FRACTIONS } from '../../shared/fractions';
 import { isOfficerWeaponItem } from '../../shared/weapon-catalog';
+import { attachmentOfItem } from '../../shared/weapon-attachments';
 
 /**
  * WAFFEN2 19.12.2026 (Betreiber: „die beamten waffen dürfen nur genutzt werden können von PD, FIB, Army und GOV im
@@ -9,7 +10,7 @@ import { isOfficerWeaponItem } from '../../shared/weapon-catalog';
  * Beamten-Item = im Waffenkatalog als Beamtenversion geführt oder (Bestand) Name enthält „Beamten“.
  */
 export function isOfficerItem(itemId: number): boolean {
-  if (isOfficerWeaponItem(itemId)) return true;
+  if (isOfficerWeaponItem(itemId) || attachmentOfItem(itemId)?.officer) return true; // WAFFEN2 Etappe 4: Beamten-Aufsätze
   const def = itemDef(itemId);
   return !!def && (def.type_id === 3 || def.type_id === 4) && def.name.includes('Beamten');
 }

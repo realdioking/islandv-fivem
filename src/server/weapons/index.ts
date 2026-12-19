@@ -30,6 +30,8 @@ export function allowTemporaryWeapon(fn: (c: Character, name: string) => boolean
 }
 export const isTemporaryWeapon = (c: Character, name: string) => temporaryWeapons.some((fn) => fn(c, name));
 import { packEntry } from './pack';
+import { registerWeaponAttachments } from './attachments';
+import { variantItemFor } from './variants';
 import { registerAdminWeapons, syncAdminWeapons, takeAdminWeapons } from './admin-weapons';
 import { can, defineRights } from '../core/rights';
 import { command } from '../chat/registry';
@@ -186,7 +188,12 @@ export async function packGun(c: Character): Promise<boolean> {
   if (entry.ammoAsItems) {
     if (ammo > 0) c.inv.addItem(entry.item, ammo);
   } else {
-    c.inv.addItem(entry.item, 1);
+    // WAFFEN2 Etappe 4: Aufsätze bleiben auf dem Waffen-Item (eigenes Item je Kombination, weapons/variants.ts).
+    // Kann es nicht angelegt werden, kommen Waffe und Aufsätze einzeln zurück – nichts geht verloren.
+    const att = c.weapons.attachments(name);
+    const item = await variantItemFor(entry.item, att);
+    if (item === null) for (const a of att) c.inv.addItem(a, 1);
+    c.inv.addItem(item ?? entry.item, 1);
     if (entry.mag) {
       const n = Math.floor(ammo / entry.mag.size);
       if (n >= 1) c.inv.addItem(entry.mag.item, c.inv.hasInventorySpace(InvSlot.Main, entry.mag.item, n) ? n : c.inv.getItemLimit(InvSlot.Main, entry.mag.item));
@@ -261,6 +268,7 @@ export async function checkWeapons(): Promise<void> {
 
 export function registerWeapons(): void {
   registerWeaponItems();
+  registerWeaponAttachments(currentWeapon); // WAFFEN2 Etappe 4
   // WAFFEN2 19.12.2026: Ergebnis der Waffenbild-Erkennung des eigenen Clients (client/modules/game-icons.ts)
   registerAdminWeapons();
   allowTemporaryWeapon((c, name) => c.weapons.isAdminWeapon(name));

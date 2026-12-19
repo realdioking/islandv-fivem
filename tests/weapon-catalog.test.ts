@@ -76,3 +76,25 @@ describe('WAFFEN2 V131 Umstellung alter Schrank-Einträge', () => {
     expect(legacyTarget('nativeUI_gun_mobile_speedcam', 2)).toBeNull();
   });
 });
+
+describe('WAFFEN2 Aufsätze (shared/weapon-attachments.ts)', () => {
+  it('Tabelle nennt nur Katalogwaffen, IDs eindeutig und außerhalb der Waffen-IDs', async () => {
+    const A = await import('../src/shared/weapon-attachments');
+    for (const name of Object.keys(A.WEAPON_COMPONENTS)) expect(K.catalogWeapon(name), name).toBeDefined();
+    for (const comps of Object.values(A.WEAPON_COMPONENTS)) for (const c of Object.values(comps)) expect(c).toMatch(/^COMPONENT_[A-Z0-9_]+$/);
+    const ids = A.ATTACHMENTS.flatMap((d) => [A.attachmentItemId(d, false), A.attachmentItemId(d, true)]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const weaponIds = new Set(K.WEAPON_CATALOG.flatMap((w) => [K.civilItemId(w), K.officerItemId(w), K.civilAmmoId(w), K.officerAmmoId(w)]));
+    for (const id of ids) expect(weaponIds.has(id), String(id)).toBe(false);
+    expect(A.attachmentOfItem(1450)).toMatchObject({ officer: true, def: { kind: 'supp' } });
+    expect(A.componentsOf('Carbinerifle', [1404, 1400, 1453])).toEqual(['COMPONENT_CARBINERIFLE_CLIP_02', 'COMPONENT_AT_AR_SUPP', 'COMPONENT_AT_AR_AFGRIP']);
+    expect(A.parseAttachments('1400, 9,1401')).toEqual([1400, 1401]);
+    expect(A.attachmentKey([1401, 1400])).toBe('1400,1401');
+  });
+  it('V132 legt je Art Zivil- und Beamten-Item an', async () => {
+    const { attachmentItemRows } = await import('../src/server/migrations/v132-weapon-attachments');
+    const rows = attachmentItemRows();
+    expect(rows).toHaveLength(10);
+    expect(rows.find((r) => r[0] === 1451)![1]).toBe('Beamten Waffen-Taschenlampe');
+  });
+});

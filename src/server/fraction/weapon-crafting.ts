@@ -12,9 +12,11 @@ import { defineSetting } from '../core/server-settings';
 import { quickOverride } from '../core/tuning';
 import { defineFractionRight, memberRight, type MemberRight } from './member-rights';
 import { R_WEAPON_CRAFT } from './gameplay-rights';
+import { isWeaponFraction, isWeaponGang } from '../../shared/fractions';
+import { ATTACHMENTS, attachmentItemId } from '../../shared/weapon-attachments';
 
 /**
- * Waffen- und Munitionsherstellung der Gangs (Fraktion 31–40) an der Werkbank – Original:
+ * Waffen- und Munitionsherstellung der Waffenfraktionen (31–50; bis 19.12.2026 31–40) an der Werkbank – Original:
  * RemoteEvent/NativeUI/Weapons/NativeUIGunsEvent.cs, NativeUICreateGunEvent.cs, Objects/NativeUI.cs ("W"),
  * PressEEvent.cs:1290, Fraction.createGun/createAmmunation, CharacterHandler (isWeaponBuildAllowed,
  * isWeaponAmmunationBuildAllowed, addWeapon/addAmmo, loadActivity, loadCreated*).
@@ -124,17 +126,44 @@ export const MAGS: GunRecipe[] = [
 ];
 
 /**
+ * WAFFEN2 19.12.2026 (Betreiber: „das die waffenfraktionen auch aufsätze herstellen können“): Aufsätze (shared/
+ * weapon-attachments.ts) laufen über die Munitionsmaschine – gleiche Auftragsliste (createammu, Kennung „Aufsatz_<Art>“),
+ * gleiche Maschinengrenze und Tageszählung wie Magazine. Material: 2x Eisen + 1x Stahl. Ein Recht für alle Aufsätze.
+ */
+export const ATT_PREFIX = 'Aufsatz_';
+const ATT_DEFAULTS: Readonly<Record<string, [price: number, hours: number]>> = { supp: [18000, 4], flsh: [5000, 2], scope: [14000, 3], grip: [7000, 2], clip: [11000, 3] };
+export const ATTACHMENT_RECIPES: GunRecipe[] = ATTACHMENTS.map((d) => ({
+  event: `nativeUI_creategun_att_${d.kind}`,
+  title: d.label,
+  description: `${d.label} herstellen`,
+  gunname: `${ATT_PREFIX}${d.kind}`,
+  rank: 3,
+  price: ATT_DEFAULTS[d.kind]![0],
+  hours: ATT_DEFAULTS[d.kind]![1],
+  txTitle: `Herstellung ${d.label}: `,
+  needs: [
+    [29, 2],
+    [28, 1],
+  ],
+  missing: 'Benötigt: 2x Eisen und 1x Stahl!',
+}));
+/** Anzeigename eines Auftrags der Munitionsmaschine (Magazin oder Aufsatz) */
+const magLabel = (gunname: string): string => ATTACHMENT_RECIPES.find((r) => r.gunname === gunname)?.title ?? `${gunname} Magazin`;
+const isAttachmentOrder = (gunname: string): boolean => gunname.startsWith(ATT_PREFIX);
+
+/**
  * FRAKRECHTE 16.12.2026 (Betreiber: „Ja, je Waffe“): ein Recht je Waffe (gilt für Waffe und zugehöriges Magazin, die im
  * Bestand denselben Mindestrang haben). Vorgabe = bisheriger Rang des Rezepts; zusätzlich braucht es weiterhin das
  * Grundrecht „Werkbank“ (R_WEAPON_CRAFT). Schlüssel craft<Waffenname> (≤ 32 Zeichen).
  */
-const isWeaponGang = (fid: number): boolean => fid >= 31 && fid <= 40;
-export const RECIPE_RIGHTS: ReadonlyMap<string, MemberRight> = new Map(
-  GUNS.map((g) => [
+const R_CRAFT_ATTACHMENTS = defineFractionRight({ key: 'craftAttachments', label: 'Werkbank: Waffenaufsätze', group: 'Kriminalität', fractions: isWeaponGang, minRank: 3 });
+export const RECIPE_RIGHTS: ReadonlyMap<string, MemberRight> = new Map([
+  ...GUNS.map((g): [string, MemberRight] => [
     g.gunname,
     defineFractionRight({ key: `craft${g.gunname}`, label: `Werkbank: ${g.title} (Waffe + Magazin)`, group: 'Kriminalität', fractions: isWeaponGang, minRank: g.rank }),
   ]),
-);
+  ...ATTACHMENT_RECIPES.map((r): [string, MemberRight] => [r.gunname, R_CRAFT_ATTACHMENTS]),
+]);
 /** Darf der Charakter dieses Rezept herstellen? (Recht der Waffe; ohne Eintrag wie bisher der Rang des Rezepts) */
 export const mayCraftRecipe = (c: Character, recipe: GunRecipe): boolean => {
   const right = RECIPE_RIGHTS.get(recipe.gunname);
@@ -166,6 +195,8 @@ export const MAG_PICKUP: Record<string, { item: number; text: string }> = {
   Microsmg: { item: 200, text: 'Du hast ein Micro SMG Magazin abgeholt!' },
   Compactrifle: { item: 266, text: 'Du hast ein Compact Rifle Magazin abgeholt!' },
   Assaultrifle_mk2: { item: 263, text: 'Du hast ein Assault Rifle MK2 Magazin abgeholt!' },
+  // WAFFEN2: Aufsätze (zivile Version) aus der Munitionsmaschine
+  ...Object.fromEntries(ATTACHMENTS.map((d) => [`${ATT_PREFIX}${d.kind}`, { item: attachmentItemId(d, false), text: `Du hast einen Aufsatz „${d.label}“ abgeholt!` }])),
 };
 
 /* ---------- Einstellungen (/settings, Kategorie „Waffenherstellung“; 13.12.2026 live änderbar, Standard = bisher) ---------- */
@@ -173,16 +204,18 @@ const CATEGORY = 'Waffenherstellung';
 const S = {
   magAmount: defineSetting({ key: 'weaponCrafting.magAmount', label: 'Magazine je abgeholtem Auftrag', category: CATEGORY, type: 'int', default: 3, min: 1, max: 50 }),
   maxGunOrders: defineSetting({ key: 'weaponCrafting.maxGunOrders', label: 'Offene Waffenaufträge je Charakter (max.)', category: CATEGORY, type: 'int', default: 5, min: 1, max: 50 }),
+  attAmount: defineSetting({ key: 'weaponCrafting.attAmount', label: 'Aufsätze je abgeholtem Auftrag', category: CATEGORY, type: 'int', default: 1, min: 1, max: 20 }),
   maxMagOrders: defineSetting({ key: 'weaponCrafting.maxMagOrders', label: 'Offene Magazinaufträge je Charakter (max.)', category: CATEGORY, hint: 'Bestand: Maschine erst ab 6 Aufträgen voll', type: 'int', default: 6, min: 1, max: 50 }),
 };
 /** Preis ($) und Dauer (Stunden) je Rezept als Einstellung; Schlüssel z. B. weaponCrafting.gun.assaultriflemk2.price */
 const recipeSettings = new Map<GunRecipe, { price: { get(): number }; hours: { get(): number } }>();
-for (const [kind, list] of [['gun', GUNS], ['mag', MAGS]] as const) {
+for (const [kind, list] of [['gun', GUNS], ['mag', MAGS], ['att', ATTACHMENT_RECIPES]] as const) {
   for (const rec of list) {
-    const id = rec.gunname.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const id = (kind === 'att' ? rec.gunname.slice(ATT_PREFIX.length) : rec.gunname).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const title = kind === 'att' ? `Aufsatz ${rec.title}` : `${rec.title}${kind === 'mag' && !rec.title.includes('Magazin') ? ' Magazin' : ''}`;
     recipeSettings.set(rec, {
-      price: defineSetting({ key: `weaponCrafting.${kind}.${id}.price`, label: `${rec.title}${kind === 'mag' && !rec.title.includes('Magazin') ? ' Magazin' : ''}: Preis ($)`, category: CATEGORY, type: 'int', default: rec.price, min: 0, max: 10_000_000 }),
-      hours: defineSetting({ key: `weaponCrafting.${kind}.${id}.hours`, label: `${rec.title}${kind === 'mag' && !rec.title.includes('Magazin') ? ' Magazin' : ''}: Herstellungsdauer (Stunden)`, category: CATEGORY, type: 'int', default: rec.hours, min: 1, max: 168 }),
+      price: defineSetting({ key: `weaponCrafting.${kind}.${id}.price`, label: `${title}: Preis ($)`, category: CATEGORY, type: 'int', default: rec.price, min: 0, max: 10_000_000 }),
+      hours: defineSetting({ key: `weaponCrafting.${kind}.${id}.hours`, label: `${title}: Herstellungsdauer (Stunden)`, category: CATEGORY, type: 'int', default: rec.hours, min: 1, max: 168 }),
     });
   }
 }
@@ -210,7 +243,7 @@ export function ammoBuildAllowed(activity: number, created: number): boolean {
 }
 
 const CRAFT_MS = quickOverride('Waffenherstellung: Dauer (ms)', '3–20 h je Rezept', 60_000);
-const isGang = (c: Character) => c.fractionId >= 31 && c.fractionId <= 40;
+const isGang = (c: Character) => isWeaponFraction(c.fractionId); // WAFFEN2 19.12.2026: Waffenfraktionen 31–50 (vorher 31–40)
 /** FRAKRECHTE 16.12.2026: Werkbank ab Rang 2 → Recht „Werkbank: Waffen und Munition herstellen“ (Vorgabe Rang 2) */
 const mayUseBench = (c: Character) => isGang(c) && memberRight(c, R_WEAPON_CRAFT);
 const nearBench = (p: IvPlayer, range: number) => p.distanceTo(BENCH) <= range;
@@ -248,6 +281,12 @@ function weaponMenu(c: Character): string {
     GUNS.filter((g) => mayCraftRecipe(c, g)).map((g) => ({ title: g.title, description: g.description, function: g.event })),
   );
 }
+function attachmentMenu(c: Character): string {
+  return menu(
+    'Aufsatzherstellung',
+    ATTACHMENT_RECIPES.filter((g) => mayCraftRecipe(c, g)).map((g) => ({ title: `${g.title} (${recipePrice(g)} $)`, description: `${g.description} – ${g.missing.replace('Benötigt: ', '')}`, function: g.event })),
+  );
+}
 function ammoMenu(c: Character): string {
   return menu(
     'Munitionsherstellung',
@@ -265,8 +304,8 @@ export function pickupMenu(c: Character, now: Date = new Date()): string {
     ),
     ...s.mags.map((m) =>
       m.date <= now
-        ? { title: `${m.gunname} Magazin`, description: `${m.gunname} Magazin abholbereit!`, function: `nativeUI_getAmmo_${m.gunname}` }
-        : { title: `${m.gunname} Magazin`, description: `${m.gunname} Magazin in der Fabrikation!`, function: 'nativeUI_close' },
+        ? { title: magLabel(m.gunname), description: `${magLabel(m.gunname)} abholbereit!`, function: `nativeUI_getAmmo_${m.gunname}` }
+        : { title: magLabel(m.gunname), description: `${magLabel(m.gunname)} in der Fabrikation!`, function: 'nativeUI_close' },
     ),
   ];
   return menu('Waffenabholung', opts);
@@ -333,7 +372,7 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
     return false;
   }
   try {
-    await db().execute('INSERT INTO `log_guncreate` (`gunname`, `charID`) VALUES (?, ?)', [kind === 'gun' ? recipe.gunname : `${recipe.gunname} Magazin`, c.characterId]);
+    await db().execute('INSERT INTO `log_guncreate` (`gunname`, `charID`) VALUES (?, ?)', [kind === 'gun' ? recipe.gunname : magLabel(recipe.gunname), c.characterId]);
     await db().execute(
       `INSERT INTO \`${kind === 'gun' ? 'log_weaponcreated' : 'log_weaponammunationcreated'}\` (\`characterID\`, \`day\`, \`month\`, \`year\`, \`amount\`) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE \`amount\` = \`amount\` + 1`,
       [c.characterId, ...dateParts(now)],
@@ -343,7 +382,7 @@ export async function startOrder(p: IvPlayer, c: Character, recipe: GunRecipe, k
   }
   addHeatFor(c, kind === 'gun' ? HEAT.weaponOrder : HEAT.ammoOrder, p.position, 'weapons'); // Phase 3 Heat; HEAT2: Aktivitätsart
   close(p);
-  notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');
+  notify(p, 'green', 'Waffenherstellung', kind === 'gun' ? 'Du hast die Waffenherstellung gestartet!' : isAttachmentOrder(recipe.gunname) ? 'Du hast die Aufsatzherstellung gestartet!' : 'Du hast die Muntionsherstellung gestartet!');
   return true;
 }
 
@@ -354,12 +393,12 @@ export async function pickup(p: IvPlayer, c: Character, gunname: string, kind: '
   const def = (kind === 'gun' ? GUN_PICKUP : MAG_PICKUP)[gunname];
   const order = list.find((o) => o.gunname === gunname);
   if (!def || !order) return false;
-  const header = kind === 'gun' ? 'Waffenabholung' : 'Magazinabholung';
+  const header = kind === 'gun' ? 'Waffenabholung' : isAttachmentOrder(gunname) ? 'Aufsatzabholung' : 'Magazinabholung';
   if (order.date > now) {
-    notify(p, 'red', header, `${gunname}${kind === 'mag' ? ' Magazin' : ''} in der Fabrikation!`);
+    notify(p, 'red', header, `${kind === 'mag' ? magLabel(gunname) : gunname} in der Fabrikation!`);
     return false;
   }
-  const amount = kind === 'gun' ? 1 : S.magAmount.get();
+  const amount = kind === 'gun' ? 1 : isAttachmentOrder(gunname) ? S.attAmount.get() : S.magAmount.get();
   if (!c.inv.canAddItem(def.item, amount)) {
     notify(p, 'red', header, 'Du hast nicht genug Platz!');
     return false;
@@ -418,6 +457,7 @@ export function registerWeaponCrafting(): void {
         menu('Herstellung', [
           { title: 'Waffen herstellen', description: 'Stelle Waffen her', function: 'nativeUI_createWeapon' },
           { title: 'Munition herstellen', description: 'Stelle Munition her', function: 'nativeUI_createAmmo' },
+          { title: 'Aufsätze herstellen', description: 'Stelle Waffenaufsätze her', function: 'nativeUI_createAttachment' },
         ]),
       );
     }),
@@ -439,6 +479,14 @@ export function registerWeaponCrafting(): void {
     }),
   );
   onClient(
+    'nativeUI_createAttachment',
+    [],
+    withChar((p, c) => {
+      if (!nearBench(p, ACTION_RANGE) || !mayBuild(p, c, 'mag')) return;
+      if (mayUseBench(c)) p.triggerEvent('nativeUI_sendData', attachmentMenu(c));
+    }),
+  );
+  onClient(
     'nativeUI_get',
     [],
     withChar((p, c) => {
@@ -447,6 +495,7 @@ export function registerWeaponCrafting(): void {
   );
   for (const g of GUNS) onClient(g.event, [], withChar((p, c) => startOrder(p, c, g, 'gun')));
   for (const g of MAGS) onClient(g.event, [], withChar((p, c) => startOrder(p, c, g, 'mag')));
+  for (const g of ATTACHMENT_RECIPES) onClient(g.event, [], withChar((p, c) => startOrder(p, c, g, 'mag')));
   for (const name of Object.keys(GUN_PICKUP)) onClient(`nativeUI_getGun_${name}`, [], withChar((p, c) => pickup(p, c, name, 'gun')));
   for (const name of Object.keys(MAG_PICKUP)) onClient(`nativeUI_getAmmo_${name}`, [], withChar((p, c) => pickup(p, c, name, 'mag')));
 }

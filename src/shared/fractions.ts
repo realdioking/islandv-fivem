@@ -26,7 +26,6 @@ export const BAD_FRACTION_MIN = 11;
 export const isBadFraction = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN;
 
 export const isGang =(fractionId: number): boolean => fractionId >= 11 && fractionId <= 40;
-export const isWeaponGang = (fractionId: number): boolean => fractionId >= 31 && fractionId <= 40;
 
 /**
  * WAFFEN2 19.12.2026 (Betreiber: „Staatsfraktionen sind von ID 1 bis 10, bis 30 sind es badfraktionen und bis 50 sind es
@@ -36,6 +35,8 @@ export const WEAPON_FRACTION_MIN = 31;
 export const WEAPON_FRACTION_MAX = 50;
 export const isWeaponFraction = (fractionId: number): boolean => fractionId >= WEAPON_FRACTION_MIN && fractionId <= WEAPON_FRACTION_MAX;
 /** Bad-Fraktion im Sinne der Waffenfraktions-Prüfung (11–30) */
+/** Werkbank (Waffen-, Munitions-, Aufsatzherstellung): Waffenfraktionen 31–50 (bis 19.12.2026 31–40) */
+export const isWeaponGang = isWeaponFraction;
 export const isCheckedBadFraction = (fractionId: number): boolean => fractionId >= BAD_FRACTION_MIN && fractionId < WEAPON_FRACTION_MIN;
 
 /**

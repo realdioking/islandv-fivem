@@ -1,5 +1,16 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Waffenaufsätze
+
+- Neu: Aufsätze als Items: Schalldämpfer, Waffen-Taschenlampe, Zielfernrohr, Griff und erweitertes Magazin, jeweils auch als Beamtenversion mit Siegel.
+- Neu: Waffe in die Hand nehmen und den Aufsatz benutzen bringt ihn an. Er bleibt an der Waffe gespeichert, auch nach Neuverbindung und Dienstwechsel.
+- Neu: Zerlegst du eine Waffe mit Aufsätzen, bleiben sie auf dem Waffen-Item („Pistol mit Schalldämpfer“). Ausrüsten bringt sie wieder an.
+- Neu: Inventar → Item anklicken → „Aufsätze entfernen“ gibt die Waffe und die Aufsätze einzeln zurück (beide Designs).
+- Neu: Waffenfraktionen stellen Aufsätze an der Werkbank her (Herstellung → Aufsätze herstellen; 2x Eisen + 1x Stahl). Preis, Dauer und Abholmenge stehen in /settings → Waffenherstellung, das Recht „Werkbank: Waffenaufsätze“ gilt ab Rang 3.
+- Neu: Aufsätze haben im Ausrüstungsschrank eine eigene Kategorie.
+- Geändert: Die Werkbank steht allen Waffenfraktionen 31–50 offen (bisher 31–40).
+- Beamten-Aufsätze benutzen nur SAPD, FIB, GOV und Army im Dienst. Admin-Waffen nehmen keine Aufsätze.
+
 ## 19.12.2026 – Ausrüstungsschrank-Editor
 
 - Neu: /settings → „Ausrüstungsschrank“: je Fraktion Items hinzufügen, Rang/Preis ändern und Einträge entfernen. Die Änderung gilt sofort, ohne Neustart.

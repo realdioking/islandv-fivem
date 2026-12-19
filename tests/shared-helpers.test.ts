@@ -21,7 +21,7 @@ describe('gemeinsame Helfer', () => {
     expect(STATE_AND_MEDIC_FRACTIONS).toEqual([1, 2, 3, 6, 7]);
     expect(PUBLIC_SERVICE_FRACTIONS).toEqual([1, 2, 3, 4, 6, 7]);
     expect([10, 11, 30, 31, 40, 41].map(isGang)).toEqual([false, true, true, true, true, false]);
-    expect([30, 31, 40, 41].map(isWeaponGang)).toEqual([false, true, true, false]);
+    expect([30, 31, 40, 41, 50, 51].map(isWeaponGang)).toEqual([false, true, true, true, true, false]); // WAFFEN2 19.12.2026: Waffenfraktionen bis 50
   });
 });
 

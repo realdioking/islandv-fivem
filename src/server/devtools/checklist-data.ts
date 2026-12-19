@@ -7565,6 +7565,86 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "120. Waffenaufsätze (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1xa38r2",
+       "text": "Server startet mit V132 ohne Fehler; Konsole „Waffen mit Aufsätzen: 0 Items“",
+       "done": false
+      },
+      {
+       "id": "1jl9jea",
+       "text": "Aufsatz-Items 1400–1404 (zivil) und 1450–1454 (Beamte, mit Siegel) zeigen ihr Icon",
+       "done": false
+      },
+      {
+       "id": "f7mk06",
+       "text": "Pistol in die Hand, Schalldämpfer benutzen → sichtbar an der Waffe, Schuss leiser; zweiter Schalldämpfer → „bereits ein Aufsatz“",
+       "done": false
+      },
+      {
+       "id": "1wnz0ik",
+       "text": "Je Art an einer passenden Waffe prüfen (Pistole, SMG, Carbine, Pump, Sniper): Taschenlampe, Zielfernrohr, Griff, erweitertes Magazin sitzen. Fehlt ein Teil, Waffe und Art notieren (Komponentenname falsch)",
+       "done": false
+      },
+      {
+       "id": "e0tj83",
+       "text": "Aufsatz an unpassender Waffe (z. B. Molotov, Messer) → „Diese Waffe nimmt keinen Aufsatz … an!“",
+       "done": false
+      },
+      {
+       "id": "5b3p7j",
+       "text": "Reconnect und Dienst an/aus → Aufsätze bleiben an der Waffe",
+       "done": false
+      },
+      {
+       "id": "14fi56t",
+       "text": "Waffe mit Aufsätzen zerlegen → Item „Pistol mit Schalldämpfer“ (bzw. „… mit 2 Aufsätzen“), gleiches Bild; ausrüsten → Aufsätze wieder dran",
+       "done": false
+      },
+      {
+       "id": "1r54mub",
+       "text": "Item anklicken → „Aufsätze entfernen“ (altes und neues Design) → Pistol + Schalldämpfer einzeln; bei vollem Inventar Meldung, nichts geht verloren",
+       "done": false
+      },
+      {
+       "id": "wmf93h",
+       "text": "Waffe mit Aufsätzen in Kofferraum/Lager legen, handeln → Aufsätze bleiben",
+       "done": false
+      },
+      {
+       "id": "2o6oa5",
+       "text": "Beamten-Aufsatz: Zivilist kann ihn nicht nehmen; SAPD außer Dienst kann ihn nicht anbringen; im Dienst geht es",
+       "done": false
+      },
+      {
+       "id": "1l8lph2",
+       "text": "Admin-Waffe + Aufsatz → „An Admin-Waffen können keine Aufsätze angebracht werden!“",
+       "done": false
+      },
+      {
+       "id": "nfo7vb",
+       "text": "Werkbank (Waffenfraktion, auch ID 41–50): Herstellung → „Aufsätze herstellen“ → Auftrag mit 2x Eisen + 1x Stahl, Abholung gibt den Aufsatz",
+       "done": false
+      },
+      {
+       "id": "1qttit0",
+       "text": "/settings → Waffenherstellung: „Aufsatz …: Preis/Dauer“ und „Aufsätze je abgeholtem Auftrag“ wirken",
+       "done": false
+      },
+      {
+       "id": "1objarf",
+       "text": "Ausrüstungsschrank: Aufsatz per /settings hinzufügen → eigene Kategorie „Aufsätze“ im Schrank",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

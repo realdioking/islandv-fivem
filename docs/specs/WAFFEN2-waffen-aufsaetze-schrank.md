@@ -43,6 +43,17 @@ NON_STACKABLE) und trägt die Aufsätze über alle Lager/Handel/Fahrzeuge hinweg
 Datenspalte braucht. Waffen ohne Aufsätze bleiben normale, stapelbare Items. Details werden vor Etappe 4 im
 Code geprüft; falls die Varianten-ID nicht durch alle Wege trägt, wird das hier nachgetragen.
 
+**Umgesetzt (19.12.2026), mit zwei Präzisierungen:**
+- Ein Varianten-Item je **Kombination** (Basis-Item + sortierte Aufsatzliste), nicht je Exemplar: zwei Pistolen mit
+  gleichem Schalldämpfer sind dasselbe Item und daher stapelbar – NON_STACKABLE ist nicht nötig, item_list wächst nur um
+  tatsächlich vorkommende Kombinationen. Die Zeile in item_list ist eine Kopie der Basis-Waffe (gleiches Bild, gleicher
+  value_one, Name „… mit …“), dazu weapon_variant (item_id, base_item, attachments). weapons/variants.ts.
+- Aufsatz-Items je **Art** (Schalldämpfer, Waffen-Taschenlampe, Zielfernrohr, Griff, erweitertes Magazin – wie bei
+  Ammu-Nation), zivil 1400+ und Beamte 1450+. Welche GTA-Komponente die Art an einer Waffe ist, steht in
+  shared/weapon-attachments.ts (WEAPON_COMPONENTS, 47 Waffen). Je Art höchstens ein Aufsatz pro Waffe.
+- Angebracht wird per „Benutzen“ an die Waffe in der Hand; gespeichert in character_weapons.attachments (V132). Admin-
+  Waffen nehmen keine Aufsätze. Herstellung: Munitionsmaschine der Werkbank (createammu, Kennung „Aufsatz_<Art>“).
+
 ## Etappen
 
 1. **Ausrüstungsschrank neu** (behebt den Live-Fehler zuerst): Einträge nur noch mit Item; /settings-Werkzeug je

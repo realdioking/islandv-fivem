@@ -29,6 +29,7 @@ import { registerNpcGuard } from './world/npc-guard'; // NPCGUARD 19.12.2026
 import { registerUnderwater } from './world/underwater'; // 15.12.2026 Luft unter Wasser
 import { registerWorldEntities } from './core/world-entities';
 import { loadItemCatalog, registerInventory } from './inventory';
+import { loadWeaponVariants } from './weapons/variants';
 import { registerWeapons } from './weapons';
 import { loadDeathData, registerDeath } from './death';
 import { registerInteraction } from './interaction';
@@ -274,6 +275,8 @@ export const LOAD_STEPS: readonly LoadStep[] = [
   { name: 'ac-settings', load: (db) => loadAcSettings(db) },
   { name: 'balance', load: (db) => loadBalance(db) },
   { name: 'item-catalog', load: (db) => loadItemCatalog(db) },
+  // WAFFEN2 Etappe 4: Waffen-Items mit Aufsätzen (nach dem Item-Katalog)
+  { name: 'weapon-variants', optional: true, failMessage: 'Waffen mit Aufsätzen nicht geladen (wirken wie die Basis-Waffe)', load: async (db) => log.info(`Waffen mit Aufsätzen: ${await loadWeaponVariants(db)} Items`) },
   { name: 'death', load: (db) => loadDeathData(db) },
   { name: 'atms', load: (db) => loadAtms(db) },
   { name: 'shops', load: (db) => loadShops(db) },
