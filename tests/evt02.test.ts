@@ -315,14 +315,20 @@ describe('Ostern, Advent, Items', () => {
 });
 
 describe('Training', () => {
-  it('Start, Abschluss +5 (max 125), Abbruch per E, Tod räumt auf', () => {
+  it('Start, Abschluss (je 3 Übungen +5), Abbruch per E, Tod räumt auf', () => {
     T.setTrainingPoints([{ id: 1, pos: { x: 50, y: 50, z: 0 }, r: 0, anim: 'a', dict: 'd' }]);
     place(a, 50, 50.5, 0);
-    expect(T.pressETraining(a)).toBe(true);
-    expect(T.isTraining(a)).toBe(true);
-    vi.advanceTimersByTime(180_000);
-    expect(a.trainingLevel).toBe(105);
-    expect(sql.some((s) => s.q.includes('SET `trainingLevel` = ? WHERE `id` = ?'))).toBe(true);
+    Object.assign(a, { trainingProgress: 0, trainingGains: 0, trainingDay: '' });
+    for (let i = 1; i <= 3; i++) {
+      a.animation = false;
+      expect(T.pressETraining(a)).toBe(true);
+      expect(T.isTraining(a)).toBe(true);
+      vi.advanceTimersByTime(180_000);
+      expect(a.trainingLevel).toBe(i < 3 ? 100 : 105);
+    }
+    expect(notes(1)).toContain('Training abgeschlossen (2/3) – Trainings Level: 100%');
+    expect(notes(1)).toContain('Dein neues Trainings Level: 105%');
+    expect(sql.some((s) => s.q.includes('SET `trainingLevel` = ?, `training_progress` = ?'))).toBe(true);
     a.animation = false;
     T.pressETraining(a);
     expect(T.cancelTrainingByKey(a)).toBe(true);
@@ -337,6 +343,37 @@ describe('Training', () => {
     a.trainingLevel = 125;
     T.pressETraining(a);
     expect(notes(1)).toContain('Du bist bereits voll Trainiert!');
+  });
+  it('TRAIN2: Beginn kostet 1 % Essen/Trinken; höchstens 3 Erhöhungen je Tag, neuer Tag zählt neu', () => {
+    T.setTrainingPoints([{ id: 1, pos: { x: 50, y: 50, z: 0 }, r: 0, anim: 'a', dict: 'd' }]);
+    place(a, 50, 50.5, 0);
+    Object.assign(a, { trainingLevel: 100, trainingProgress: 0, trainingGains: 0, trainingDay: '', foodLevel: 50, thirstLevel: 40 });
+    const train = () => {
+      a.animation = false;
+      T.pressETraining(a);
+      vi.advanceTimersByTime(180_000);
+    };
+    train();
+    expect([a.foodLevel, a.thirstLevel]).toEqual([49, 39]);
+    for (let i = 0; i < 8; i++) train();
+    expect(a.trainingLevel).toBe(115);
+    expect(a.trainingGains).toBe(3);
+    for (let i = 0; i < 3; i++) train();
+    expect(a.trainingLevel).toBe(115);
+    expect(notes(1)).toContain('Training abgeschlossen – heute bringt dir weiteres Training keine Punkte mehr.');
+    a.trainingDay = '2000-01-01';
+    for (let i = 0; i < 3; i++) train();
+    expect(a.trainingLevel).toBe(120);
+    expect(a.trainingGains).toBe(1);
+  });
+  it('TRAIN2: Beginn senkt Essen unter 10 % → −10', () => {
+    T.setTrainingPoints([{ id: 1, pos: { x: 50, y: 50, z: 0 }, r: 0, anim: 'a', dict: 'd' }]);
+    place(a, 50, 50.5, 0);
+    Object.assign(a, { trainingLevel: 110, foodLevel: 10, thirstLevel: 50 });
+    a.animation = false;
+    T.pressETraining(a);
+    expect(a.trainingLevel).toBe(100);
+    T.cancelTrainingByKey(a);
   });
 });
 

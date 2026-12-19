@@ -1,9 +1,18 @@
 import { callLocal, callRemote, onEvent } from './events';
 
-/** setFitness: über 100 linear bis ×1.25 bei 125 */
+/**
+ * setFitness: 100 = GTA-Standard-Sprint, darüber +1 % je Punkt (125 → ×1.25). TRAIN2 19.12.2026: GTA nimmt beim
+ * Sprint-Multiplikator nur 1.0–1.49 an, deshalb Obergrenze 1.49 und unter 100 immer 1.0 (Verlangsamung über fitnessMoveRate).
+ */
 export function fitnessMultiplier(level: number): number {
   if (level <= 100) return 1.0;
-  return Math.min(1.25, 1 + ((Math.min(level, 125) - 100) * 0.25) / 25);
+  return Math.min(1.49, 1 + (level - 100) / 100);
+}
+
+/** TRAIN2: unter 100 läuft und sprintet man langsamer – 90 → ×0.90 (nie unter ×0.5) */
+export function fitnessMoveRate(level: number): number {
+  if (level >= 100) return 1.0;
+  return Math.max(0.5, level / 100);
 }
 import { delay } from './util';
 
@@ -56,6 +65,8 @@ class LocalPlayer {
   zombie = false;
   /** Trainingslevel (updatePlayerTraining) */
   fitness = 100;
+  /** TRAIN2: Tick, der unter Trainingslevel 100 Laufen/Sprinten verlangsamt (nur solange nötig) */
+  private slowTick: number | null = null;
   inVehicle = false;
   seat = -3;
   chat = false;
@@ -77,6 +88,25 @@ class LocalPlayer {
 
   private secondTimer: ReturnType<typeof setInterval> | null = null;
   private idleCamTimer: ReturnType<typeof setInterval> | null = null;
+
+  /**
+   * TRAIN2 19.12.2026: Sprint-Bonus über 100 (Zombie-Event ×1.25 hat Vorrang); unter 100 drosselt ein Tick die
+   * Bewegungsrate beim Laufen/Sprinten zu Fuß. Der Tick läuft nur, solange der Stand unter 100 liegt.
+   */
+  applyFitness(): void {
+    SetRunSprintMultiplierForPlayer(PlayerId(), this.zombie ? 1.25 : fitnessMultiplier(this.fitness));
+    const rate = this.zombie ? 1.0 : fitnessMoveRate(this.fitness);
+    if (rate < 1.0 && this.slowTick === null) {
+      this.slowTick = setTick(() => {
+        const r = this.zombie ? 1.0 : fitnessMoveRate(this.fitness);
+        const ped = PlayerPedId();
+        if (r < 1.0 && !IsPedInAnyVehicle(ped, false) && (IsPedRunning(ped) || IsPedSprinting(ped))) SetPedMoveRateOverride(ped, r);
+      });
+    } else if (rate >= 1.0 && this.slowTick !== null) {
+      clearTick(this.slowTick);
+      this.slowTick = null;
+    }
+  }
 
   clearAFK(): void {
     this.afkTimer = 2400;
@@ -113,7 +143,7 @@ class LocalPlayer {
           InvalidateIdleCam();
           InvalidateVehicleIdleCam();
         }, 20_000);
-        SetRunSprintMultiplierForPlayer(PlayerId(), this.zombie ? 1.25 : fitnessMultiplier(this.fitness));
+        this.applyFitness();
         SetPlayerHealthRechargeMultiplier(PlayerId(), 0.0);
         callLocal('player_characterReady');
       },
@@ -153,12 +183,12 @@ class LocalPlayer {
     onEvent('player_setZombie', (value: boolean) => {
       this.zombie = Boolean(value);
       // EVT-02 T-07: nach dem Zombie-Ende wieder den Fitness-Bonus statt 1.0
-      SetRunSprintMultiplierForPlayer(PlayerId(), value ? 1.25 : fitnessMultiplier(this.fitness));
+      this.applyFitness();
     });
-    // module/player/index.js setFitness: Trainingslevel 100–125 → Sprint ×1.0–×1.25
+    // module/player/index.js setFitness: Trainingslevel 100–125 → Sprint ×1.0–×1.25; TRAIN2: 90–99 langsamer
     onEvent('updatePlayerTraining', (level: number) => {
       this.fitness = Number(level) || 100;
-      if (!this.zombie) SetRunSprintMultiplierForPlayer(PlayerId(), fitnessMultiplier(this.fitness));
+      this.applyFitness();
     });
     onEvent('player_setEvent', (value: string) => (this.event = String(value)));
     onEvent('player_itemUse', (value: boolean) => (this.itemUse = Boolean(value)));

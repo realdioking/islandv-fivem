@@ -55,6 +55,14 @@ export class Character {
   thirstLevel = 100;
   foodLevel = 100;
   trainingLevel = 100;
+  /** TRAIN2 19.12.2026: erfolgreiche Übungen seit der letzten Erhöhung (je 3 → +5) */
+  trainingProgress = 0;
+  /** TRAIN2: Erhöhungen am Tag `trainingDay` (höchstens 3 je Tag) */
+  trainingGains = 0;
+  /** TRAIN2: Tag (JJJJ-MM-TT) des Zählers `trainingGains`, '' = nie */
+  trainingDay = '';
+  /** TRAIN2: Tag des letzten Tagesabbaus (JJJJ-MM-TT), '' = noch nie gerechnet */
+  trainingDecayDay = '';
   /**
    * Gesamtprüfung 13.12.2026: Abklingzeit Essen/Trinken als Zeitstempel (ms) statt Bool + setTimeout. Vorher hob der
    * Timer einer früheren, kürzeren Pause eine spätere, längere auf (z. B. Zigarette 5 min nach Essen 15 min → Hunger
@@ -317,6 +325,10 @@ export class Character {
     this.foodLevel = num(r.food, 100);
     this.thirstLevel = num(r.thirst, 100);
     this.trainingLevel = num(r.trainingLevel, 100);
+    this.trainingProgress = num(r.training_progress, 0);
+    this.trainingGains = num(r.training_gains, 0);
+    this.trainingDay = str(r.training_day, '');
+    this.trainingDecayDay = str(r.training_decay_day, '');
     this.exp = num(r.exp, 0);
     this.paydayTime = num(r.paydayTime, 3600);
     this.created = bool(r.created);

@@ -6,13 +6,15 @@ import { defineSetting } from '../core/server-settings';
 import { MINUTES_MS, scaledSetting } from '../core/tuning';
 import { every } from '../core/timers';
 import { characters, type Character } from './character';
+import { applyDailyDecay, applyNeedPenalty } from './training';
 
 /**
  * Zeitgeber aus Load/SaveThreads.cs (gestartet in Main.cs):
  * - changePlayerStates (60 s, nur außerhalb des Testservers): Hunger und Durst −1, alle 3 min Schaden bei leerem
  *   Magen/Durst (je 5, nicht unter 20 HP), danach stats_setHealthLevel / stats_setTrainingLevel.
  * - checkUnreadEmails (5 min): Hinweis auf ungelesene E-Mails.
- * - changePlayerTraining (1 h): Trainingsstand −10.
+ * - changePlayerTraining (1 h): Trainingsstand −10. TRAIN2 19.12.2026: ersetzt durch −5 je Kalendertag (training.ts
+ *   applyDailyDecay, stündlich geprüft und beim Login), Abzug bei Essen/Trinken unter 10 % (applyNeedPenalty).
  * Häftlinge und Spieler mit Ped-Modell werden überall übersprungen (wie im Bestand).
  *
  * Unterschiede zum Bestand (mit Grund):
@@ -28,7 +30,6 @@ const DAMAGE_INTERVAL_MS = 3 * 60_000;
 const CATEGORY = 'Charakter';
 const damageIntervalMs = scaledSetting('character.hungerDamageInterval', 'Hunger/Durst: Schaden höchstens alle', CATEGORY, MINUTES_MS, DAMAGE_INTERVAL_MS, { min: 1, max: 60 });
 const S_HUNGER_DAMAGE = defineSetting({ key: 'character.hungerDamage', label: 'Hunger/Durst: Schaden je leerem Bedürfnis (HP)', category: CATEGORY, type: 'int', default: 5, min: 0, max: 50, hint: '0 = aus; nie unter 20 HP' });
-const S_TRAINING_DECAY = defineSetting({ key: 'character.trainingDecayPerHour', label: 'Training: Abbau über 100 % je Stunde (Punkte)', category: CATEGORY, type: 'int', default: 10, min: 0, max: 100, hint: '0 = kein Abbau' });
 const lastDamage = new WeakMap<Character, number>();
 
 const skip = (c: Character) => !c.online || !c.loaded || c.inPrison || c.pedId !== 0;
@@ -38,8 +39,11 @@ export function stateTick(c: Character, now = Date.now()): void {
   if (skip(c)) return;
   if (!c.aduty) {
     // Gesamtprüfung 13.12.2026: Abklingzeit per Zeitstempel (character.ts cooldownEatUntil/cooldownDrinkUntil)
+    const food = c.foodLevel;
+    const thirst = c.thirstLevel;
     if (now >= c.cooldownDrinkUntil && c.thirstLevel > 0) c.thirstLevel--;
     if (now >= c.cooldownEatUntil && c.foodLevel > 0) c.foodLevel--;
+    applyNeedPenalty(c, food, thirst);
   }
   if (!c.dead && !c.aduty) {
     // Bestand: Zeitstempel beim ersten Mal auf „vor 3 Minuten“ → erster Schaden sofort möglich
@@ -95,14 +99,10 @@ export async function emailTick(c: Character): Promise<void> {
   await emailTickAll([c]);
 }
 
-/** changePlayerTraining für einen Charakter */
-export async function trainingTick(c: Character): Promise<void> {
-  if (skip(c) || c.aduty || c.trainingLevel <= 100) return;
-  const decay = S_TRAINING_DECAY.get();
-  if (decay <= 0) return;
-  c.trainingLevel = Math.max(100, c.trainingLevel - decay);
-  c.player.triggerEvent('updatePlayerTraining', c.trainingLevel);
-  await db().execute('UPDATE `characters` SET `trainingLevel` = ? WHERE `id` = ?', [c.trainingLevel, c.characterId]);
+/** changePlayerTraining für einen Charakter – TRAIN2: Tagesabbau (−5 je Kalendertag, nie unter 90) */
+export function trainingTick(c: Character, today?: string): boolean {
+  if (!c.online || !c.loaded) return false;
+  return applyDailyDecay(c, today);
 }
 
 export function registerPlayerStates(): void {
@@ -115,7 +115,13 @@ export function registerPlayerStates(): void {
     // Gesamtprüfung 13.12.2026: eine Sammelabfrage statt einer Abfrage je Spieler
     await emailTickAll([...characters.values()]).catch((e) => log.error('E-Mail-Prüfung fehlgeschlagen', e));
   });
-  every('playerTraining', 60 * 60_000, async () => {
-    for (const c of [...characters.values()]) await trainingTick(c).catch((e) => log.error('Training nicht gespeichert', e));
+  every('playerTraining', 60 * 60_000, () => {
+    for (const c of [...characters.values()]) {
+      try {
+        trainingTick(c);
+      } catch (e) {
+        log.error('Trainingsabbau fehlgeschlagen', e);
+      }
+    }
   });
 }

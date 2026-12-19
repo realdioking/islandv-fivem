@@ -80,6 +80,7 @@ import { REFERRAL_MIGRATIONS } from './v123-referral';
 import { ALPHA_REWARD_MIGRATIONS } from './v124-alpha-reward';
 import { PRIVACY_MIGRATIONS } from './v125-privacy';
 import { ELEVATOR_MIGRATIONS } from './v126-elevator';
+import { TRAINING_MIGRATIONS } from './v128-training';
 
 /**
  * V001 – FiveM-Identität (ADR-004).
@@ -1083,4 +1084,6 @@ export const MIGRATIONS: readonly Migration[] = [v001, v002, v003, v004, v005, v
   ...PRIVACY_MIGRATIONS,
   // V126 19.12.2026: Aufzüge aus gekoppelten Jumppoints
   ...ELEVATOR_MIGRATIONS,
+  // V128 19.12.2026: Trainingszähler (TRAIN2)
+  ...TRAINING_MIGRATIONS,
 ];

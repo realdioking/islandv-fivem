@@ -10,6 +10,7 @@ import { logLogin } from '../core/gamelog';
 import { world } from '../core/world';
 import { Character, characters } from './character';
 import { savedWalkingStyle } from './animation-menu';
+import { applyDailyDecay } from './training';
 import { beginAppearanceEdit } from './creator';
 import { applySkin, loadAppearance, MODEL_FEMALE, MODEL_MALE, setPedModel } from './skin';
 
@@ -101,6 +102,8 @@ async function loadCharacter(p: IvPlayer, charId: number): Promise<Character | n
       null,
     );
   }, 500);
+  // TRAIN2 19.12.2026: offline verbrachte Tage beim Login abziehen (−5 je Tag, nie unter 90)
+  applyDailyDecay(c);
   setTimeout(() => {
     p.triggerEvent('stats_setHealthLevel', c.foodLevel, c.thirstLevel);
     p.triggerEvent('updatePlayerTraining', c.trainingLevel);

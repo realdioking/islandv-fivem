@@ -164,18 +164,46 @@ describe('checkUnreadEmails gebündelt (Gesamtprüfung 13.12.2026)', () => {
   });
 });
 
-describe('changePlayerTraining (BUG-85)', () => {
-  it('nur über 100, −10 bis höchstens 100, gespeichert', async () => {
-    await S.trainingTick(c);
-    expect(executed).toHaveLength(0);
-    c.trainingLevel = 125;
-    await S.trainingTick(c);
-    expect(c.trainingLevel).toBe(115);
-    expect(executed[0]!.params).toEqual([115, 100]);
-    c.trainingLevel = 105;
-    await S.trainingTick(c);
-    expect(c.trainingLevel).toBe(100);
-    expect(to('updatePlayerTraining').at(-1)!.args).toEqual([100]);
+describe('TRAIN2: Tagesabbau statt stündlich −10', () => {
+  it('erster Aufruf merkt nur den Tag, danach −5 je Kalendertag (auch mehrere offline), nie unter 90', async () => {
+    Object.assign(c, { trainingLevel: 125, trainingDecayDay: '' });
+    S.trainingTick(c, '2026-12-19');
+    expect(c.trainingLevel).toBe(125);
+    expect(c.trainingDecayDay).toBe('2026-12-19');
+    S.trainingTick(c, '2026-12-19');
+    expect(c.trainingLevel).toBe(125);
+    S.trainingTick(c, '2026-12-20');
+    expect(c.trainingLevel).toBe(120);
+    expect(to('updatePlayerTraining').at(-1)!.args).toEqual([120]);
+    const save = executed.at(-1)!;
+    expect(save.sql).toContain('`training_decay_day` = ?');
+    expect(save.params).toEqual([120, 0, 0, null, '2026-12-20', 100]);
+    S.trainingTick(c, '2027-01-02'); // 13 Tage → −65, Untergrenze 90
+    expect(c.trainingLevel).toBe(90);
+    S.trainingTick(c, '2027-01-03');
+    expect(c.trainingLevel).toBe(90);
+  });
+  it('Altbestand außerhalb 90–125 wird in den Bereich gesetzt', () => {
+    Object.assign(c, { trainingLevel: -40, trainingDecayDay: '2026-12-19' });
+    S.trainingTick(c, '2026-12-19');
+    expect(c.trainingLevel).toBe(90);
+  });
+});
+
+describe('TRAIN2: Essen/Trinken unter 10 % → −10', () => {
+  it('je Bedürfnis einmal beim Unterschreiten, nicht jede Minute', () => {
+    Object.assign(c, { trainingLevel: 115, foodLevel: 10, thirstLevel: 30, cooldownEatUntil: 0, cooldownDrinkUntil: 0 });
+    S.stateTick(c, Date.now() + 50 * 86_400_000);
+    expect(c.foodLevel).toBe(9);
+    expect(c.trainingLevel).toBe(105);
+    S.stateTick(c, Date.now() + 50 * 86_400_000);
+    expect(c.trainingLevel).toBe(105);
+    Object.assign(c, { thirstLevel: 10 });
+    S.stateTick(c, Date.now() + 50 * 86_400_000);
+    expect(c.trainingLevel).toBe(95);
+    Object.assign(c, { foodLevel: 10, thirstLevel: 10 });
+    S.stateTick(c, Date.now() + 50 * 86_400_000);
+    expect(c.trainingLevel).toBe(90);
   });
 });
 
@@ -185,7 +213,7 @@ describe('13.12.2026: Einstellungen (/settings) wirken live', () => {
     const SS = await import('../src/server/core/server-settings');
     try {
       await SS.setSetting(fakeDb, 'character.hungerDamage', 8, 1);
-      await SS.setSetting(fakeDb, 'character.trainingDecayPerHour', 3, 1);
+      await SS.setSetting(fakeDb, 'training.decayPerDay', 3, 1);
       Object.assign(c, { foodLevel: 0, thirstLevel: 50 });
       S.stateTick(c, T0);
       expect(c.health).toBe(92);
@@ -195,11 +223,11 @@ describe('13.12.2026: Einstellungen (/settings) wirken live', () => {
       await SS.setSetting(fakeDb, 'character.hungerDamageInterval', 1, 1);
       S.stateTick(c, T0 + 120_000);
       expect(c.health).toBe(84);
-      c.trainingLevel = 110;
-      await S.trainingTick(c);
+      Object.assign(c, { trainingLevel: 110, trainingDecayDay: '2026-12-01' });
+      S.trainingTick(c, '2026-12-02');
       expect(c.trainingLevel).toBe(107);
-      await SS.setSetting(fakeDb, 'character.trainingDecayPerHour', 0, 1);
-      await S.trainingTick(c);
+      await SS.setSetting(fakeDb, 'training.decayPerDay', 0, 1);
+      S.trainingTick(c, '2026-12-05');
       expect(c.trainingLevel).toBe(107);
     } finally {
       SS.resetSettingValues();

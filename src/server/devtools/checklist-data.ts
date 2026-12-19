@@ -6855,6 +6855,56 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "108. Training 90–125, Tagesabbau, Tageslimit (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1cor8nq",
+       "text": "Serverstart: V128 (character_training_counters) ohne FEHLER",
+       "done": false
+      },
+      {
+       "id": "1hoe3qh",
+       "text": "Training beginnen → Essen und Trinken je 1 % weniger (HUD)",
+       "done": false
+      },
+      {
+       "id": "cwitd1",
+       "text": "1. und 2. Übung: „Training abgeschlossen (1/3)“ bzw. „(2/3)“, Stand gleich; 3. Übung: „Dein neues Trainings Level“ +5",
+       "done": false
+      },
+      {
+       "id": "149ccwa",
+       "text": "Nach 3 Erhöhungen am selben Tag (9 Übungen): weitere Übung möglich, Meldung „heute bringt dir weiteres Training keine Punkte mehr“",
+       "done": false
+      },
+      {
+       "id": "6q8axm",
+       "text": "Am nächsten Tag (oder nach Login am Folgetag) Stand −5; nie unter 90",
+       "done": false
+      },
+      {
+       "id": "i5kkpv",
+       "text": "Essen oder Trinken fällt unter 10 % → Meldung, Stand −10",
+       "done": false
+      },
+      {
+       "id": "9ww5b8",
+       "text": "Stand 100: Sprint wie normal; 125: deutlich schneller; 90: spürbar langsamer beim Laufen und Sprinten, im Fahrzeug normal",
+       "done": false
+      },
+      {
+       "id": "1aajmy9",
+       "text": "/settings → Charakter: Training-Werte ändern wirkt sofort",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

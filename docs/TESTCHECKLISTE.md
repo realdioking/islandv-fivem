@@ -1416,3 +1416,14 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [x] Geldautomat ein-/auszahlen, Überweisung
 - [x] Shop eines Unternehmens zeigt den Unternehmensnamen
 - [x] Tankstelle: Jobfahrzeug lässt sich nicht tanken (Meldung)
+
+## 108. Training 90–125, Tagesabbau, Tageslimit (19.12.2026)
+
+- [ ] Serverstart: V128 (character_training_counters) ohne FEHLER
+- [ ] Training beginnen → Essen und Trinken je 1 % weniger (HUD)
+- [ ] 1. und 2. Übung: „Training abgeschlossen (1/3)“ bzw. „(2/3)“, Stand gleich; 3. Übung: „Dein neues Trainings Level“ +5
+- [ ] Nach 3 Erhöhungen am selben Tag (9 Übungen): weitere Übung möglich, Meldung „heute bringt dir weiteres Training keine Punkte mehr“
+- [ ] Am nächsten Tag (oder nach Login am Folgetag) Stand −5; nie unter 90
+- [ ] Essen oder Trinken fällt unter 10 % → Meldung, Stand −10
+- [ ] Stand 100: Sprint wie normal; 125: deutlich schneller; 90: spürbar langsamer beim Laufen und Sprinten, im Fahrzeug normal
+- [ ] /settings → Charakter: Training-Werte ändern wirkt sofort
