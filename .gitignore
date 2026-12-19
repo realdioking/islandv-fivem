@@ -21,6 +21,8 @@ ui/public/icons/**
 # ICONS 15.12.2026: eigenes SVG-Item-Set (beide Designs), liegt neben den PNG-Originalen
 !ui/public/icons/items/**/*.svg
 !ui/public/icons/items/*.svg
+# ICONALT 19.12.2026: Item-Icons im alten Stil (scripts/gen-item-icons-alt.mjs) für Items ohne PNG-Original
+!ui/public/icons/items-alt/**/*.svg
 !ui/public/icons/items/valuables/ring.svg
 !ui/public/icons/items/valuables/watch.svg
 !ui/public/icons/items/valuables/luxurywatch.svg

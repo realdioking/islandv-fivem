@@ -103,13 +103,13 @@
             isOfficer: function (item) {
                 return isOfficerItem(item)
             },
-            /** Fehlt die SVG, das PNG-Original zeigen; fehlt auch das, ein leeres Feld statt eines kaputten Bildes */
+            /**
+             * WAFFEN2: Spielbild (nui-img) nicht ladbar → eigenes Bild. Fehlende eigene Bilder (SVG/PNG/alter Stil) ersetzt
+             * seit ICONALT 19.12.2026 der zentrale Listener (item-icon.js itemIconFallback, main.js) für alle Fenster.
+             */
             iconError: function (e) {
                 var el = e.target
-                // WAFFEN2: Spielbild (nui-img) nicht ladbar → eigenes SVG
                 if (/^https:\/\/nui-img\//.test(el.src) && el.dataset.fallback) el.src = el.dataset.fallback
-                else if (/\.svg$/i.test(el.src)) el.src = el.src.replace(/\.svg$/i, '.png')
-                else if (!/blank\.(png|svg)$/i.test(el.src)) el.src = 'icons/items/blank.svg'
             },
             cellPayload: function (cell) {
                 return { panel: this.panel, slot: cell.slot, itemId: cell.stack.itemId, amount: cell.stack.amount, item: cell.item }

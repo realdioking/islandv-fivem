@@ -1596,3 +1596,12 @@ Gefundene Fehler bitte mit Uhrzeit, Spielernamen und Schritt melden – ich glei
 - [ ] Waffenfraktion an einem Drogen-Dealer → F10: „Um diesen Dealer kämpft ihr nicht …“
 - [ ] Bad-Fraktion (11–30) am Waffendealer → F10: dieselbe Meldung, kein Kampf
 - [ ] Fraktionsverwaltung: neue Waffen-Gang bekommt eine ID bis 50
+
+## 122. Item-Icons im alten Stil, Bass-Effekt Ladebildschirm (19.12.2026)
+
+- [ ] /settings → Oberfläche → „Design Item-Icons“ auf „Wie Gesamtdesign“, Server-Design Alt → Inventar zeigt die Original-Icons (z. B. Burger als Foto)
+- [ ] Aufsatz, Ring oder Militärkiste im Inventar → Icon im alten Stil (gedämpft, plastisch), kein leeres Feld
+- [ ] „Design Item-Icons“ auf Neu → Icons wechseln sofort ohne Neuverbinden auf die flachen SVGs; auch im Laden und in der Warenübersicht
+- [ ] Waffen zeigen in beiden Stilen das Bild aus dem Waffenrad
+- [ ] Ladebildschirm mit Musik: Hintergrundbild pulsiert dezent mit dem Bass, kein Ruckeln, nicht störend
+- [ ] Musik pausieren (Leertaste) oder stumm → Bild ruht

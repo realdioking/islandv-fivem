@@ -1,5 +1,15 @@
 # IslandV – Changelog
 
+## 19.12.2026 – Item-Icons im alten Stil, Bass-Effekt auf dem Ladebildschirm
+
+- Neu: /settings → Oberfläche → „Design Item-Icons“ (Wie Gesamtdesign / Alt / Neu), wirkt sofort für alle.
+  - Alt: die Original-Icons aus RageMP (plastische Bilder, graue Waffen). 65 Items haben kein Original (u. a. Aufsätze, neue Waffen, Schmuck, Kisten); für sie gibt es eigene Icons im alten Stil: gedämpfte Farben, feiner Umriss, Licht und Schatten, Waffen in Grau (ui/public/icons/items-alt, scripts/gen-item-icons-alt.mjs).
+  - Neu: das bisherige eigene SVG-Set (flach, kräftiger Umriss).
+  - Waffenbilder aus dem Spiel (Waffenrad) gelten in beiden Stilen.
+- Neu: Ladebildschirm: Das Hintergrundbild pulsiert sanft mit dem Bass der Musik (höchstens 1,2 % Zoom und 5 % Helligkeit, schneller Anstieg, langsames Abklingen). Bei Pause oder Stumm ruht das Bild.
+- Geändert: Das alte Design zeigte bisher ebenfalls das neue SVG-Set. Standard ist jetzt „Wie Gesamtdesign“, also im alten Design die Original-Icons.
+- Geändert: Fehlt ein Item-Bild, greift für alle Fenster eine gemeinsame Ersatzkette: alter Stil → SVG → PNG → leeres Feld. Bisher galt das nur im Raster-Inventar.
+
 ## 19.12.2026 – Spezialdienst-Haken, Gangwar bis Fraktion 50, Dealer getrennt
 
 - Neu: Ausrüstungsschrank der Staatsfraktionen: Haken „Nur im Spezialdienst“. In /settings heißt er je Fraktion „Nur im SWAT-Dienst“ (SAPD), „Nur im HRT-Dienst“ (FIB), „Nur im Secret Service-Dienst“ (GOV) oder „Nur im Special Forces-Dienst“ (Army). Ein Eintrag mit Haken ist nur im Spezialdienst sichtbar und ausrüstbar, z. B. Carbine ab Rang 0 nur für SWAT.

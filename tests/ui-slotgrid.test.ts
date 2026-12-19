@@ -235,10 +235,18 @@ describe('Inventory.vue: Lager ohne Anordnung als Raster (Phase 5)', () => {
 describe('ICONS 15.12.2026: SVG-Set für alle Items', () => {
   it('Pfad: PNG aus der Datenbank → gleichnamige SVG; leer → blank', async () => {
     // @ts-expect-error – UI-Modul ohne Typen (Vue-2-Oberfläche, reines JS)
-    const { itemIconPath } = (await import('../ui/src/components/window/inventory/item-icon.js')) as { itemIconPath: (i: string) => string };
+    const { itemIconPath, useIconTheme } = (await import('../ui/src/components/window/inventory/item-icon.js')) as {
+      itemIconPath: (i: string) => string;
+      useIconTheme: (t: { areas: { items: string } }) => void;
+    };
+    // ICONALT 19.12.2026: das eigene SVG-Set ist der Stil „Neu“; „Alt“ zeigt Original bzw. alten Stil (ui-item-icons.test.ts)
+    useIconTheme({ areas: { items: 'new' } });
     expect(itemIconPath('eat/burger.png')).toBe('icons/items/eat/burger.svg');
     expect(itemIconPath('valuables/ring.svg')).toBe('icons/items/valuables/ring.svg');
     expect(itemIconPath('')).toBe('icons/items/blank.svg');
+    useIconTheme({ areas: { items: 'old' } });
+    expect(itemIconPath('eat/burger.png')).toBe('icons/items/eat/burger.png');
+    expect(itemIconPath('valuables/ring.svg')).toBe('icons/items-alt/valuables/ring.svg');
   });
   it('zu jeder PNG gibt es eine SVG ohne Skript/Bild/Text, viewBox 64', async () => {
     const { readdirSync, statSync, existsSync, readFileSync: rd } = await import('node:fs');

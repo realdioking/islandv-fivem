@@ -7695,6 +7695,46 @@ export const CHECKLIST_DATA: ChecklistData = {
      ]
     }
    ]
+  },
+  {
+   "title": "122. Item-Icons im alten Stil, Bass-Effekt Ladebildschirm (19.12.2026)",
+   "groups": [
+    {
+     "title": "",
+     "items": [
+      {
+       "id": "1aylj5i",
+       "text": "/settings → Oberfläche → „Design Item-Icons“ auf „Wie Gesamtdesign“, Server-Design Alt → Inventar zeigt die Original-Icons (z. B. Burger als Foto)",
+       "done": false
+      },
+      {
+       "id": "1ip2o11",
+       "text": "Aufsatz, Ring oder Militärkiste im Inventar → Icon im alten Stil (gedämpft, plastisch), kein leeres Feld",
+       "done": false
+      },
+      {
+       "id": "l85164",
+       "text": "„Design Item-Icons“ auf Neu → Icons wechseln sofort ohne Neuverbinden auf die flachen SVGs; auch im Laden und in der Warenübersicht",
+       "done": false
+      },
+      {
+       "id": "12u6rfv",
+       "text": "Waffen zeigen in beiden Stilen das Bild aus dem Waffenrad",
+       "done": false
+      },
+      {
+       "id": "1yjme2w",
+       "text": "Ladebildschirm mit Musik: Hintergrundbild pulsiert dezent mit dem Bass, kein Ruckeln, nicht störend",
+       "done": false
+      },
+      {
+       "id": "hnwvcw",
+       "text": "Musik pausieren (Leertaste) oder stumm → Bild ruht",
+       "done": false
+      }
+     ]
+    }
+   ]
   }
  ]
 };

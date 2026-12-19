@@ -9,6 +9,9 @@
   der blaugrauen Kopfleiste und dunklen Flächen wie Inventar/Handy – keine Glas- oder Glow-Effekte.
   Musik: music/loading.mp3 (vom Betreiber bereitgestellt; fehlt die Datei, bleibt der Musik-Kasten aus).
   Lautstärke/Stumm merkt sich der Browser von FiveM (localStorage). Keine externen Abhängigkeiten.
+  BASS 19.12.2026 (Betreiber: „Bild im Hintergrund … Bass Effekt … entsprechend dem Sound Bass, nicht zu doll, sehr
+  angenehm“): Web-Audio-Analyse der tiefen Frequenzen (ca. 40–150 Hz) → das Foto pulsiert leicht mit (max. 1,2 % Zoom,
+  5 % Helligkeit), schneller Anstieg, langsames Abklingen. Pause/Stumm → ruht. Ohne Web Audio bleibt alles wie bisher.
   FiveM schickt den Fortschritt per postMessage (loadProgress, startInitFunctionOrder, onDataFileEntry …).
 -->
 <style>
@@ -31,6 +34,9 @@
   /* Hintergrund: Foto, langsamer Schwenk; unten dunkler für die Kästen */
   .bg { position: absolute; inset: -3%; background: url('img/bg.webp') center / cover no-repeat; animation: pan 60s ease-in-out infinite alternate; }
   @keyframes pan { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.08) translate(-1.5%, -1%); } }
+  /* BASS: Hülle um das Foto – Zoom/Helligkeit folgen --bass (0…1), der langsame Schwenk bleibt am .bg */
+  .beat { position: absolute; inset: 0; --bass: 0; transform: scale(calc(1 + var(--bass) * 0.012)); filter: brightness(calc(1 + var(--bass) * 0.05)); will-change: transform, filter; }
+  @media (prefers-reduced-motion: reduce) { .beat { transform: none; filter: none; } }
   .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17, 23, 28, 0.15) 0%, rgba(17, 23, 28, 0) 35%, rgba(17, 23, 28, 0.55) 72%, rgba(17, 23, 28, 0.92) 100%); }
 
   /* Kopf: Logo links, Zeile rechts */
@@ -86,7 +92,7 @@
 </style>
 </head>
 <body>
-  <div class="bg"></div>
+  <div class="beat" id="beat"><div class="bg"></div></div>
   <div class="shade"></div>
 
   <div class="top">
@@ -183,6 +189,54 @@
     audio.volume = 0;
     var f = setInterval(function () { t += 0.05; audio.volume = Math.min(target, volume, target * t); if (t >= 1) { clearInterval(f); audio.volume = volume; } }, 100);
   });
+
+  /* ---------- BASS 19.12.2026: Foto pulsiert sanft mit dem Bass ---------- */
+  (function () {
+    var beat = document.getElementById('beat');
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!beat || !AC || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var ctx = null, analyser = null, bins = null, lo = 1, hi = 3, level = 0, floor = 60, peak = 140, started = false;
+    function connect() {
+      if (started) return;
+      started = true;
+      try { ctx = new AC(); } catch (e) { return; }
+      // Erst verbinden, wenn der Kontext läuft – sonst würde die Musik über einen angehaltenen Kontext stumm
+      var ready = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+      Promise.resolve(ready).then(function () {
+        if (ctx.state !== 'running') { started = false; return; }
+        var src = ctx.createMediaElementSource(audio);
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.6;
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        var hz = ctx.sampleRate / analyser.fftSize;
+        lo = Math.max(1, Math.floor(40 / hz));
+        hi = Math.max(lo, Math.ceil(150 / hz));
+        bins = new Uint8Array(analyser.frequencyBinCount);
+        requestAnimationFrame(tick);
+      }).catch(function () { started = false; });
+    }
+    function tick() {
+      analyser.getByteFrequencyData(bins);
+      var sum = 0;
+      for (var i = lo; i <= hi; i++) sum += bins[i];
+      var v = sum / (hi - lo + 1);
+      // gleitende Grenzen: der Effekt folgt den Schlägen relativ zur aktuellen Lautstärke, nicht der Lautstärke selbst
+      floor += ((v < floor ? 0.2 : 0.004)) * (v - floor);
+      peak = Math.max(floor + 30, peak + (v > peak ? 0.3 : 0.003) * (v - peak));
+      var target = audio.paused || audio.muted || audio.volume === 0 ? 0 : Math.max(0, Math.min(1, (v - floor) / (peak - floor)));
+      target = Math.pow(target, 1.6);
+      level += (target > level ? 0.35 : 0.07) * (target - level);
+      beat.style.setProperty('--bass', level.toFixed(3));
+      requestAnimationFrame(tick);
+    }
+    audio.addEventListener('playing', connect);
+    if (!audio.paused) connect();
+    // Falls der Kontext anfangs blockiert war: beim ersten Klick/Tastendruck erneut versuchen
+    window.addEventListener('pointerdown', function () { if (!started && !audio.paused) connect(); });
+    window.addEventListener('keydown', function () { if (!started && !audio.paused) connect(); });
+  })();
 
   /* ---------- Tipps ---------- */
   var TIPS = [

@@ -10,6 +10,7 @@
  *   5. Namens-Alias (ALIAS)  6. Item-ID (BY_ID, für Platzhalter „SOON“/„Essen“/„Trinken“)  7. leeres Feld.
  */
 import INDEX from './item-icon-index.json'
+import ALT_INDEX from './item-icon-alt-index.json'
 
 var BASE = 'icons/items/'
 var lower = {}
@@ -146,9 +147,56 @@ export function setGameIcons(map) {
     })
     GAME.map = clean
 }
-/** eigenes SVG (auch Rückfall, wenn das Spielbild nicht lädt) */
+/**
+ * ICONALT 19.12.2026 (Betreiber: passende Icons auch für das alte Design, in /settings umstellbar): Das eigene SVG-Set
+ * ist im Stil des neuen Designs gezeichnet. Steht der Bereich „items“ (/settings → Oberfläche: Design Item-Icons bzw.
+ * Gesamtdesign) auf Alt, zeigt das UI das RageMP-Original (PNG neben der SVG) bzw. – für Items ohne Original – die
+ * Fassung im alten Stil unter icons/items-alt/ (scripts/gen-item-icons-alt.mjs, Verzeichnis item-icon-alt-index.json).
+ */
+var HAS_PNG = {}
+var HAS_ALT = {}
+ALT_INDEX.png.forEach(function (p) { HAS_PNG[p] = true })
+ALT_INDEX.alt.forEach(function (p) { HAS_ALT[p] = true })
+var ALT_BASE = 'icons/items-alt/'
+var THEME = { areas: { items: 'old' } }
+export function useIconTheme(theme) {
+    THEME = theme
+}
+export function iconStyleOld() {
+    return !(THEME.areas && THEME.areas.items === 'new')
+}
+/** Bild-Pfad zum aufgelösten SVG-Pfad (rel unter icons/items) je nach Icon-Stil */
+export function styledIconPath(rel) {
+    if (iconStyleOld()) {
+        if (HAS_PNG[rel]) return BASE + rel.replace(/\.svg$/, '.png')
+        if (HAS_ALT[rel]) return ALT_BASE + rel
+    }
+    return BASE + rel
+}
+/** eigenes Bild (auch Rückfall, wenn das Spielbild nicht lädt) */
 export function itemSvgPath(image, itemId) {
-    return BASE + (resolveItemIcon(image, itemId) || 'blank.svg')
+    return styledIconPath(resolveItemIcon(image, itemId) || 'blank.svg')
+}
+
+/**
+ * Zentrale Bild-Ersatzkette für Item-Icons (Capture-Listener in main.js, gilt für alle Fenster):
+ * items-alt/X.svg → items/X.svg; items/X.png → items/X.svg; items/X.svg → items/X.png; danach leeres Feld.
+ * Jede Stufe nur einmal (data-iv-tried), damit nichts in einer Schleife lädt.
+ */
+export function itemIconFallback(e) {
+    var el = e && e.target
+    if (!el || el.tagName !== 'IMG') return
+    var src = el.getAttribute('src') || ''
+    var m = /(?:^|\/)icons\/(items|items-alt)\/(.+)\.(svg|png)(?:\?.*)?$/i.exec(src)
+    if (!m) return
+    var tried = (el.dataset.ivTried || '').split('|')
+    var stem = m[2]
+    var next = m[1] === 'items-alt' ? BASE + stem + '.svg' : m[3].toLowerCase() === 'png' ? BASE + stem + '.svg' : BASE + stem + '.png'
+    if (tried.indexOf(next) !== -1 || /^blank$/i.test(stem)) next = /blank\.svg$/i.test(src) ? null : BASE + 'blank.svg'
+    if (!next || tried.indexOf(next) !== -1) return
+    tried.push(src)
+    el.dataset.ivTried = tried.join('|')
+    el.setAttribute('src', next)
 }
 export function itemIconPath(image, itemId) {
     var game = GAME.map[itemId]

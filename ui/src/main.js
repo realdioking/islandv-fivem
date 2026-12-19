@@ -4,7 +4,7 @@ import App from './App.vue'
 import PhoneLink from './components/PhoneLink.vue'
 import { memberRows } from './components/memberRows.js'
 import { THEME_AREAS } from './theme-areas.mjs'
-import { setGameIcons, useGameIconStore } from './components/window/inventory/item-icon.js'
+import { itemIconFallback, setGameIcons, useGameIconStore, useIconTheme } from './components/window/inventory/item-icon.js'
 import './style/theme/index.css'
 import './style/member_rows.css'
 
@@ -55,6 +55,10 @@ const theme = Vue.observable({ current: 'old', preference: 'default', choice: fa
 Vue.prototype.$theme = theme
 // WAFFEN2 19.12.2026: Waffenbilder aus den GTA-Texturen (client/modules/game-icons.ts → itemGameIcons.set)
 useGameIconStore(Vue.observable({ map: {} }))
+// ICONALT 19.12.2026: Item-Icons folgen dem Bereich „items“ (Alt = Original-/plastische Bilder, Neu = flaches SVG-Set)
+useIconTheme(theme)
+// Fehlt ein Item-Bild (z. B. PNG-Original nicht auf dem Server), für alle Fenster zentral auf die nächste Fassung wechseln
+document.addEventListener('error', itemIconFallback, true)
 window.itemGameIcons = { set: setGameIcons }
 
 window.uiTheme = {

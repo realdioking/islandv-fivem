@@ -187,7 +187,7 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
   const areas = (src: number) => to(src, 'ui_setTheme').at(-1)!.args[3];
   const ui = (p: string) => readFileSync(new URL('../ui/src/' + p, import.meta.url), 'utf8');
   it('vier Einstellungen in „Oberfläche“, Standard „Wie Gesamtdesign“', () => {
-    for (const a of ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce']) {
+    for (const a of ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce', 'items']) {
       const spec = S.settingSpec(`ui.theme.${a}`)!;
       expect(spec.category).toBe('Oberfläche');
       expect(spec.default).toBe('default');
@@ -201,20 +201,20 @@ describe('UIAREA 16.12.2026: Design je Bereich (Smartphone, Tablet, Funkgerät, 
   it('„Wie Gesamtdesign“ folgt dem wirksamen Design; Alt/Neu je Bereich gilt fest und wird sofort an alle gesendet', async () => {
     await S.setSetting(fakeDb, 'ui.playerChoice', null, 1);
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'old', 1);
-    expect(areas(1)).toEqual({ phone: 'old', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
+    expect(areas(1)).toEqual({ phone: 'old', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old', items: 'old' });
     emitted.length = 0;
     await S.setSetting(fakeDb, 'ui.theme.phone', 'new', 1);
     expect(to(1, 'ui_setTheme').at(-1)!.args.slice(0, 3)).toEqual(['old', 'default', false]);
-    expect(areas(1)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
-    expect(areas(2)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old', items: 'old' });
+    expect(areas(2)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old', items: 'old' });
     await S.setSetting(fakeDb, 'ui.defaultTheme', 'new', 1);
     await S.setSetting(fakeDb, 'ui.theme.hud', 'old', 1);
-    expect(areas(1)).toEqual({ phone: 'new', tablet: 'new', radio: 'new', hud: 'old', notify: 'new', announce: 'new' });
+    expect(areas(1)).toEqual({ phone: 'new', tablet: 'new', radio: 'new', hud: 'old', notify: 'new', announce: 'new', items: 'new' });
     // Spielerwahl (mit Freigabe) gilt für „Wie Gesamtdesign“, nicht für fest eingestellte Bereiche
     await S.setSetting(fakeDb, 'ui.playerChoice', 'true', 1);
     accountSetting.set('10|ui.theme', 'old');
     await T.loadPreference(10);
-    expect(T.areaThemesFor(10)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old' });
+    expect(T.areaThemesFor(10)).toEqual({ phone: 'new', tablet: 'old', radio: 'old', hud: 'old', notify: 'old', announce: 'old', items: 'old' });
     expect(await S.setSetting(fakeDb, 'ui.theme.tablet', 'bunt', 1)).toHaveProperty('error');
     expect(S.currentValue('ui.theme.tablet')).toBe('default');
     for (const k of ['ui.theme.phone', 'ui.theme.hud', 'ui.defaultTheme', 'ui.playerChoice']) await S.setSetting(fakeDb, k, null, 1);

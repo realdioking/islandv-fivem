@@ -18,7 +18,7 @@ import { arg } from '../../shared/validation';
  *   (nur Speicher, keine Schreibzugriffe), damit sie beim Wiedereinschalten von `ui.playerChoice` sofort wieder gelten –
  *   Löschen wäre eine nicht rückgängig zu machende Datenänderung ohne Nutzen.
  * - UIAREA 16.12.2026 (Betreiberwunsch): Smartphone, Tablet, Funkgerät, HUD sowie (UIAREA2) Benachrichtigungen und
- *   Ankündigungen lassen sich in /settings einzeln auf Alt
+ *   Ankündigungen sowie (ICONALT 19.12.2026) die Item-Icons lassen sich in /settings einzeln auf Alt
  *   oder Neu stellen (`ui.theme.phone|tablet|radio|hud|notify|announce`). „Wie Gesamtdesign“ (Standard) folgt dem wirksamen Design des
  *   Spielers (Server-Design oder seine Wahl); Alt/Neu gilt fest für alle. Der Client setzt je Bereich die Klasse
  *   `theme-new-<bereich>` am <body>; die Styles dieser Bereiche hängen nur an dieser Klasse (scripts/gen-ui-theme.mjs).
@@ -53,7 +53,7 @@ export const UI_PLAYER_CHOICE = defineSetting({
 });
 
 /** UIAREA: Bereiche mit eigener Design-Einstellung (Reihenfolge = Anzeige in /settings) */
-export const THEME_AREAS = ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce'] as const;
+export const THEME_AREAS = ['phone', 'tablet', 'radio', 'hud', 'notify', 'announce', 'items'] as const;
 export type ThemeArea = (typeof THEME_AREAS)[number];
 const AREA_LABEL: Record<ThemeArea, string> = {
   phone: 'Smartphone',
@@ -62,6 +62,7 @@ const AREA_LABEL: Record<ThemeArea, string> = {
   hud: 'HUD',
   notify: 'Benachrichtigungen',
   announce: 'Ankündigungen',
+  items: 'Item-Icons',
 };
 /** UIAREA2: Objekt im Hinweistext („stellt nur … fest ein“) */
 const AREA_OBJECT: Record<ThemeArea, string> = {
@@ -71,6 +72,8 @@ const AREA_OBJECT: Record<ThemeArea, string> = {
   hud: 'das HUD oben rechts',
   notify: 'die Benachrichtigungen (Meldungen rechts)',
   announce: 'die Ankündigungen (Announce oben)',
+  // ICONALT 19.12.2026: Alt = Original-Icons bzw. Icons im alten Stil, Neu = eigenes flaches SVG-Set
+  items: 'die Item-Icons in Inventar, Läden und Übersichten (Alt: Original-/plastische Bilder, Neu: flache Symbole mit kräftigem Umriss)',
 };
 export const UI_AREA_THEME = Object.fromEntries(
   THEME_AREAS.map((a) => [
